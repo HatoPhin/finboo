@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f7fbf3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101511" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0a0d12" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1034,6 +1034,28 @@ body.ro-on #asset-hero .ah-btn{opacity:.45;}
 .bkg-body [style*="color:var(--text3)"]{color:var(--text2)!important;opacity:.85;}
 body.dark .bkg{background:color-mix(in srgb,var(--card) 70%,#000);border-color:color-mix(in srgb,var(--border) 80%,var(--text3));}
 body.dark .bkg-body{background:transparent;}
+</style>
+<style id="fin-dark">
+/* 金融アプリ向けダーク：青みのある黒＋段階的な面、くっきりした損益色、数字は等幅 */
+body.dark{
+  --bg:#0a0d12; --card:#11151b; --card2:#161b22;
+  --border:rgba(255,255,255,.08); --border2:rgba(255,255,255,.05);
+  --text:#e9edf2; --text2:#a4afbd; --text3:#74808f;
+  --indigo:#3ddc97; --indigo-dim:#5ee6ab; --indigo-light:rgba(61,220,151,.13); --indigo-text:#7af0bd;
+  --green:#34d399; --green-light:rgba(52,211,153,.12);
+  --red:#ff6b6b; --red-light:rgba(255,107,107,.12);
+  --amber:#f5b94a; --amber-light:rgba(245,185,74,.12);
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 1px 2px rgba(0,0,0,.5);
+  --shadow-md:0 12px 32px rgba(0,0,0,.6);
+  --nav-bg:#0a0d12; --nav-border:rgba(255,255,255,.07);
+  --primary-text:#04210f;
+}
+body.dark{background:var(--bg);}
+body{font-variant-numeric:tabular-nums;}
+body.dark .bkg{background:var(--bg);border-color:var(--border);}
+body.dark .bkg-body{background:transparent;border-top-color:var(--border2);}
+body.dark .bkg-up{background:rgba(52,211,153,.14);}
+body.dark .bkg-dn{background:rgba(255,107,107,.14);}
 </style>
 </head>
 <body class="min-h-screen flex flex-col pb-safe md:pb-0">
@@ -9783,8 +9805,8 @@ function applyDark(on){
   // theme-colorメタタグ更新（全て更新）
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
     const media=m.getAttribute('media')||'';
-    if(media.includes('dark'))m.setAttribute('content','#0f1714');
-    else m.setAttribute('content',on?'#0f1714':'#f1f4f0');
+    if(media.includes('dark'))m.setAttribute('content','#0a0d12');
+    else m.setAttribute('content',on?'#0a0d12':'#f1f4f0');
   });
   setTimeout(()=>{renderPayChart();renderCatChart();if(S.activeTab==='assets')renderAssets();},50);
 }
