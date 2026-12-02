@@ -7387,6 +7387,18 @@ function bkHoldLabel(x){ return (BK_ACCT[x.acct]||'')+'・'+(BK_CLS[x.cls]||'')+
 const BK_SUM='cursor:pointer;list-style:none;font-size:10.5px;font-weight:700;color:var(--primary);display:inline-block;padding:2px 0;';
 const _bkOpen={};
 function bkDetailsAttr(key){ return `data-k="${key}" ontoggle="_bkOpen[this.dataset.k]=this.open"${_bkOpen[key]?' open':''}`; }
+// 保有区分を 投資信託 → 外国株式 → 国内株式 → その他 の順に区分けして表示
+function bkGroupHoldings(b,render){
+  const hs=b.holdings||[];
+  const groups=[['fund','投資信託'],['fs','外国株式'],['jp','国内株式']];
+  const known=groups.map(g=>g[0]);
+  const defs=groups.map(g=>({key:g[0],label:g[1],items:hs.filter(x=>x.cls===g[0])}));
+  defs.push({key:'etc',label:'その他',items:hs.filter(x=>!known.includes(x.cls))});
+  return defs.filter(d=>d.items.length).map(d=>{
+    let sum=0, any=false; d.items.forEach(x=>{ const j=holdingJpyValue(x); if(j!=null){ sum+=j; any=true; } });
+    return `<div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:700;color:var(--text2);letter-spacing:.04em;"><span style="display:flex;align-items:center;gap:6px;"><span style="width:3px;height:12px;border-radius:2px;background:var(--primary);display:inline-block;"></span>${d.label}<span style="font-weight:500;color:var(--text3);">${d.items.length}件</span></span><span style="font-family:monospace;color:var(--text);">${any?bankYen(sum):''}</span></div>`+d.items.map(render).join('');
+  }).join('');
+}
 function renderBrokerModal(){
   const el=document.getElementById('broker-list'); if(!el) return;
   (S.brokerAccounts||[]).forEach(syncBrokerValue);
@@ -7422,7 +7434,7 @@ function renderBrokerModal(){
           ${usdAmt!=null?`<button type="button" onclick="updateBrokerUsdCash('${id}',true)" style="background:none;border:none;color:var(--text3);font-size:10.5px;cursor:pointer;margin-top:4px;padding:0;">残高をクリア</button>`:''}
         </details>
       </div>
-      ${(b.holdings||[]).map(x=>{
+      ${bkGroupHoldings(b,x=>{
         const hid=bankEsc(x.id);
         const usd=isUsdHolding(x);
         const valTxt=x.value==null?'未入力':(usd?bankUsd(x.value):bankYen(x.value));
@@ -7441,7 +7453,7 @@ function renderBrokerModal(){
             <button type="button" onclick="removeHolding('${id}','${hid}')" style="background:none;border:none;color:var(--text3);font-size:10.5px;cursor:pointer;padding:0;">この保有区分を削除</button>
           </div>
         </details>
-      </div>`; }).join('')}
+      </div>`; })}
       <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <details ${bkDetailsAttr('add_'+id)} style="flex:1;min-width:0;"><summary style="${BK_SUM}">＋ 保有区分を追加</summary>
           <div style="margin-top:6px;">
