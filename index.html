@@ -1612,7 +1612,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         </div>
       </div>
       <div style="padding:16px 20px;" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <button id="btn-add-tx" style="padding:8px 16px;font-size:12px;font-weight:700;background:var(--primary);color:#fff;border:none;border-radius:10px;cursor:pointer;white-space:nowrap;">＋ 取引を追加</button>
+        <button id="btn-add-tx" style="padding:8px 16px;font-size:12px;font-weight:700;background:var(--primary);color:var(--primary-text);border:none;border-radius:10px;cursor:pointer;white-space:nowrap;">＋ 取引を追加</button>
         <div class="flex flex-wrap gap-2">
           <input id="tbl-search" type="text" placeholder="お店やカテゴリで検索..." style="padding:6px 12px;font-size:11px;flex:1;min-width:140px;">
           <select id="tbl-cat" style="padding:6px 10px;font-size:11px;">
@@ -1786,7 +1786,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     <div class="space-y-2">
       <div style="font-size:12px;font-weight:700;color:var(--text);">スプレッドシートのURL</div>
       <input id="url-sync" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." style="width:100%;padding:10px 14px;font-size:11px;">
-      <button id="btn-sync-sync" style="padding:9px 20px;background:var(--primary);color:#fff;font-size:11px;font-weight:700;border:none;border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/></svg> 同期開始</button>
+      <button id="btn-sync-sync" style="padding:9px 20px;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;border:none;border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/></svg> 同期開始</button>
     </div>
 
     <!-- CSV直貼り -->
@@ -1980,17 +1980,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg> スプレッドシート公開手順（CSV方式）</div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div style="background:var(--card2);padding:16px;border-radius:12px;border:1px solid var(--border);">
-          <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">1</div>
+          <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">1</div>
           <div style="font-size:11px;font-weight:700;color:var(--text);">「ウェブに公開」を選択</div>
           <div style="font-size:10px;color:var(--text2);margin-top:4px;line-height:1.5;">ファイル → 共有 → <strong>ウェブに公開</strong></div>
         </div>
         <div style="background:var(--card2);padding:16px;border-radius:12px;border:1px solid var(--border);">
-          <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">2</div>
+          <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">2</div>
           <div style="font-size:11px;font-weight:700;color:var(--text);">形式を「CSV」に変更</div>
           <div style="font-size:10px;color:var(--text2);margin-top:4px;line-height:1.5;">プルダウンを<strong>カンマ区切り(.csv)</strong>に変更して公開</div>
         </div>
         <div style="background:var(--card2);padding:16px;border-radius:12px;border:1px solid var(--border);">
-          <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">3</div>
+          <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">3</div>
           <div style="font-size:11px;font-weight:700;color:var(--text);">URLを貼り付けて同期</div>
           <div style="font-size:10px;color:var(--text2);margin-top:4px;line-height:1.5;">生成URLを入力欄に貼り付けて「同期開始」</div>
         </div>
@@ -2012,7 +2012,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div class="card p-4">
           <textarea id="gemini-prompt" readonly rows="10" style="width:100%;font-size:10px;font-family:monospace;color:var(--text2);background:transparent;border:none;resize:none;line-height:1.6;"></textarea>
         </div>
-        <button id="btn-copy-prompt" style="padding:10px 20px;background:var(--primary);color:#fff;font-size:11px;font-weight:600;border:none;border-radius:12px;cursor:pointer;">プロンプトをコピー</button>
+        <button id="btn-copy-prompt" style="padding:10px 20px;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:600;border:none;border-radius:12px;cursor:pointer;">プロンプトをコピー</button>
       </div>
     </div>
   </div>
@@ -5669,7 +5669,7 @@ function openPtBreakdownModal(){
         const icon=(S.pointLogos&&S.pointLogos[r.label])
           ?getPointLogoHtml(r.label,{size:20})
           :(r.merged||r.methods[0].isType)
-            ?`<span style="width:20px;height:20px;border-radius:50%;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;flex-shrink:0;">${r.label[0]}</span>`
+            ?`<span style="width:20px;height:20px;border-radius:50%;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(--primary-text);flex-shrink:0;">${r.label[0]}</span>`
             :getMethodLogoHtml(r.methods[0].method,{size:20,brandSize:11});
         const noteText=r.merged?`統合: ${r.methods.map(m=>m.method).join(' + ')}`:r.methods[0].note;
         return `
@@ -10912,7 +10912,7 @@ function openPointCardAsk(){
   const rule=pcMatchRule(shop); if(!rule) return;
   document.getElementById('pc-ask-shop').textContent=`「${shop}」はポイントが貯まる店です`;
   const box=document.getElementById('pc-ask-btns');
-  const mk=(val,label,primary)=>`<button type="button" onclick="answerPointCardAsk('${val}')" style="padding:12px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;border:1px solid var(--border);${primary?'background:var(--primary);color:#fff;border-color:var(--primary);':'background:var(--card2);color:var(--text);'}">${label}</button>`;
+  const mk=(val,label,primary)=>`<button type="button" onclick="answerPointCardAsk('${val}')" style="padding:12px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;border:1px solid var(--border);${primary?'background:var(--primary);color:var(--primary-text);border-color:var(--primary);':'background:var(--card2);color:var(--text);'}">${label}</button>`;
   box.innerHTML=rule.types.filter(k=>PC_TYPES[k]).map(k=>mk(k,PC_TYPES[k].label,true)).join('')+mk('none','提示なし',false);
   showModal('pc-ask-overlay');
 }
@@ -12851,6 +12851,28 @@ body.dark #ai-chat-open-btn path{fill:#111!important;}
 #pane-dashboard:not(.show-more)>.home-more{display:none!important;}
 #home-more-btn{width:100%;border-radius:2px;}
 
+/* ===== ダークテーマ視認性の改善 ===== */
+body.dark{--bg:#0a0a0a;--card:#141414;--card2:#1e1e1e;--hero-dark:#1c1c1c;--border:#4a4a4a;--border2:#2e2e2e;--text2:#b8b8b8;--text3:#8e8e8e;--nav-bg:#000000;--nav-border:#333333;}
+body.dark #pt-hero,body.dark #asset-hero,body.dark .rank-concl,body.dark .wc-card,body.dark #pane-ai>.card{border-color:#3d3d3d!important;}
+/* 資産ヒーローの構成比バー: 銀行=白 / 証券=中グレー を固定 */
+#asset-hero .ah-bar{gap:2px;background:rgba(255,255,255,.18);height:10px;}
+#asset-hero .ah-bar i:nth-child(1),#asset-hero .ah-tile:nth-child(1) .ah-dot{background:#ffffff!important;}
+#asset-hero .ah-bar i:nth-child(2),#asset-hero .ah-tile:nth-child(2) .ah-dot{background:#7a7a7a!important;}
+#asset-hero .ah-dot{width:10px;height:10px;border-radius:0;}
+/* ランキング1位: 白背景の上は黒で描く */
+.rank-row.rank-top [style*="height:5px"]>div{background:var(--accent-text)!important;}
+body.dark .rank-row.rank-top,body.dark .rank-row.rank-top *{color:var(--accent-text);}
+/* カレンダー: マス目を見えるように */
+#cal-grid>div[id^="cd-"]{border:1px solid var(--border2)!important;background:var(--card2);}
+/* ボトムバー: 色を明示 */
+.bottom-nav{border-top:1px solid var(--nav-border)!important;}
+.bottom-nav .tab-b,.bottom-nav .tab-b svg{color:#9a9a9a!important;}
+.bottom-nav .tab-b.tab-b-active,.bottom-nav .tab-b.tab-b-active svg,.bottom-nav .tab-b.tab-b-active span{color:#ffffff!important;}
+/* 補助面・入力欄 */
+body.dark #mn-panel{border-top-color:#4a4a4a;}
+body.dark input:not([type=checkbox]):not([type=radio]):not([type=range]),body.dark select,body.dark textarea{background:var(--card2);color:var(--text);border-color:var(--border2);border-bottom-color:var(--border);}
+body.dark .hb-d.has{background:var(--card2);}
+
 /* モーション: 弾まず短く */
 .row-in{animation-duration:.22s!important;}
 @media (prefers-reduced-motion:no-preference){
@@ -12876,6 +12898,16 @@ body.dark #ai-chat-open-btn path{fill:#111!important;}
       };
     }
   }
+  /* Chart.js: ダーク時の目盛り・グリッド色 */
+  function chartTheme(){
+    if(typeof Chart==='undefined') return;
+    var d=document.body.classList.contains('dark');
+    Chart.defaults.color=d?'#8e8e8e':'#555555';
+    Chart.defaults.borderColor=d?'#2e2e2e':'#e2e2e2';
+  }
+  chartTheme();
+  var db=document.getElementById('btn-dark');
+  if(db) db.addEventListener('click',function(){ setTimeout(chartTheme,0); });
   /* ホーム: 主要ブロック以外を折りたたむ */
   var p=document.getElementById('pane-dashboard');
   if(p){
