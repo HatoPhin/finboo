@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#f7fbf3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f6f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1035,27 +1035,79 @@ body.ro-on #asset-hero .ah-btn{opacity:.45;}
 body.dark .bkg{background:color-mix(in srgb,var(--card) 70%,#000);border-color:color-mix(in srgb,var(--border) 80%,var(--text3));}
 body.dark .bkg-body{background:transparent;}
 </style>
-<style id="fin-dark">
-/* 金融アプリ向けダーク：青みのある黒＋段階的な面、くっきりした損益色、数字は等幅 */
-body.dark{
-  --bg:#0a0d12; --card:#11151b; --card2:#161b22;
-  --border:rgba(255,255,255,.08); --border2:rgba(255,255,255,.05);
-  --text:#e9edf2; --text2:#a4afbd; --text3:#74808f;
-  --indigo:#3ddc97; --indigo-dim:#5ee6ab; --indigo-light:rgba(61,220,151,.13); --indigo-text:#7af0bd;
-  --green:#34d399; --green-light:rgba(52,211,153,.12);
-  --red:#ff6b6b; --red-light:rgba(255,107,107,.12);
-  --amber:#f5b94a; --amber-light:rgba(245,185,74,.12);
-  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 1px 2px rgba(0,0,0,.5);
-  --shadow-md:0 12px 32px rgba(0,0,0,.6);
-  --nav-bg:#0a0d12; --nav-border:rgba(255,255,255,.07);
-  --primary-text:#04210f;
+<style id="fin-mono">
+/* ミニマル：白黒、細い線の面、直線的な角、大きな太字の数字、黒いタブバー */
+:root{
+  --bg:#f6f6f6; --card:#ffffff; --card2:#f6f6f6;
+  --border:#111111; --border2:#e2e2e2;
+  --text:#111111; --text2:#555555; --text3:#8c8c8c;
+  --indigo:#111111; --indigo-dim:#333333; --indigo-light:#ececec; --indigo-text:#111111;
+  --primary:#111111; --primary-text:#ffffff; --primary-light:#ececec; --primary-border:#111111;
+  --green:#1d7a4a; --green-light:#e9f3ed; --red:#c8372d; --red-light:#f8e9e7; --amber:#9a6a00; --amber-light:#f6efdc;
+  --shadow:none; --shadow-md:0 8px 24px rgba(0,0,0,.12); --card-shadow:none;
+  --nav-bg:#111111; --nav-border:#111111; --header-bg:#f6f6f6; --hdr-glass:rgba(246,246,246,.92);
+  --hero:#ffffff; --accent:#111111; --accent-text:#ffffff; --m3-r-card:4px;
 }
-body.dark{background:var(--bg);}
-body{font-variant-numeric:tabular-nums;}
-body.dark .bkg{background:var(--bg);border-color:var(--border);}
-body.dark .bkg-body{background:transparent;border-top-color:var(--border2);}
-body.dark .bkg-up{background:rgba(52,211,153,.14);}
-body.dark .bkg-dn{background:rgba(255,107,107,.14);}
+body.dark{
+  --bg:#0b0b0b; --card:#111111; --card2:#0b0b0b;
+  --border:#d9d9d9; --border2:#262626;
+  --text:#f5f5f5; --text2:#a6a6a6; --text3:#6f6f6f;
+  --indigo:#f5f5f5; --indigo-dim:#d0d0d0; --indigo-light:#222222; --indigo-text:#ffffff;
+  --primary:#f5f5f5; --primary-text:#111111; --primary-light:#222222; --primary-border:#f5f5f5;
+  --green:#5ccf93; --green-light:#14231b; --red:#ff7b70; --red-light:#2a1614; --amber:#e0b050; --amber-light:#2a2210;
+  --shadow:none; --card-shadow:none; --shadow-md:0 8px 24px rgba(0,0,0,.6);
+  --nav-bg:#000000; --nav-border:#262626; --header-bg:#0b0b0b; --hdr-glass:rgba(11,11,11,.92);
+  --hero:#111111; --accent:#f5f5f5; --accent-text:#111111;
+}
+body{font-variant-numeric:tabular-nums;letter-spacing:0;}
+/* 面：細い黒線、角は小さく */
+.card,.stat-card{border:1px solid var(--border);border-radius:4px;box-shadow:none;}
+[style*="border-radius:12px"],[style*="border-radius:14px"],[style*="border-radius:16px"]{border-radius:4px!important;}
+[style*="border-radius:20px"],[style*="border-radius:24px"],[style*="border-radius:28px"]{border-radius:6px!important;}
+[style*="border:1px solid var(--border)"]{border-color:var(--border2)!important;}
+.card{border-color:var(--border2);}
+/* ホームの大きな数字カード：白地に黒線、数字は大きく太く */
+#home-hero{background:var(--hero);color:var(--text);border:1px solid var(--border);border-radius:4px;box-shadow:none;}
+#home-hero .hh-main{border:none;border-top:1px solid var(--border2);border-radius:0;}
+#home-hero .hh-tag{background:transparent;border:1px solid var(--border2);color:var(--text2);border-radius:2px;}
+#home-hero .hh-chip{border-radius:2px;}
+#home-hero #hh-balance{font-size:52px;font-weight:800;letter-spacing:-.04em;}
+#home-hero .hh-btn{border-radius:2px;border:1px solid var(--border);}
+#home-hero .hh-sub{color:var(--text2);}
+#home-hero .hh-btn-ghost{background:transparent;color:var(--text);}
+#home-hero .hh-btn-solid{background:var(--text);color:var(--bg);}
+#home-hero.hh-neg #hh-balance,#home-hero.hh-neg .hh-yen{color:var(--red);}
+#home-hero.hh-neg .hh-main{background:transparent;border-color:var(--red);}
+#home-hero.hh-neg .hh-tag{background:var(--red);color:#fff;border-color:var(--red);}
+/* ボタン・入力欄 */
+.btn{min-height:44px;border-radius:2px;font-weight:700;font-size:13px;letter-spacing:.02em;}
+.btn-primary{background:var(--text);color:var(--bg);box-shadow:none;}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);}
+.btn-ghost:hover{background:var(--border2);filter:none;}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{
+  border:1px solid var(--border2);border-bottom:1px solid var(--border);border-radius:2px!important;background:var(--card);}
+.card input:not([type=checkbox]):not([type=radio]):not([type=range]),.card select,.card textarea{background:var(--card);}
+input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none;}
+.badge,.badge-point,.chart-tgl,.fb-bdg{border-radius:2px!important;}
+.badge-point,.chart-tgl.active-tgl{background:var(--text);color:var(--bg);}
+.stat-label{font-weight:600;color:var(--text2);}
+.hh-illu{color:var(--text);margin:-4px 0 -2px;}
+.hh-illu svg{display:block;width:100%;height:auto;max-height:230px;}
+/* 下部タブバー：黒い帯にアイコン */
+.bottom-nav{left:0!important;right:0!important;transform:none!important;bottom:0!important;width:100%!important;max-width:none;
+  border:none!important;border-top:1px solid var(--nav-border)!important;border-radius:0!important;background:var(--nav-bg)!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px 6px calc(6px + var(--sab))!important;}
+.bottom-nav::before{display:none;}
+.bottom-nav .tab-b{color:#8c8c8c!important;border-radius:0!important;background:transparent!important;}
+.bottom-nav .tab-b.tab-b-active,.bottom-nav .tab-b.tab-b-active span{color:#ffffff!important;background:transparent!important;}
+.bottom-nav .tab-b.tab-b-active svg{transform:none;}
+/* 証券の区分カード */
+.bkg{background:var(--card);border:1px solid var(--border2);border-radius:4px;}
+.bkg-t svg{color:var(--text);}
+.bkg-v{font-size:15px;font-weight:800;}
+.bkg-body{background:transparent;border-top:1px solid var(--border2);}
+.bkg-pill{border-radius:2px;background:transparent!important;padding:0;}
+.bkg-up{color:var(--green);} .bkg-dn{color:var(--red);}
 </style>
 </head>
 <body class="min-h-screen flex flex-col pb-safe md:pb-0">
@@ -1169,6 +1221,18 @@ body.dark .bkg-dn{background:rgba(255,107,107,.14);}
 <div id="pane-dashboard" class="tab-pane active space-y-6">
   <!-- ホーム ヒーローカード（収支をひと目で。値は下の各集計と同期） -->
   <section id="home-hero" aria-label="今月の収支">
+<div class="hh-illu" aria-hidden="true"><svg viewBox="0 0 320 200" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 182H312"/>
+<rect x="222" y="22" width="76" height="96" rx="2"/><path d="M260 22V118M222 70H298"/>
+<path d="M36 182l5-30h32l5 30z"/><path d="M57 152c0-24-10-36-20-44M57 152c0-20 10-32 22-40M57 146c-3-14-1-30 5-48"/>
+<ellipse cx="34" cy="104" rx="9" ry="4" transform="rotate(35 34 104)"/><ellipse cx="82" cy="108" rx="9" ry="4" transform="rotate(-35 82 108)"/><ellipse cx="62" cy="94" rx="4" ry="9"/>
+<circle cx="148" cy="78" r="14"/><path d="M135 74c2-12 22-16 28-4"/>
+<path d="M143 92c-8 22-10 44-6 66h22c6-18 6-40 2-62"/>
+<path d="M137 158l52 0 24 24"/><path d="M147 118l26 8"/><rect x="171" y="108" width="11" height="19" rx="2" transform="rotate(20 171 108)"/>
+<path d="M112 168h18M116 160h10"/>
+<ellipse cx="262" cy="176" rx="18" ry="5"/><path d="M244 176v-8M280 176v-8"/><ellipse cx="262" cy="168" rx="18" ry="5"/><path d="M244 168v-8M280 168v-8"/><ellipse cx="262" cy="160" rx="18" ry="5"/>
+<circle cx="262" cy="136" r="10"/><path d="M262 130v12M258 133h6a3 3 0 0 1 0 6h-6"/>
+</svg></div>
     <div class="hh-top"><span id="hh-month" class="hh-chip">—</span><span id="hh-tag" class="hh-tag">収支結果</span></div>
     <div class="hh-main">
       <div class="hh-num"><span id="hh-yen" class="hh-yen">¥</span><span id="hh-balance">0</span></div>
@@ -9805,8 +9869,8 @@ function applyDark(on){
   // theme-colorメタタグ更新（全て更新）
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
     const media=m.getAttribute('media')||'';
-    if(media.includes('dark'))m.setAttribute('content','#0a0d12');
-    else m.setAttribute('content',on?'#0a0d12':'#f1f4f0');
+    if(media.includes('dark'))m.setAttribute('content','#000000');
+    else m.setAttribute('content',on?'#000000':'#f6f6f6');
   });
   setTimeout(()=>{renderPayChart();renderCatChart();if(S.activeTab==='assets')renderAssets();},50);
 }
