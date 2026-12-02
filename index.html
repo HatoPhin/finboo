@@ -1475,6 +1475,30 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <!-- ======= ポイント ======= -->
 <div id="pane-points" class="tab-pane space-y-6">
   <section id="pt-hero" role="button" tabindex="0" aria-label="今月の獲得予定ポイント（タップで内訳）">
+    <div class="mn-hero-illu" aria-hidden="true"><svg viewBox="0 0 320 140" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 126H308"/>
+      <!-- 左: ギフトボックス -->
+      <rect x="44" y="76" width="54" height="50" rx="2"/>
+      <rect x="38" y="62" width="66" height="14" rx="2"/>
+      <path d="M71 62v64"/>
+      <path d="M71 62c-4-14-20-16-22-7-2 8 10 10 22 7z"/>
+      <path d="M71 62c4-14 20-16 22-7 2 8-10 10-22 7z"/>
+      <!-- 中央: 大きなPコインと積み上げコイン -->
+      <circle cx="160" cy="64" r="32"/>
+      <circle cx="160" cy="64" r="24" stroke-dasharray="3 4"/>
+      <path d="M153 76V51h11a8 8 0 0 1 0 16h-11"/>
+      <ellipse cx="160" cy="120" rx="22" ry="5"/>
+      <path d="M138 120v-7M182 120v-7"/>
+      <ellipse cx="160" cy="113" rx="22" ry="5"/>
+      <!-- 右: レシート＋還元タグ -->
+      <path d="M226 126V48h46v78l-7-5-8 5-8-5-8 5-8-5-7 5z"/>
+      <path d="M236 64h26M236 76h18M236 88h26M236 100h14"/>
+      <!-- きらめき（線画スター） -->
+      <path d="M116 32v14M109 39h14"/>
+      <path d="M208 26v12M202 32h12"/>
+      <circle cx="288" cy="68" r="4"/>
+      <circle cx="26" cy="52" r="3"/>
+    </svg></div>
     <div class="ph-top"><span id="ph-month" class="ph-chip">—</span><span class="ph-tag">獲得予定ポイント</span></div>
     <div class="ph-main">
       <div class="ph-ring"><svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
@@ -1530,12 +1554,34 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
 <!-- ======= カレンダー ======= -->
 <div id="pane-calendar" class="tab-pane space-y-6">
-  <!-- PDFダウンロードボタン -->
-  <div style="display:flex;justify-content:flex-end;">
-    <button onclick="downloadPDF()" id="btn-pdf-cal"
-      style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;border:none;border-radius:10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);">
-      <svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> PDFをダウンロード
-    </button>
+  <div class="mn-tab-hero">
+    <div class="mn-tab-hero-text">
+      <div class="mn-tab-hero-kicker">CALENDAR</div>
+      <div class="mn-tab-hero-title">収支カレンダー</div>
+      <div class="mn-tab-hero-sub">日ごとの出費・収入・ポイントをひと目で確認</div>
+      <div style="margin-top:10px;">
+        <button onclick="downloadPDF()" id="btn-pdf-cal"
+          style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;border:none;border-radius:2px;cursor:pointer;">
+          <svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> PDFをダウンロード
+        </button>
+      </div>
+    </div>
+    <div class="mn-tab-hero-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 98H172"/>
+      <!-- 卓上カレンダー -->
+      <rect x="24" y="22" width="90" height="76" rx="3"/>
+      <path d="M24 40h90M44 14v14M69 14v14M94 14v14"/>
+      <!-- 日付グリッドと丸印 -->
+      <path d="M38 54h10M58 54h10M78 54h10M98 54h6M38 68h10M78 68h10M98 68h6M38 82h10M58 82h10M78 82h10"/>
+      <circle cx="63" cy="68" r="8"/>
+      <path d="M60 68l2 2 4-4"/>
+      <!-- 右: 時計とコイン -->
+      <circle cx="144" cy="48" r="18"/>
+      <path d="M144 38v10l7 5"/>
+      <ellipse cx="144" cy="92" rx="14" ry="4"/>
+      <path d="M130 92v-6M158 92v-6"/>
+      <ellipse cx="144" cy="86" rx="14" ry="4"/>
+    </svg></div>
   </div>
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="card p-5 lg:col-span-2 space-y-4">
@@ -1574,6 +1620,27 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
 <!-- ======= ウォレット ======= -->
 <div id="pane-transactions" class="tab-pane space-y-4">
+  <div class="mn-tab-hero">
+    <div class="mn-tab-hero-text">
+      <div class="mn-tab-hero-kicker">WALLET</div>
+      <div class="mn-tab-hero-title">ウォレット・明細</div>
+      <div class="mn-tab-hero-sub">カード別の請求額と全取引履歴をまとめて管理</div>
+    </div>
+    <div class="mn-tab-hero-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 98H172"/>
+      <!-- 後ろのカード -->
+      <rect x="44" y="18" width="84" height="52" rx="4" transform="rotate(-7 44 18)"/>
+      <!-- 前のカード -->
+      <rect x="26" y="34" width="92" height="56" rx="4" fill="var(--card)"/>
+      <rect x="38" y="48" width="14" height="10" rx="1.5"/>
+      <path d="M38 74h28M74 74h14"/>
+      <!-- 非接触ウェーブ -->
+      <path d="M98 48a8 8 0 0 1 0 10M104 45a13 13 0 0 1 0 16"/>
+      <!-- 右: レシート -->
+      <path d="M132 98V36h32v62l-5-4-6 4-5-4-6 4-5-4-5 4z"/>
+      <path d="M140 50h16M140 60h12M140 70h16"/>
+    </svg></div>
+  </div>
   <!-- 請求情報（カード別） -->
   <div id="wallet-cards-section">
     <div id="wallet-cards-empty" style="display:none;font-size:11px;color:var(--text3);padding:16px;text-align:center;background:var(--card2);border-radius:14px;">引き落とし設定済みのカードがありません。「設定」タブの「引き落とし設定」から登録できます。</div>
@@ -1658,6 +1725,28 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <!-- ======= 同期・インポート ======= -->
 <div id="pane-assets" class="tab-pane space-y-4">
   <div id="asset-hero">
+    <div class="mn-hero-illu" aria-hidden="true"><svg viewBox="0 0 320 140" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 126H308"/>
+      <!-- 左: 銀行・金庫 -->
+      <path d="M32 62L66 42l34 20z"/>
+      <path d="M36 62h60M44 62v54M58 62v54M74 62v54M88 62v54M30 116h72M26 126h80"/>
+      <!-- 中央: 資産推移チャート -->
+      <path d="M126 112L152 88l22 12 32-38"/>
+      <path d="M194 62h12v12"/>
+      <circle cx="152" cy="88" r="3"/>
+      <circle cx="174" cy="100" r="3"/>
+      <circle cx="206" cy="62" r="3"/>
+      <path d="M126 118h84" stroke-dasharray="3 4"/>
+      <!-- 右: コインから芽吹く資産 -->
+      <ellipse cx="262" cy="120" rx="20" ry="5"/>
+      <path d="M242 120v-8M282 120v-8"/>
+      <ellipse cx="262" cy="112" rx="20" ry="5"/>
+      <path d="M242 112v-8M282 112v-8"/>
+      <ellipse cx="262" cy="104" rx="20" ry="5"/>
+      <path d="M262 104V68"/>
+      <path d="M262 84c-16-2-22-12-20-22 12 0 20 8 20 22z"/>
+      <path d="M262 76c16-2 22-12 20-22-12 0-20 8-20 22z"/>
+    </svg></div>
     <div id="asset-summary"></div>
     <div class="ah-actions">
       <button type="button" class="ah-btn ah-btn-ghost" onclick="openBankModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg>口座・給料</button>
@@ -1712,6 +1801,26 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 </div>
 
 <div id="pane-sync" class="tab-pane space-y-6">
+  <div class="mn-tab-hero">
+    <div class="mn-tab-hero-text">
+      <div class="mn-tab-hero-kicker">SETTINGS &amp; SYNC</div>
+      <div class="mn-tab-hero-title">設定・データ同期</div>
+      <div class="mn-tab-hero-sub">還元率ルール・引き落とし・バックアップを管理</div>
+    </div>
+    <div class="mn-tab-hero-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 98H172"/>
+      <!-- 左: スライダー設定 -->
+      <path d="M22 36h48M22 56h48M22 76h48"/>
+      <circle cx="38" cy="36" r="5" fill="var(--card)"/>
+      <circle cx="56" cy="56" r="5" fill="var(--card)"/>
+      <circle cx="34" cy="76" r="5" fill="var(--card)"/>
+      <!-- 中央: クラウド同期 -->
+      <path d="M100 54h46a12 12 0 0 0 2-24 17 17 0 0 0-32-5 13 13 0 0 0-16 29z"/>
+      <!-- 同期矢印 -->
+      <path d="M112 68a14 14 0 0 1 22-4M134 64l-1-6M134 64l-6 1"/>
+      <path d="M134 80a14 14 0 0 1-22 4M112 84l1 6M112 84l6-1"/>
+    </svg></div>
+  </div>
   <!-- 還元プログラム設定（ポイントタブから移動） -->
   <div id="pt-settings" class="card p-5 space-y-5">
     <div><div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>還元プログラム設定</div><div class="pt-desc">ポイント計算の基本設定。U25特別特約が自動反映されます</div></div>
@@ -2003,10 +2112,23 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="pane-ai" class="tab-pane space-y-6">
   <div class="card p-5 sm:p-8" style="background:var(--primary-light);">
     <div class="max-w-3xl space-y-4">
-      <div>
-        <div style="font-size:10px;font-weight:700;color:var(--primary);letter-spacing:.06em;text-transform:uppercase;">Gemini AI Integration</div>
-        <div style="font-size:20px;font-weight:700;color:var(--text);margin-top:4px;">Gemini財政・ポイント最適化コンサル</div>
-        <div style="font-size:11px;color:var(--text2);margin-top:4px;line-height:1.6;">U25特約シミュレーション結果を反映した特製分析プロンプトを自動生成しました。</div>
+      <div class="mn-tab-hero mn-tab-hero-inline">
+        <div class="mn-tab-hero-text">
+          <div style="font-size:10px;font-weight:700;color:var(--primary);letter-spacing:.06em;text-transform:uppercase;">Gemini AI Integration</div>
+          <div style="font-size:20px;font-weight:700;color:var(--text);margin-top:4px;">Gemini財政・ポイント最適化コンサル</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px;line-height:1.6;">U25特約シミュレーション結果を反映した特製分析プロンプトを自動生成しました。</div>
+        </div>
+        <div class="mn-tab-hero-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 98H172"/>
+          <!-- チャット吹き出し -->
+          <path d="M24 26h74a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H54l-14 12v-12H24a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4z"/>
+          <path d="M36 42h44M36 54h30"/>
+          <!-- スパークル（AI） -->
+          <path d="M138 22c0 16 4 20 20 20-16 0-20 4-20 20 0-16-4-20-20-20 16 0 20-4 20-20z"/>
+          <!-- ルーペ -->
+          <circle cx="134" cy="78" r="12"/>
+          <path d="M143 87l10 10"/>
+        </svg></div>
       </div>
       <div class="space-y-4">
         <div class="card p-4">
@@ -2021,9 +2143,26 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <!-- ==================== キャンペーンタブ ==================== -->
 <div id="pane-campaign" class="tab-pane space-y-4">
   <div class="card p-4">
-    <div style="margin-bottom:16px;">
-      <div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg></span>超PayPay祭 — PayPayスクラッチくじ</div>
-      <div class="pt-desc">2026年6月19日（金）〜 7月31日（木）</div>
+    <div class="mn-tab-hero mn-tab-hero-inline" style="margin-bottom:16px;">
+      <div class="mn-tab-hero-text">
+        <div class="mn-tab-hero-kicker">CAMPAIGN</div>
+        <div class="pt-title" style="margin-top:2px;"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg></span>超PayPay祭 — PayPayスクラッチくじ</div>
+        <div class="pt-desc">2026年6月19日（金）〜 7月31日（木）</div>
+      </div>
+      <div class="mn-tab-hero-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 98H172"/>
+        <!-- スクラッチカード -->
+        <path d="M22 34h88v16a7 7 0 0 0 0 14v18H22V64a7 7 0 0 0 0-14z"/>
+        <path d="M78 34v48" stroke-dasharray="3 4"/>
+        <circle cx="50" cy="58" r="14"/>
+        <path d="M44 58l4 4 8-8"/>
+        <!-- トロフィー -->
+        <path d="M132 40h28v16a14 14 0 0 1-28 0z"/>
+        <path d="M132 45h-8v6a8 8 0 0 0 8 8M160 45h8v6a8 8 0 0 1-8 8"/>
+        <path d="M146 70v16M134 86h24"/>
+        <!-- 星 -->
+        <path d="M146 20v10M141 25h10"/>
+      </svg></div>
     </div>
 
     <div style="background:var(--card2);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
@@ -12773,30 +12912,108 @@ function removeFxTrade(id){
 (function(){ const _o=renderBrokerSpot; renderBrokerSpot=function(){ _o.apply(this,arguments); try{ renderFxPanel(); }catch(e){ console.error(e); } }; })();
 </script>
 <style id="fin-mono-final">
-/* ===== 最終レイヤー: 過去テーマの上書きを整理し、モノクロ基調に統一 ===== */
-:root{--hero-dark:#111111;--ease-ios:cubic-bezier(.2,0,0,1);--ease-out:cubic-bezier(.2,0,0,1);--spring:cubic-bezier(.2,0,0,1);}
-body.dark{--hero-dark:#1b1b1b;--border:#3a3a3a;--border2:#2a2a2a;}
+/* ===== 最終レイヤー: 白基調＋細線＋黒アクセント（みんなの銀行風） ===== */
+:root{
+  --ease-ios:cubic-bezier(.2,0,0,1);
+  --ease-out:cubic-bezier(.2,0,0,1);
+  --spring:cubic-bezier(.2,0,0,1);
+  --hero-surface:#ffffff;
+}
+body.dark{
+  --bg:#0a0a0a;
+  --card:#141414;
+  --card2:#1e1e1e;
+  --hero:#141414;
+  --hero-surface:#141414;
+  --border:#4a4a4a;
+  --border2:#2e2e2e;
+  --text:#f5f5f5;
+  --text2:#b8b8b8;
+  --text3:#8e8e8e;
+  --primary:#f5f5f5;
+  --primary-text:#111111;
+  --primary-light:#222222;
+  --accent:#f5f5f5;
+  --accent-text:#111111;
+  --nav-bg:#000000;
+  --nav-border:#333333;
+}
 
-/* 暗い面（黒地＋白文字）に統一: ポイント / 資産 / ウォレットカード / Gemini / ランキング結論 */
+/* ヒーロー・カード類: 黒塗りをやめ、白地(ダークは濃グレー)＋細線＋くっきり文字に統一 */
 #pt-hero,#asset-hero,.rank-concl,.wc-card,#pane-ai>.card{
-  background:var(--hero-dark)!important;color:#fff;border:1px solid var(--hero-dark)!important;border-radius:4px!important;box-shadow:none!important;}
-body.dark #pt-hero,body.dark #asset-hero,body.dark .rank-concl,body.dark .wc-card,body.dark #pane-ai>.card{border-color:#3a3a3a!important;}
-#pane-ai>.card,.wc-card{--primary:#ffffff;--primary-text:#111111;--accent:#ffffff;--accent-text:#111111;}
-#pt-hero .ph-chip,#asset-hero .ah-chip{background:#fff;color:#111;border-radius:2px;}
-#pt-hero .ph-tag,#asset-hero .ah-tag{background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:2px;}
-#pt-hero .ph-main,#asset-hero .ah-main{border:1px solid rgba(255,255,255,.28);border-radius:2px;}
-#pt-hero .ph-tile,#asset-hero .ah-tile{background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:2px;}
-#pt-hero .ph-arc{stroke-linecap:butt;}
-#pt-hero .ph-track{stroke:rgba(255,255,255,.18);}
-#asset-hero .ah-bar{border-radius:0;}
-#asset-hero .ah-btn{border-radius:2px!important;}
-#asset-hero .ah-btn-solid{background:#fff!important;color:#111!important;}
-#asset-hero .ah-btn-ghost{background:transparent!important;border:1px solid rgba(255,255,255,.4);color:#fff!important;}
-.rank-concl strong{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;}
-.rank-row.rank-top [style*="height:5px"]>div{background:var(--text)!important;}
-#asset-hero .ah-gain [style*="#2f7d57"],#asset-hero .ah-gain [style*="--green"]{color:#8fe0b3!important;}
+  background:var(--card)!important;
+  color:var(--text)!important;
+  border:1px solid var(--border)!important;
+  border-radius:4px!important;
+  box-shadow:none!important;
+}
+/* 過去テーマ(.wc-card / #pane-ai>.card)の白文字用ローカル変数を正規トークンへ戻す */
+.wc-card,#pane-ai>.card{
+  --text:#111111;
+  --text2:#555555;
+  --text3:#767676;
+  --card:#ffffff;
+  --border:#e2e2e2;
+  --primary:#111111;
+  --primary-text:#ffffff;
+  --primary-light:#ececec;
+  --accent:#111111;
+  --accent-text:#ffffff;
+}
+body.dark .wc-card,body.dark #pane-ai>.card{
+  --text:#f5f5f5;
+  --text2:#b8b8b8;
+  --text3:#8e8e8e;
+  --card:#141414;
+  --border:#2e2e2e;
+  --primary:#f5f5f5;
+  --primary-text:#111111;
+  --primary-light:#222222;
+  --accent:#f5f5f5;
+  --accent-text:#111111;
+}
 
-/* 形: 角は小さく統一（過去テーマの大きな丸みを打ち消す） */
+/* ポイント・資産ヒーロー内部の整理（二重枠をやめ、水平の細線で抜け感を出す） */
+#pt-hero .ph-chip,#asset-hero .ah-chip{background:var(--text);color:var(--bg);border-radius:2px;}
+#pt-hero .ph-tag,#asset-hero .ah-tag{background:transparent;color:var(--text2);border:1px solid var(--border2);border-radius:2px;}
+#pt-hero .ph-main,#asset-hero .ah-main{border:none;border-top:1px solid var(--border2);border-bottom:1px solid var(--border2);border-radius:0;padding:18px 8px;}
+#pt-hero .ph-num,#asset-hero .ah-num{color:var(--text)!important;}
+#pt-hero .ph-rate b{color:var(--text);}
+#pt-hero .ph-rate span,#pt-hero .ph-hintline,#pt-hero .ph-tl,#asset-hero .ah-tl,#asset-hero .ah-gain{color:var(--text2)!important;}
+#pt-hero .ph-tile,#asset-hero .ah-tile{background:var(--card2);border:1px solid var(--border2);border-radius:2px;color:var(--text);}
+#pt-hero .ph-tile b,#asset-hero .ah-tile b{color:var(--text);}
+
+/* ポイントリング＆ドットをモノクロ統一（ライム・ピンクを除去） */
+#pt-hero .ph-track{stroke:var(--border2);}
+#pt-hero .ph-arc{stroke-linecap:butt;}
+#ph-arc-v{stroke:var(--text)!important;}
+#ph-arc-p{stroke:#7a7a7a!important;}
+#ph-arc-o{stroke:#c4c4c4!important;}
+body.dark #ph-arc-o{stroke:#525252!important;}
+#pt-hero .ph-tile:nth-child(1) .ph-dot{background:var(--text)!important;}
+#pt-hero .ph-tile:nth-child(2) .ph-dot{background:#7a7a7a!important;}
+#pt-hero .ph-tile:nth-child(3) .ph-dot{background:#c4c4c4!important;}
+body.dark #pt-hero .ph-tile:nth-child(3) .ph-dot{background:#525252!important;}
+
+/* 資産ヒーローの構成比バー＆アクションボタン */
+#asset-hero .ah-bar{gap:2px;background:var(--border2);height:10px;border-radius:0;}
+#asset-hero .ah-bar i:nth-child(1),#asset-hero .ah-tile:nth-child(1) .ah-dot{background:var(--text)!important;}
+#asset-hero .ah-bar i:nth-child(2),#asset-hero .ah-tile:nth-child(2) .ah-dot{background:#888888!important;}
+#asset-hero .ah-dot{width:8px;height:8px;border-radius:0;}
+#asset-hero .ah-gain [style*="#2f7d57"],#asset-hero .ah-gain [style*="--green"]{color:var(--green)!important;}
+#asset-hero .ah-gain [style*="#b5443a"],#asset-hero .ah-gain [style*="--red"]{color:var(--red)!important;}
+#asset-hero .ah-gain [style*="--text3"]{color:var(--text3)!important;}
+#asset-hero .ah-btn{border-radius:2px!important;}
+#asset-hero .ah-btn-solid{background:var(--text)!important;color:var(--bg)!important;border:1px solid var(--text)!important;}
+#asset-hero .ah-btn-ghost{background:transparent!important;border:1px solid var(--border)!important;color:var(--text)!important;}
+
+/* ランキング結論・1位カード */
+.rank-concl strong{color:var(--text);font-weight:700;text-decoration:underline;text-underline-offset:3px;}
+.rank-concl .rc-sub{color:var(--text2);}
+.rank-row.rank-top [style*="height:5px"]>div{background:var(--accent-text)!important;}
+body.dark .rank-row.rank-top,body.dark .rank-row.rank-top *{color:var(--accent-text);}
+
+/* 形: 角は小さく統一 */
 .hb-card{border-radius:4px;box-shadow:none;border-color:var(--border2);}
 .hb-more,.hb-d,.hb-tip{border-radius:2px;}
 .hb-d.today{background:var(--text);color:var(--bg);}
@@ -12814,9 +13031,31 @@ body button[style*="border-radius"]:not(.chart-tgl):not(.tab-b):not(.wc-arrow):n
 #home-hero .hh-illu{margin:0 0 8px;}
 #home-hero.hh-neg .hh-main{background:var(--card);}
 
-/* 下部タブバー: 黒帯に線画アイコン、有効項目は白い上線のみ */
+/* 各タブの線画イラスト（みんなの銀行テイスト） */
+.mn-hero-illu{color:var(--text);margin:-2px 0 10px;}
+.mn-hero-illu svg{display:block;width:100%;height:auto;max-height:148px;}
+.mn-tab-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;background:var(--card);border:1px solid var(--border2);border-radius:4px;}
+.mn-tab-hero-inline{padding:0 0 14px;background:transparent;border:none;border-bottom:1px solid var(--border2);border-radius:0;}
+.mn-tab-hero-text{min-width:0;flex:1;}
+.mn-tab-hero-kicker{font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--text3);text-transform:uppercase;}
+.mn-tab-hero-title{font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin-top:2px;}
+.mn-tab-hero-sub{font-size:11px;color:var(--text2);margin-top:4px;line-height:1.5;}
+.mn-tab-hero-illu{flex:none;color:var(--text);width:152px;}
+.mn-tab-hero-illu svg{display:block;width:100%;height:auto;}
+@media (max-width:480px){
+  .mn-tab-hero{padding:14px 16px;gap:12px;}
+  .mn-tab-hero-inline{padding:0 0 12px;}
+  .mn-tab-hero-title{font-size:16px;}
+  .mn-tab-hero-illu{width:112px;}
+  .mn-hero-illu svg{max-height:124px;}
+}
+
+/* 下部タブバー（スマホ）: みんなの銀行風の黒帯＋線画アイコン */
+.bottom-nav{border-top:1px solid var(--nav-border)!important;}
 .bottom-nav .tab-b.tab-b-active svg,.bottom-nav .tab-b svg{background:transparent!important;padding:0!important;border-radius:0!important;transform:none!important;}
 .bottom-nav .tab-b{position:relative;min-width:0!important;flex:1 1 0;}
+.bottom-nav .tab-b,.bottom-nav .tab-b svg{color:#9a9a9a!important;}
+.bottom-nav .tab-b.tab-b-active,.bottom-nav .tab-b.tab-b-active svg,.bottom-nav .tab-b.tab-b-active span{color:#ffffff!important;}
 .bottom-nav .tab-b.tab-b-active::before{content:"";position:absolute;left:18%;right:18%;top:-6px;height:2px;background:#fff;}
 .bottom-nav .tab-b::after{display:none!important;}
 .nav-pop{animation:none!important;}
@@ -12827,6 +13066,7 @@ body button[style*="border-radius"]:not(.chart-tgl):not(.tab-b):not(.wc-arrow):n
 #mn-sheet.open{display:block;}
 #mn-scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);}
 #mn-panel{position:absolute;left:0;right:0;bottom:calc(58px + var(--sab,0px));background:var(--card);border-top:1px solid var(--border);padding:6px 0;}
+body.dark #mn-panel{border-top-color:#4a4a4a;}
 .mn-item{display:flex;align-items:center;gap:14px;width:100%;padding:15px 20px;background:transparent;border:none;border-bottom:1px solid var(--border2);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer;border-radius:0!important;}
 .mn-item:last-child{border-bottom:none;}
 
@@ -12836,14 +13076,16 @@ body button[style*="border-radius"]:not(.chart-tgl):not(.tab-b):not(.wc-arrow):n
 body.dark #ai-chat-open-btn{background:#f5f5f5!important;border-color:#f5f5f5!important;}
 body.dark #ai-chat-open-btn path{fill:#111!important;}
 
-/* PC・タブレットの左レール: 黒地に白文字、有効項目は白地に黒 */
+/* PC・タブレットの左レール: 圧迫感を減らすためカード面と同調し、選択中のみ反転 */
 @media (min-width:768px){
-  header + div.noscroll,header.m3-scrolled + div.noscroll{background:var(--hero-dark)!important;border-radius:0!important;border-right:1px solid #2a2a2a!important;}
-  header + div.noscroll .tab-t{border-radius:2px;color:rgba(255,255,255,.7);}
-  header + div.noscroll .tab-t:hover{background:rgba(255,255,255,.1);color:#fff;}
-  header + div.noscroll .tab-t.active{background:#fff;color:#111;}
-  header + div.noscroll .tab-t.active svg{color:#111;}
-  header + div.noscroll .tab-t:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+  header + div.noscroll,header.m3-scrolled + div.noscroll{background:var(--card)!important;border-radius:0!important;border-right:1px solid var(--border2)!important;}
+  #hdr-logo div div:first-child{color:var(--text)!important;}
+  #hdr-logo div div:last-child{color:var(--text3)!important;}
+  header + div.noscroll .tab-t{border-radius:2px;color:var(--text2);}
+  header + div.noscroll .tab-t:hover{background:var(--card2);color:var(--text);}
+  header + div.noscroll .tab-t.active{background:var(--text);color:var(--bg);}
+  header + div.noscroll .tab-t.active svg{color:var(--bg);}
+  header + div.noscroll .tab-t:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
 }
 @media (min-width:1100px){header + div.noscroll .tab-t{border-radius:2px;}}
 
@@ -12851,25 +13093,8 @@ body.dark #ai-chat-open-btn path{fill:#111!important;}
 #pane-dashboard:not(.show-more)>.home-more{display:none!important;}
 #home-more-btn{width:100%;border-radius:2px;}
 
-/* ===== ダークテーマ視認性の改善 ===== */
-body.dark{--bg:#0a0a0a;--card:#141414;--card2:#1e1e1e;--hero-dark:#1c1c1c;--border:#4a4a4a;--border2:#2e2e2e;--text2:#b8b8b8;--text3:#8e8e8e;--nav-bg:#000000;--nav-border:#333333;}
-body.dark #pt-hero,body.dark #asset-hero,body.dark .rank-concl,body.dark .wc-card,body.dark #pane-ai>.card{border-color:#3d3d3d!important;}
-/* 資産ヒーローの構成比バー: 銀行=白 / 証券=中グレー を固定 */
-#asset-hero .ah-bar{gap:2px;background:rgba(255,255,255,.18);height:10px;}
-#asset-hero .ah-bar i:nth-child(1),#asset-hero .ah-tile:nth-child(1) .ah-dot{background:#ffffff!important;}
-#asset-hero .ah-bar i:nth-child(2),#asset-hero .ah-tile:nth-child(2) .ah-dot{background:#7a7a7a!important;}
-#asset-hero .ah-dot{width:10px;height:10px;border-radius:0;}
-/* ランキング1位: 白背景の上は黒で描く */
-.rank-row.rank-top [style*="height:5px"]>div{background:var(--accent-text)!important;}
-body.dark .rank-row.rank-top,body.dark .rank-row.rank-top *{color:var(--accent-text);}
-/* カレンダー: マス目を見えるように */
+/* カレンダー・入力欄 */
 #cal-grid>div[id^="cd-"]{border:1px solid var(--border2)!important;background:var(--card2);}
-/* ボトムバー: 色を明示 */
-.bottom-nav{border-top:1px solid var(--nav-border)!important;}
-.bottom-nav .tab-b,.bottom-nav .tab-b svg{color:#9a9a9a!important;}
-.bottom-nav .tab-b.tab-b-active,.bottom-nav .tab-b.tab-b-active svg,.bottom-nav .tab-b.tab-b-active span{color:#ffffff!important;}
-/* 補助面・入力欄 */
-body.dark #mn-panel{border-top-color:#4a4a4a;}
 body.dark input:not([type=checkbox]):not([type=radio]):not([type=range]),body.dark select,body.dark textarea{background:var(--card2);color:var(--text);border-color:var(--border2);border-bottom-color:var(--border);}
 body.dark .hb-d.has{background:var(--card2);}
 
