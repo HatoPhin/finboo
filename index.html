@@ -1172,11 +1172,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     </div>
 
   </div>
-  </div>
 </header>
 
 <!-- タブ(PC) -->
-<div style="background:var(--nav-bg);border-bottom:1px solid var(--nav-border);overflow-x:auto;" class="noscroll">
+<div style="background:var(--nav-bg);border-bottom:1px solid var(--nav-border);overflow-x:auto;" class="noscroll hidden md:block">
   <div class="max-w-7xl mx-auto px-4">
     <nav class="flex min-w-max gap-0">
       <button class="tab-t" data-tab="dashboard">
@@ -1252,8 +1251,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <svg viewBox="0 0 120 120" width="100%" aria-hidden="true">
           <circle cx="60" cy="60" r="46" class="hb-track"/>
           <circle id="hb-arc-v" class="hb-arc" cx="60" cy="60" r="46" style="stroke:var(--primary)"/>
-          <circle id="hb-arc-p" class="hb-arc" cx="60" cy="60" r="46" style="stroke:#7fc9a0"/>
-          <circle id="hb-arc-o" class="hb-arc" cx="60" cy="60" r="46" style="stroke:#c3d4cb"/>
+          <circle id="hb-arc-p" class="hb-arc" cx="60" cy="60" r="46" style="stroke:#6b6b6b"/>
+          <circle id="hb-arc-o" class="hb-arc" cx="60" cy="60" r="46" style="stroke:#bdbdbd"/>
         </svg>
         <div class="hb-ring-c"><div id="hb-pt-total">0</div><span>pt</span></div>
       </div>
@@ -1382,13 +1381,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- 自動検出の候補 -->
     <div id="fixed-cost-candidates-wrap" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
-      <div style="font-size:10px;font-weight:600;color:var(--text3);margin-bottom:8px;">🔍 自動検出された候補（2ヶ月以上の繰り返し）</div>
+      <div style="font-size:10px;font-weight:600;color:var(--text3);margin-bottom:8px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg> 自動検出された候補（2ヶ月以上の繰り返し）</div>
       <div id="fixed-cost-candidates" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
   </div>
 
   <!-- 収支サマリーカード -->
-  <div id="def-home-summary" style="font-size:10px;color:var(--text3);line-height:1.6;padding:0 2px;">📐 集計の定義：選択した月の1日〜末日（取引日ベース）。支出合計（実質）は「立替」と「集計対象外」の取引を除きます。収支結果＝収入合計 − 支出合計（実質）＋回収済みの立替。</div>
+  <div id="def-home-summary" style="font-size:10px;color:var(--text3);line-height:1.6;padding:0 2px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M11 9l2 2M15 5l2 2"/></svg> 集計の定義：選択した月の1日〜末日（取引日ベース）。支出合計（実質）は「立替」と「集計対象外」の取引を除きます。収支結果＝収入合計 − 支出合計（実質）＋回収済みの立替。</div>
   <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
     <div class="stat-card" data-hero-src="1">
       <div class="stat-label">収入合計</div>
@@ -1535,7 +1534,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
   <div style="display:flex;justify-content:flex-end;">
     <button onclick="downloadPDF()" id="btn-pdf-cal"
       style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;border:none;border-radius:10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);">
-      📄 PDFをダウンロード
+      <svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> PDFをダウンロード
     </button>
   </div>
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1554,7 +1553,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div style="border-bottom:1px solid var(--border);padding-bottom:12px;">
           <div id="cal-sel-label" style="font-size:10px;font-weight:700;color:var(--primary);letter-spacing:.06em;">SELECTED DATE</div>
           <div id="cal-sel-title" style="font-size:14px;font-weight:700;color:var(--text);margin-top:4px;">日付を選択してください</div>
-          <button id="cal-school-toggle" onclick="toggleSchoolDay()" style="display:none;margin-top:8px;padding:5px 12px;font-size:11px;font-weight:700;border-radius:99px;border:1px solid var(--border);background:var(--card2);color:var(--text2);cursor:pointer;">🏫 登校日として設定</button>
+          <button id="cal-school-toggle" onclick="toggleSchoolDay()" style="display:none;margin-top:8px;padding:5px 12px;font-size:11px;font-weight:700;border-radius:99px;border:1px solid var(--border);background:var(--card2);color:var(--text2);cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/></svg> 登校日として設定</button>
         </div>
         <div id="cal-sel-list" class="space-y-2 mt-4 overflow-y-auto noscroll" style="max-height:280px;"></div>
       </div>
@@ -1578,7 +1577,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
   <!-- 請求情報（カード別） -->
   <div id="wallet-cards-section">
     <div id="wallet-cards-empty" style="display:none;font-size:11px;color:var(--text3);padding:16px;text-align:center;background:var(--card2);border-radius:14px;">引き落とし設定済みのカードがありません。「設定」タブの「引き落とし設定」から登録できます。</div>
-    <div id="def-wallet" style="font-size:10px;color:var(--text3);line-height:1.6;padding:0 2px 8px;">📐 集計の定義：カードの請求額は、各カードの締め日で区切った利用期間（取引日ベース）の合計です。「集計対象外」の取引も請求額には含むため、ホームの月合計（暦月・集計対象外を除く）とは一致しないことがあります。</div>
+    <div id="def-wallet" style="font-size:10px;color:var(--text3);line-height:1.6;padding:0 2px 8px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M11 9l2 2M15 5l2 2"/></svg> 集計の定義：カードの請求額は、各カードの締め日で区切った利用期間（取引日ベース）の合計です。「集計対象外」の取引も請求額には含むため、ホームの月合計（暦月・集計対象外を除く）とは一致しないことがあります。</div>
     <div id="wallet-cards-wrap">
       <div id="wallet-cards-list" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;gap:12px;scrollbar-width:none;"></div>
       <button type="button" id="wc-prev" class="wc-arrow wc-prev" aria-label="前のカードへ" hidden onclick="walletCardsScrollBy(-1)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
@@ -1608,7 +1607,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
           <span id="tx-bulk-count" style="font-size:12px;font-weight:700;color:var(--primary);">0件選択中</span>
           <div style="display:flex;gap:8px;">
             <button onclick="clearTxSelection()" class="btn btn-ghost" style="font-size:11px;padding:6px 12px;">選択解除</button>
-            <button onclick="bulkDeleteTx()" style="font-size:11px;font-weight:700;padding:6px 14px;background:var(--red);color:#fff;border:none;border-radius:10px;cursor:pointer;">🗑️ 削除する</button>
+            <button onclick="bulkDeleteTx()" style="font-size:11px;font-weight:700;padding:6px 14px;background:var(--red);color:#fff;border:none;border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg> 削除する</button>
           </div>
         </div>
       </div>
@@ -1648,7 +1647,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
   </div>
   <!-- 全取引履歴（テキスト・読み取り専用） -->
   <details id="tx-text-card" class="card" style="padding:0;" ontoggle="if(this.open)renderTxTextAll()">
-    <summary style="cursor:pointer;padding:14px 20px;font-size:13px;font-weight:700;color:var(--text);list-style:none;">📄 全取引履歴（テキスト・日付順）<span style="display:block;font-size:10px;font-weight:400;color:var(--text3);margin-top:2px;">全期間を1か所に表示します（閲覧のみ・編集はできません）</span></summary>
+    <summary style="cursor:pointer;padding:14px 20px;font-size:13px;font-weight:700;color:var(--text);list-style:none;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> 全取引履歴（テキスト・日付順）<span style="display:block;font-size:10px;font-weight:400;color:var(--text3);margin-top:2px;">全期間を1か所に表示します（閲覧のみ・編集はできません）</span></summary>
     <div style="padding:0 20px 16px;">
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;"><span id="tx-text-meta" style="font-size:10px;color:var(--text3);flex:1;"></span><button type="button" class="btn btn-ghost" style="font-size:10.5px;" onclick="copyTxTextAll()">コピー</button></div>
       <pre id="tx-text-out" style="margin:0;max-height:60vh;overflow:auto;font-size:10.5px;line-height:1.55;white-space:pre;color:var(--text2);background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:10px;"></pre>
@@ -1679,14 +1678,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
       <div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>楽天ペイ残高</div>
       <div style="display:flex;gap:6px;">
-        <button type="button" class="btn btn-primary" onclick="openRpayCashModal('charge')" style="font-size:11px;padding:5px 11px;">⚡ チャージ</button>
+        <button type="button" class="btn btn-primary" onclick="openRpayCashModal('charge')" style="font-size:11px;padding:5px 11px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ</button>
         <button type="button" class="btn btn-ghost" onclick="openRpayCashModal('edit')" style="font-size:11px;padding:5px 11px;">管理</button>
       </div>
     </div>
     <div id="asset-rpay-box"></div>
   </div>
   <div class="card" style="padding:16px;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>証券口座</div><button type="button" class="btn btn-ghost" onclick="openBrokerModal()" style="font-size:11px;padding:5px 11px;">📈 管理</button></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>証券口座</div><button type="button" class="btn btn-ghost" onclick="openBrokerModal()" style="font-size:11px;padding:5px 11px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg> 管理</button></div>
     <div id="asset-broker-list" style="display:flex;flex-direction:column;gap:8px;"></div>
   </div>
   <div id="asset-market-card" class="card" style="padding:16px;">
@@ -1697,14 +1696,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       </div>
       <div style="display:flex;gap:6px;flex:none;">
         <button type="button" id="mkt-refresh-btn" class="btn btn-ghost" onclick="fetchMarketData(true)" style="font-size:11px;padding:5px 11px;">↻ 更新</button>
-        <button type="button" class="btn btn-ghost" onclick="openMarketModal()" style="font-size:11px;padding:5px 11px;">⚙ 設定</button>
+        <button type="button" class="btn btn-ghost" onclick="openMarketModal()" style="font-size:11px;padding:5px 11px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg> 設定</button>
       </div>
     </div>
     <div id="mkt-chips" class="mkt-chips"></div>
     <div id="mkt-quote" style="display:none;margin-bottom:10px;"></div>
     <div id="mkt-range" style="display:none;gap:6px;margin-bottom:10px;"></div>
     <div id="mkt-chart-wrap" style="display:none;position:relative;height:200px;"><canvas id="mkt-chart"></canvas></div>
-    <div id="mkt-msg" style="font-size:11px;color:var(--text3);line-height:1.7;padding:14px 4px;text-align:center;">右上の「⚙ 設定」からGAS URLを登録すると、証券口座の保有銘柄から自動で株価・指数推移が表示されます。</div>
+    <div id="mkt-msg" style="font-size:11px;color:var(--text3);line-height:1.7;padding:14px 4px;text-align:center;">右上の「<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg> 設定」からGAS URLを登録すると、証券口座の保有銘柄から自動で株価・指数推移が表示されます。</div>
   </div>
   <div class="card" style="padding:16px;">
     <div class="pt-title" style="margin-bottom:10px;"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span>証券の内訳</div>
@@ -1767,56 +1766,56 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
   <div style="display:flex;justify-content:flex-end;">
     <button onclick="downloadPDF()" id="btn-pdf-sync"
       style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;border:none;border-radius:10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);">
-      📄 PDFをダウンロード
+      <svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> PDFをダウンロード
     </button>
   </div>
   <div class="card p-5 sm:p-8 space-y-6">
     <div><div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>Googleスプレッドシート自動連携</div><div class="pt-desc">CSV公開URL or 通常の共有URLを入力するだけで自動同期</div></div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" style="font-size:11px;">
       <div style="background:var(--green-light);padding:12px;border-radius:12px;border:1px solid var(--border);">
-        <div style="font-weight:700;color:var(--green);">📌 方式A：CSV公開URL（推奨）</div>
+        <div style="font-weight:700;color:var(--green);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3z"/></svg> 方式A：CSV公開URL（推奨）</div>
         <div style="color:var(--text2);margin-top:4px;">ファイル→共有→ウェブに公開→CSV形式</div>
-        <div style="color:var(--green);font-weight:600;margin-top:4px;">✅ CORS制限なし・最確実</div>
+        <div style="color:var(--green);font-weight:600;margin-top:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg> CORS制限なし・最確実</div>
       </div>
       <div style="background:var(--primary-light);padding:12px;border-radius:12px;border:1px solid var(--border);">
-        <div style="font-weight:700;color:var(--primary);">📌 方式B：通常共有URL（自動変換）</div>
+        <div style="font-weight:700;color:var(--primary);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3z"/></svg> 方式B：通常共有URL（自動変換）</div>
         <div style="color:var(--text2);margin-top:4px;">「リンクを知っている全員が閲覧可能」に設定したURLを入力</div>
-        <div style="color:var(--primary);font-weight:600;margin-top:4px;">🔄 IDを自動抽出してCSV取得</div>
+        <div style="color:var(--primary);font-weight:600;margin-top:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/></svg> IDを自動抽出してCSV取得</div>
       </div>
     </div>
     <div class="space-y-2">
       <div style="font-size:12px;font-weight:700;color:var(--text);">スプレッドシートのURL</div>
       <input id="url-sync" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." style="width:100%;padding:10px 14px;font-size:11px;">
-      <button id="btn-sync-sync" style="padding:9px 20px;background:var(--primary);color:#fff;font-size:11px;font-weight:700;border:none;border-radius:10px;cursor:pointer;">🔄 同期開始</button>
+      <button id="btn-sync-sync" style="padding:9px 20px;background:var(--primary);color:#fff;font-size:11px;font-weight:700;border:none;border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/></svg> 同期開始</button>
     </div>
 
     <!-- CSV直貼り -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px;">✅ 確実な方法 — CSVをコピペで読み込む</div>
+      <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg> 確実な方法 — CSVをコピペで読み込む</div>
       <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-bottom:10px;">
         ① <a href="https://docs.google.com/spreadsheets/d/e/2PACX-1vRSzPLBhNYdED5LyKGNIE8HbRGmnm50h943dEgTyrJG5K_vPNdLLicqxdeblV-HmrFaCHfvAoFKz2Op/pub?output=csv" target="_blank">このリンクをタップ</a>してCSVをブラウザで開く<br>
         ② 全選択（Ctrl+A）→ コピー（Ctrl+C）<br>
         ③ 下に貼り付け → 「読み込む」ボタン
       </div>
       <textarea id="csv-paste-area" rows="4" placeholder="CSVテキストをここに貼り付け..." style="width:100%;padding:10px;font-size:10px;font-family:monospace;resize:vertical;"></textarea>
-      <button id="btn-paste-import" style="margin-top:8px;padding:10px 24px;background:var(--amber);color:#fff;font-size:12px;font-weight:700;border:none;border-radius:10px;cursor:pointer;width:100%;">📋 貼り付けたデータを読み込む</button>
+      <button id="btn-paste-import" style="margin-top:8px;padding:10px 24px;background:var(--amber);color:#fff;font-size:12px;font-weight:700;border:none;border-radius:10px;cursor:pointer;width:100%;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> 貼り付けたデータを読み込む</button>
     </div>
 
     <!-- ファイルアップロード -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;">📁 ファイルアップロード（CSV / PDF）</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> ファイルアップロード（CSV / PDF）</div>
       <div id="drop-zone" style="padding:24px;background:var(--card2);border:2px dashed var(--border);border-radius:16px;text-align:center;cursor:pointer;transition:border-color .2s;">
         <input id="file-input" type="file" class="hidden" accept=".csv,.tsv,.txt,.pdf" multiple>
-        <div style="font-size:28px;">📁</div>
+        <div style="font-size:28px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
         <div style="font-size:13px;font-weight:700;color:var(--text);margin-top:6px;">CSVファイルを選択してインポート</div>
         <div style="font-size:10px;color:var(--text3);margin-top:4px;">個別CSV（現金・Olive・PayPay等）＋TOTAL.csv対応 / PDF対応</div>
       </div>
-      <div id="data-status-badge" style="font-size:10px;color:var(--primary);background:var(--primary-light);border:1px solid var(--border);border-radius:8px;padding:4px 10px;display:inline-block;margin-top:10px;">🟢 データ記憶システム稼働中</div>
+      <div id="data-status-badge" style="font-size:10px;color:var(--primary);background:var(--primary-light);border:1px solid var(--border);border-radius:8px;padding:4px 10px;display:inline-block;margin-top:10px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--green)"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></svg> データ記憶システム稼働中</div>
     </div>
 
     <!-- カテゴリ・決済手段管理 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;">🎨 カテゴリ管理</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".8" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".8" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".8" fill="currentColor"/><path d="M12 2a10 10 0 1 0 0 20 2 2 0 0 0 2-2v-.5a2 2 0 0 1 2-2h1.5a4.5 4.5 0 0 0 4.5-4.5C22 6.5 17.5 2 12 2z"/></svg> カテゴリ管理</div>
       <div id="cat-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">
         <input id="new-cat-name" type="text" placeholder="新しいカテゴリ名" style="flex:1;padding:7px 10px;font-size:11px;">
@@ -1828,7 +1827,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- 小カテゴリ管理 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🏷️ 小カテゴリ管理</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.2"/></svg> 小カテゴリ管理</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">大カテゴリごとに小カテゴリの選択肢を登録しておくと、取引登録時に文字入力せずプルダウンから選べます。</div>
       <select id="minorcat-major-select" onchange="renderMinorCatList()" style="width:100%;padding:8px 10px;font-size:12px;margin-bottom:10px;"></select>
       <div id="minorcat-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
@@ -1839,7 +1838,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     </div>
 
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;">💳 決済手段管理</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> 決済手段管理</div>
       <div id="method-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">
         <input id="new-method-name" type="text" placeholder="新しい決済手段名（例: モバイルSuica）" style="flex:1;padding:7px 10px;font-size:11px;">
@@ -1850,21 +1849,21 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- 重複チェック -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🧹 重複チェック</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3l-9 9"/><path d="M12 12l-7 2 5 5 2-7z"/><path d="M5 14l-2 7 7-2"/></svg> 重複チェック</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">端末間の同期で重複した可能性のある取引を探します。同じ日に同じ店・同じ金額で複数回利用することは普通にあるため、自動では何も削除せず、候補を見ながら自分で選んで削除します。</div>
       <button onclick="openDupCheckModal()" class="btn btn-primary" style="font-size:11px;">重複の候補を探す</button>
     </div>
 
     <!-- ポイントブランド画像 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🏷️ ポイントブランド画像</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.2"/></svg> ポイントブランド画像</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">Vポイント・PayPayポイントなど、ポイント名ごとのブランド画像を登録できます。「今月の獲得予定ポイント」の内訳モーダルで、決済手段のロゴの代わりに表示されます。</div>
       <div id="point-logo-list" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
 
     <!-- チャージ払いペア設定 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:8px;">⚡ チャージ払いペア設定 <button type="button" onclick="openPayGuide()" title="決済方法の登録ガイド" aria-label="決済方法の登録ガイド" class="pg-help">？</button></div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:8px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ払いペア設定 <button type="button" onclick="openPayGuide()" title="決済方法の登録ガイド" aria-label="決済方法の登録ガイド" class="pg-help">？</button></div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">「チャージ元」から「チャージ先」へチャージして支払う運用（例：SMTB Debit→V Point Pay）を登録しておくと、取引登録時に1回の入力で両方の決済手段にポイントを反映しつつ、支出・カード請求額の二重計上を防げます。</div>
       <div id="chargepair-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -1877,7 +1876,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- ポイントが貯まる店（ポイントカード提示） -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🪙 ポイントが貯まる店（ポイントカード提示）</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 8l3 4 3-4M9 12h6M9 15h6M12 12v6"/></svg> ポイントが貯まる店（ポイントカード提示）</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">登録した店名（部分一致）の取引を追加すると、「どのポイントを提示しましたか？」と質問し、選んだポイントが決済手段のポイントとは別に加算されます。どのポイントが使えるかは店ごとに変わるので、ご自身で確認した店を登録してください。</div>
       <div id="store-point-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
@@ -1897,7 +1896,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- 楽天ペイの還元率（月別） -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">💳 楽天ペイの還元率（月別）</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> 楽天ペイの還元率（月別）</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:8px;line-height:1.6;">支払い元（チャージ残高・楽天カード・ポイント払い）にかかわらず、楽天ペイ全体で月ごとに1つの還元率です。設定していない月は、直近の過去月の値を引き継ぎます（どの月も未設定なら0.5%）。取引ごとの「還元率（任意）」があればそちらが優先されます。</div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11px;">
         <label>対象月 <input id="rpay-rate-month" type="month" onchange="renderRpayRateUi()" style="padding:4px 6px;font-size:11px;"></label>
@@ -1909,7 +1908,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- Supabase 新システム(テスト中・既存のDrive同期とは独立して併存) -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🧪 Supabase 新システム（テスト中）</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"> Supabase 新システム（テスト中）</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">複数端末のリアルタイム同期に移行するための新しい仕組みです。今はまだ既存のGoogle Drive同期とは独立して動作確認中で、有効にしても今のデータ保存には影響しません。</div>
       <div id="sb-status" style="font-size:11px;color:var(--text2);margin-bottom:10px;padding:8px 10px;background:var(--card2);border:1px solid var(--border);border-radius:8px;">未ログイン</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1921,7 +1920,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- JCBカードW 優待店・入会キャンペーン設定 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">💳 JCBカードW J-POINTパートナー優待店</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> JCBカードW J-POINTパートナー優待店</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">よく使う優待店を登録しておくと、取引登録時に利用先から自動でボーナス還元率が適用されます（例: マクドナルド 11倍）。JCBのサイトに書いてある「○倍」をそのまま入力してください（1倍=0.5%で自動換算。基本2倍=1.0%を含む合計倍率）。基本還元(1.0%)との差分を自動で加算します。</div>
       <div id="jcb-partner-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -1933,7 +1932,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     </div>
 
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🎉 JCBカードW 新規入会キャンペーン設定</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"> JCBカードW 新規入会キャンペーン設定</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">入会日を登録すると、対象期間（入会月の翌々月15日まで）とスマホ決済20%キャッシュバック（上限あり）の進捗を、ウォレットのカード詳細に表示します。</div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
         <label style="font-size:10px;color:var(--text3);">入会日</label>
@@ -1950,7 +1949,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- 利用先アイコン管理 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🏬 利用先アイコン管理</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/></svg> 利用先アイコン管理</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">よく使う利用先にアイコンを登録すると、明細・カレンダー・固定費一覧で見分けやすくなります。セブンイレブンやファミリーマートなど主要チェーンは店舗名が違っても自動でまとめてアイコン表示されます。PayPay_店舗名 形式の利用先は、_以降の部分で判定します。</div>
       <div style="display:flex;gap:6px;margin-bottom:10px;">
         <input id="new-shop-brand" type="text" placeholder="チェーン店名を追加（例: スシロー）" style="flex:1;padding:7px 10px;font-size:11px;">
@@ -1962,7 +1961,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- 国際ブランド管理 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🌐 国際ブランド管理</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> 国際ブランド管理</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">VISA・Mastercard・JCBなどのブランドロゴを登録します。</div>
       <div id="brand-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -1978,7 +1977,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- 手順 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;space-y:12px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;">📖 スプレッドシート公開手順（CSV方式）</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg> スプレッドシート公開手順（CSV方式）</div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div style="background:var(--card2);padding:16px;border-radius:12px;border:1px solid var(--border);">
           <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">1</div>
@@ -2028,17 +2027,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     </div>
 
     <div style="background:var(--card2);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
-      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:10px;">📋 キャンペーン概要</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:10px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> キャンペーン概要</div>
       <div style="font-size:11px;color:var(--text2);line-height:1.7;">
         対象店舗でPayPayクレジット・PayPayカードで<strong style="color:var(--text);">税込200円以上</strong>決済すると抽選が行われます。<br>
         PayPayクレジットは<strong style="color:var(--primary);">2回に1回</strong>の確率で1〜3等のいずれかが当たります。
       </div>
     </div>
 
-    <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:8px;">🏆 当選等級と還元率</div>
+    <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:8px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg> 当選等級と還元率</div>
     <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px;">
       <div style="display:flex;align-items:center;gap:10px;background:var(--amber-light);border:1px solid var(--border);border-radius:12px;padding:10px 14px;">
-        <span style="font-size:20px;">🥇</span>
+        <span style="font-size:20px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="5"/><path d="M9 3l3 7 3-7M8.5 3h7"/></svg></span>
         <div style="flex:1;">
           <div style="font-size:12px;font-weight:800;color:var(--text);">1等</div>
           <div style="font-size:10px;color:var(--text3);">決済金額の最大100%をPayPayポイントで還元</div>
@@ -2046,7 +2045,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <span style="font-size:13px;font-weight:800;color:var(--amber);">+100%</span>
       </div>
       <div style="display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 14px;">
-        <span style="font-size:20px;">🥈</span>
+        <span style="font-size:20px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="5"/><path d="M9 3l3 7 3-7M8.5 3h7"/></svg></span>
         <div style="flex:1;">
           <div style="font-size:12px;font-weight:800;color:var(--text);">2等</div>
           <div style="font-size:10px;color:var(--text3);">決済金額の5%をPayPayポイントで還元</div>
@@ -2054,7 +2053,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <span style="font-size:13px;font-weight:800;color:var(--primary);">+5%</span>
       </div>
       <div style="display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 14px;">
-        <span style="font-size:20px;">🥉</span>
+        <span style="font-size:20px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="5"/><path d="M9 3l3 7 3-7M8.5 3h7"/></svg></span>
         <div style="flex:1;">
           <div style="font-size:12px;font-weight:800;color:var(--text);">3等</div>
           <div style="font-size:10px;color:var(--text3);">決済金額の0.5%をPayPayポイントで還元</div>
@@ -2064,7 +2063,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     </div>
 
     <div style="background:var(--primary-light);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:10px;color:var(--text2);line-height:1.7;">
-      💡 取引登録時にスクラッチくじの当選等級を選択すると、Finbooのポイント計算に自動的に反映されます。
+      <svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg> 取引登録時にスクラッチくじの当選等級を選択すると、Finbooのポイント計算に自動的に反映されます。
     </div>
   </div>
 
@@ -2103,10 +2102,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v2m0 8v2M8.5 9.5C8.5 8.1 10.1 7 12 7s3.5 1.1 3.5 2.5c0 2-3.5 2.5-3.5 4.5m0 2h.01"/></svg>
     <span style="font-size:9px;">ポイント</span>
   </button>
-  <button class="tab-b" data-tab="calendar" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 6px 8px;background:none;border:none;cursor:pointer;min-width:56px;">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-    <span style="font-size:9px;">カレンダー</span>
-  </button>
   <button class="tab-b" data-tab="transactions" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 6px 8px;background:none;border:none;cursor:pointer;min-width:56px;">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 3H4a2 2 0 00-2 2v3"/><path d="M18 12h.01"/></svg>
     <span style="font-size:9px;">ウォレット</span>
@@ -2115,21 +2110,27 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
     <span style="font-size:9px;">資産</span>
   </button>
-  <button class="tab-b" data-tab="sync" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 6px 8px;background:none;border:none;cursor:pointer;min-width:56px;">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-    <span style="font-size:9px;">設定</span>
-  </button>
-  <button class="tab-b tab-campaign" data-tab="campaign" style="display:none;flex-direction:column;align-items:center;gap:3px;padding:0 6px 8px;background:none;border:none;cursor:pointer;min-width:56px;">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>
-    <span style="font-size:9px;">キャンペーン</span>
-  </button>
 
+  <button type="button" id="tab-menu-btn" class="tab-b" aria-haspopup="true" aria-expanded="false" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 6px 8px;background:none;border:none;cursor:pointer;min-width:56px;">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <span style="font-size:9px;">メニュー</span>
+  </button>
 </nav>
+<div id="mn-sheet" class="md:hidden" aria-hidden="true">
+  <div id="mn-scrim"></div>
+  <div id="mn-panel" role="menu">
+    <button type="button" class="mn-item" data-tab="calendar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>カレンダー</span></button>
+    <button type="button" class="mn-item" data-tab="ai"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span>Gemini</span></button>
+    <button type="button" class="mn-item tab-campaign" data-tab="campaign" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg><span>キャンペーン</span></button>
+    <button type="button" class="mn-item" data-tab="sync"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>設定</span></button>
+  </div>
+</div>
+
 
 <div id="rpay-cash-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8300;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);" onclick="if(event.target===this)hideModal('rpay-cash-modal-overlay')">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(460px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);position:relative;z-index:1;">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;">
-      <span style="font-size:14px;font-weight:700;color:var(--text);">📱 楽天ペイ残高</span>
+      <span style="font-size:14px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg> 楽天ペイ残高</span>
       <button type="button" onclick="hideModal('rpay-cash-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
@@ -2139,7 +2140,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div id="rpay-cash-upd" style="font-size:9.5px;color:var(--text3);margin-top:2px;"></div>
       </div>
       <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-        <div style="font-size:11.5px;font-weight:700;color:var(--text);">⚡ 銀行口座からチャージ</div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> 銀行口座からチャージ</div>
         <div style="font-size:10px;color:var(--text3);line-height:1.5;">選んだ銀行口座から引き落として楽天ペイ残高へ移します（家計簿の支出には二重計上しません）。</div>
         <select id="rpay-chg-acc" style="width:100%;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card);border:1px solid var(--border);color:var(--text);"></select>
         <div style="display:flex;gap:6px;">
@@ -2194,7 +2195,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="mkt-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8310;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);" onclick="if(event.target===this)hideModal('mkt-modal-overlay')">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(460px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);position:relative;z-index:1;">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;">
-      <span style="font-size:14px;font-weight:700;color:var(--text);">📈 株価・指数推移の設定</span>
+      <span style="font-size:14px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg> 株価・指数推移の設定</span>
       <button type="button" onclick="hideModal('mkt-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
@@ -2234,7 +2235,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="broker-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8300;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(460px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);position:relative;z-index:1;">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;">
-      <span style="font-size:14px;font-weight:700;color:var(--text);">📈 証券口座</span>
+      <span style="font-size:14px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg> 証券口座</span>
       <button onclick="hideModal('broker-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
@@ -2302,7 +2303,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <button type="button" class="btn btn-ghost" style="font-size:12px;" onclick="hideModal('settings-modal-overlay');switchTab('sync')">CSV取込・同期の画面を開く</button>
       </section>
       <details style="border-top:1px solid var(--border);padding-top:14px;">
-        <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--red);letter-spacing:.06em;list-style:none;">⚠ 危険な操作</summary>
+        <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--red);letter-spacing:.06em;list-style:none;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg> 危険な操作</summary>
         <div style="margin-top:10px;font-size:11px;color:var(--text3);line-height:1.6;">家計簿データを初期状態に戻します。元に戻せません。実行には「初期化」と手入力する必要があります。</div>
         <div style="margin-top:10px;">
 <button id="btn-reset" type="button" class="btn btn-danger" title="全データを初期状態に戻します（危険）" style="font-size:12px;">初期化</button>
@@ -2316,7 +2317,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="bank-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8200;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(460px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);position:relative;z-index:1;">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;">
-      <span style="font-size:14px;font-weight:700;color:var(--text);">🏦 口座・給料</span>
+      <span style="font-size:14px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg> 口座・給料</span>
       <button onclick="hideModal('bank-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:18px 20px;display:flex;flex-direction:column;gap:16px;">
@@ -2334,7 +2335,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
           <button type="button" id="bank-purpose-toggle" class="bank-purpose-btn" onclick="togglePurposeAddBox()">＋ 目的別口座を追加する（ドコモSMTBネット銀行）</button>
           <div id="bank-purpose-box" class="bank-purpose-box">
             <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span style="font-size:11px;font-weight:700;color:var(--primary);">🏦 ドコモSMTBネット銀行 — 目的別口座</span>
+              <span style="font-size:11px;font-weight:700;color:var(--primary);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg> ドコモSMTBネット銀行 — 目的別口座</span>
               <button type="button" onclick="togglePurposeAddBox(false)" style="background:none;border:none;font-size:15px;color:var(--text3);cursor:pointer;padding:0 4px;">×</button>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -2436,7 +2437,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="pay-guide-overlay" style="display:none;" onclick="if(event.target===this)hideModal('pay-guide-overlay')">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(520px,100%);max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;">
-      <span style="font-size:14px;font-weight:700;color:var(--text);">📖 決済方法の登録ガイド</span>
+      <span style="font-size:14px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg> 決済方法の登録ガイド</span>
       <button onclick="hideModal('pay-guide-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:6px 20px 18px;">
@@ -2449,7 +2450,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         </ul></div>
       <div class="pg-sec"><div class="pg-h">② クレジットカードの登録手順</div>
         <ol>
-          <li>同期タブの「💳 引き落とし設定」で <span class="pg-tag">＋ 追加</span></li>
+          <li>同期タブの「<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> 引き落とし設定」で <span class="pg-tag">＋ 追加</span></li>
           <li>「決済手段」を選び、<b>締め日</b>と<b>引き落とし日</b>を設定</li>
           <li>必要なら<b>仮確定日（任意）</b>と<b>確定日</b>を設定（ステータス表示に使います）</li>
           <li>引き落とし日が休日の場合は「前営業日」か「翌営業日」を選択</li>
@@ -2458,7 +2459,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div class="pg-sec"><div class="pg-h">③ ポイント払い</div>
         <p>決済手段名に「（ポイント払い）」が付くものは、ポイントで支払った扱いです。カード請求額には含まれません。ポイント払いにチェックを入れて登録します。</p></div>
       <div class="pg-sec"><div class="pg-h">④ チャージ払いペア</div>
-        <p>「チャージ元」から「チャージ先」へチャージして支払う運用（例：SMTB Debit → V Point Pay）を、設定画面の「⚡ チャージ払いペア設定」に登録します。登録すると、取引登録のとき1回の入力で両方の決済手段にポイントが反映され、支出とカード請求額の二重計上も防げます。ペアは新規登録時のみ選べます。</p></div>
+        <p>「チャージ元」から「チャージ先」へチャージして支払う運用（例：SMTB Debit → V Point Pay）を、設定画面の「<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ払いペア設定」に登録します。登録すると、取引登録のとき1回の入力で両方の決済手段にポイントが反映され、支出とカード請求額の二重計上も防げます。ペアは新規登録時のみ選べます。</p></div>
       <div class="pg-sec"><div class="pg-h">⑤ 引き落とし月の調整</div>
         <p>ETCなど、利用日より遅れて請求されるものは、取引の追加・編集画面の「引き落とし月の調整」で<b>1〜3か月後ろにずらせます</b>（クレジットカード払いの支出のみ表示）。利用日と月別の支出は変わらず、カードの請求額と請求明細だけが移ります。</p></div>
       <div class="pg-sec"><div class="pg-h">⑥ 還元率・ポイントの入力欄</div>
@@ -2470,7 +2471,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div class="pg-sec"><div class="pg-h">⑦ メルペイとポイントカード提示</div>
         <ul>
           <li><b>メルペイ</b>（残高払い）で払った取引は、予算・支出・収支に含まれません。記録とポイント計算には使われます。</li>
-          <li>設定画面の「🪙 ポイントが貯まる店」に店名と貯まるポイント（楽天・d・V）を登録すると、その店の取引を保存するとき「どのポイントを提示しましたか？」と聞かれます（決済手段は問いません）。</li>
+          <li>設定画面の「<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 8l3 4 3-4M9 12h6M9 15h6M12 12v6"/></svg> ポイントが貯まる店」に店名と貯まるポイント（楽天・d・V）を登録すると、その店の取引を保存するとき「どのポイントを提示しましたか？」と聞かれます（決済手段は問いません）。</li>
           <li>選んだポイントは、決済手段のポイントとは別に、ポイントタブへ加算されます。還元率は同じ設定画面で変更できます。</li>
         </ul></div>
       <div class="pg-sec"><div class="pg-h">⑧ Oliveのポイント充当</div>
@@ -2509,7 +2510,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="dupcheck-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8100;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(520px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);position:relative;z-index:1;">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;">
-      <span style="font-size:14px;font-weight:700;color:var(--text);">🧹 重複チェック</span>
+      <span style="font-size:14px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3l-9 9"/><path d="M12 12l-7 2 5 5 2-7z"/><path d="M5 14l-2 7 7-2"/></svg> 重複チェック</span>
       <button onclick="hideModal('dupcheck-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div id="dup-modal-body" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;"></div>
@@ -2620,11 +2621,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div style="display:flex;gap:8px;margin-bottom:16px;">
         <button id="tx-type-expense" type="button" onclick="setTxType('expense')"
           style="flex:1;padding:9px 12px;font-size:12px;font-weight:700;border-radius:999px;border:1.5px solid var(--red);background:var(--red-light);color:var(--red);cursor:pointer;">
-          💸 支出
+          <svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 8l3 4 3-4M9 12h6M9 15h6M12 12v6"/></svg> 支出
         </button>
         <button id="tx-type-income" type="button" onclick="setTxType('income')"
           style="flex:1;padding:9px 12px;font-size:12px;font-weight:700;border-radius:999px;border:1.5px solid var(--border);background:var(--card2);color:var(--text3);cursor:pointer;">
-          💰 収入
+          <svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 8l3 4 3-4M9 12h6M9 15h6M12 12v6"/></svg> 収入
         </button>
       </div>
 
@@ -2654,7 +2655,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div style="margin-bottom:14px;">
         <label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px;">大カテゴリ *</label>
         <select id="tx-catmaj" onchange="buildMinorSelect();onCatMajChange();" style="width:100%;padding:9px 12px;font-size:12px;border-radius:10px;"></select>
-        <div id="tx-kaetate-recovery-hint" style="display:none;margin-top:6px;padding:8px 10px;font-size:11px;line-height:1.6;color:var(--amber);background:var(--amber-light);border-radius:8px;">⚠️ 原則は、元の立替取引で「回収済み」をONにしてください。ここで「立替回収」の収入も入力すると、収支が二重に増えます。</div>
+        <div id="tx-kaetate-recovery-hint" style="display:none;margin-top:6px;padding:8px 10px;font-size:11px;line-height:1.6;color:var(--amber);background:var(--amber-light);border-radius:8px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg> 原則は、元の立替取引で「回収済み」をONにしてください。ここで「立替回収」の収入も入力すると、収支が二重に増えます。</div>
       </div>
 
       <!-- 小カテゴリ -->
@@ -2673,7 +2674,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div id="tx-point-wrap" style="display:none;margin-bottom:14px;">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text2);">
           <input id="tx-is-point" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);">
-          <span>💠 ポイント払い</span>
+          <span><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/></svg> ポイント払い</span>
         </label>
       </div>
 
@@ -2699,12 +2700,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
       <!-- スクラッチくじ（PayPayクレジット系・期間中のみ表示） -->
       <div id="tx-scratch-wrap" style="display:none;margin-bottom:14px;">
-        <label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:6px;">🎰 超PayPay祭 スクラッチくじ当選</label>
+        <label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:6px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M7.5 8a2.5 2.5 0 1 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 1 1 0 5"/></svg> 超PayPay祭 スクラッチくじ当選</label>
         <select id="tx-scratch" style="width:100%;padding:9px 12px;font-size:12px;border-radius:10px;">
           <option value="">なし（通常ポイントのみ）</option>
-          <option value="1">🥇 1等 ＋100%</option>
-          <option value="2">🥈 2等 ＋5%</option>
-          <option value="3">🥉 3等 ＋0.5%</option>
+          <option value="1">1等 ＋100%</option>
+          <option value="2">2等 ＋5%</option>
+          <option value="3">3等 ＋0.5%</option>
         </select>
       </div>
 
@@ -2720,7 +2721,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div id="tx-jcb-smartpay-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
           <input id="tx-jcb-smartpay" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);flex-shrink:0;">
-          <span style="font-size:12px;font-weight:700;color:var(--text2);">📱 スマホ決済（Apple Pay/Google Pay/MyJCB Pay）で支払った</span>
+          <span style="font-size:12px;font-weight:700;color:var(--text2);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg> スマホ決済（Apple Pay/Google Pay/MyJCB Pay）で支払った</span>
         </label>
         <div style="font-size:9px;color:var(--text3);margin-top:5px;margin-left:24px;">新規入会キャンペーン対象期間中の進捗（20%キャッシュバック・上限あり）をウォレットのカード詳細に反映します</div>
       </div>
@@ -2735,7 +2736,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <input id="tx-vcoupon" type="number" step="0.1" placeholder="未入力なら加算なし" style="width:100%;padding:9px 12px;font-size:12px;border-radius:10px;">
         <div style="font-size:9px;color:var(--text3);margin-top:3px;">特約店還元率はそのまま維持し、この分だけ追加で加算されます</div>
         <div id="tx-olive-target-note" style="display:none;font-size:10.5px;font-weight:700;color:var(--primary);margin-top:8px;padding:6px 8px;background:var(--card2);border-radius:8px;"></div>
-        <div style="font-size:9px;color:var(--text3);margin-top:8px;padding:6px 8px;background:var(--card2);border-radius:8px;line-height:1.5;">☕ 通常のスターバックスは特約店対象外・別制度です。Starbucksアプリまたは App Clip 経由の Apple Pay 決済のみが対象（スターバックス カードへのチャージは対象外）。Apple Pay はAndroid端末では利用できないため、Android端末では実質対象外になります。<br>※「Olive LOUNGE」店舗内のスターバックスは例外で、Oliveのスマホのタッチ決済なら10%還元（利用先に「Olive Lounge」を含む名前で登録）。</div>
+        <div style="font-size:9px;color:var(--text3);margin-top:8px;padding:6px 8px;background:var(--card2);border-radius:8px;line-height:1.5;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h11v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2"/></svg> 通常のスターバックスは特約店対象外・別制度です。Starbucksアプリまたは App Clip 経由の Apple Pay 決済のみが対象（スターバックス カードへのチャージは対象外）。Apple Pay はAndroid端末では利用できないため、Android端末では実質対象外になります。<br>※「Olive LOUNGE」店舗内のスターバックスは例外で、Oliveのスマホのタッチ決済なら10%還元（利用先に「Olive Lounge」を含む名前で登録）。</div>
       </div>
 
       <!-- 金額 -->
@@ -2751,7 +2752,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div id="tx-chargepair-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
           <input id="tx-chargepair-check" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);flex-shrink:0;" onchange="onChargePairCheckChange()">
-          <span style="font-size:12px;font-weight:700;color:var(--text2);">⚡ チャージ元のポイントも加算する</span>
+          <span style="font-size:12px;font-weight:700;color:var(--text2);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ元のポイントも加算する</span>
         </label>
         <div id="tx-chargepair-target-wrap" style="display:none;margin-top:8px;margin-left:24px;">
           <label style="font-size:10px;color:var(--text3);display:block;margin-bottom:3px;">チャージ元</label>
@@ -2826,7 +2827,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="ai-chat-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8300;align-items:center;justify-content:center;padding:16px;">
   <div style="background:var(--card);border-radius:20px;width:min(520px,100%);height:min(680px,90vh);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden;">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-      <div style="font-size:14px;font-weight:700;color:var(--text);">🤖 AIに家計相談</div>
+      <div style="font-size:14px;font-weight:700;color:var(--text);"> AIに家計相談</div>
       <button onclick="hideModal('ai-chat-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:10px 20px;border-bottom:1px solid var(--border);flex-shrink:0;">
@@ -2890,17 +2891,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="dup-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8500;align-items:center;justify-content:center;padding:16px;">
   <div style="background:var(--card);border-radius:20px;width:min(520px,100%);max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);">
     <div style="padding:20px 24px;border-bottom:1px solid var(--border);">
-      <div style="font-size:15px;font-weight:700;color:var(--text);">⚠️ 重複データが検出されました</div>
+      <div style="font-size:15px;font-weight:700;color:var(--text);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg> 重複データが検出されました</div>
       <div style="font-size:11px;color:var(--text3);margin-top:4px;">手動登録済みの取引とCSVの内容が一致しています</div>
     </div>
     <div style="padding:16px 24px;">
       <div id="dup-list" style="max-height:240px;overflow-y:auto;margin-bottom:16px;"></div>
       <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:10px;">各取引の処理方法を選択してください：</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <button onclick="resolveDup('keep_all')" style="padding:10px;font-size:11px;font-weight:700;background:var(--green-light);color:var(--green);border:1px solid var(--border);border-radius:10px;cursor:pointer;">✅ すべて手動登録を残す</button>
-        <button onclick="resolveDup('overwrite_all')" style="padding:10px;font-size:11px;font-weight:700;background:var(--red-light);color:var(--red);border:1px solid var(--border);border-radius:10px;cursor:pointer;">🔄 すべてCSVで上書き</button>
-        <button onclick="resolveDup('keep_manual')" style="padding:10px;font-size:11px;font-weight:700;background:var(--primary-light);color:var(--primary);border:1px solid var(--border);border-radius:10px;cursor:pointer;">📝 手動登録を残す<br><span style="font-weight:400;font-size:10px;">（CSVの重複はスキップ）</span></button>
-        <button onclick="resolveDup('overwrite_manual')" style="padding:10px;font-size:11px;font-weight:700;background:var(--amber-light);color:var(--amber);border:1px solid var(--border);border-radius:10px;cursor:pointer;">📥 CSVで上書き<br><span style="font-weight:400;font-size:10px;">（手動登録を削除）</span></button>
+        <button onclick="resolveDup('keep_all')" style="padding:10px;font-size:11px;font-weight:700;background:var(--green-light);color:var(--green);border:1px solid var(--border);border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg> すべて手動登録を残す</button>
+        <button onclick="resolveDup('overwrite_all')" style="padding:10px;font-size:11px;font-weight:700;background:var(--red-light);color:var(--red);border:1px solid var(--border);border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/></svg> すべてCSVで上書き</button>
+        <button onclick="resolveDup('keep_manual')" style="padding:10px;font-size:11px;font-weight:700;background:var(--primary-light);color:var(--primary);border:1px solid var(--border);border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> 手動登録を残す<br><span style="font-weight:400;font-size:10px;">（CSVの重複はスキップ）</span></button>
+        <button onclick="resolveDup('overwrite_manual')" style="padding:10px;font-size:11px;font-weight:700;background:var(--amber-light);color:var(--amber);border:1px solid var(--border);border-radius:10px;cursor:pointer;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg> CSVで上書き<br><span style="font-weight:400;font-size:10px;">（手動登録を削除）</span></button>
       </div>
     </div>
   </div>
@@ -12640,7 +12641,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     for(var k=0;k<nt;k++){ var idx=Math.round(k*(pts.length-1)/(nt-1||1)), m=pts[idx].d.split('-'); ticks+='<text x="'+xy[idx][0].toFixed(1)+'" y="'+(H-6)+'" text-anchor="'+(k===0?'start':k===nt-1?'end':'middle')+'" font-size="9" fill="var(--text3)">'+(+m[1])+'/'+(+m[2])+'</text>'; }
     box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="総資産の推移"><defs><linearGradient id="hb-ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--primary)" stop-opacity=".22"/><stop offset="1" stop-color="var(--primary)" stop-opacity="0"/></linearGradient></defs>'+
       '<path d="'+area+'" fill="url(#hb-ag)"/><path d="'+line+'" fill="none" stroke="var(--primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'+dots+
-      '<rect x="'+bx.toFixed(1)+'" y="'+Math.max(0,last[1]-24).toFixed(1)+'" width="'+bw+'" height="18" rx="9" fill="var(--hero)"/><text x="'+(bx+bw/2).toFixed(1)+'" y="'+Math.max(12,last[1]-11).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">'+lbl+'</text>'+ticks+'</svg>';
+      '<rect x="'+bx.toFixed(1)+'" y="'+Math.max(0,last[1]-24).toFixed(1)+'" width="'+bw+'" height="18" rx="2" fill="var(--text)"/><text x="'+(bx+bw/2).toFixed(1)+'" y="'+Math.max(12,last[1]-11).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="var(--bg)">'+lbl+'</text>'+ticks+'</svg>';
   }
   var ptc=$('hb-pt'); if(ptc){ ptc.addEventListener('click',function(){ openPtBreakdownModal(); }); ptc.addEventListener('keydown',function(e){ if(e.key==='Enter')openPtBreakdownModal(); }); }
   function hbRender(){ try{ ptRing(); calRender(); assetRender(); }catch(e){ console.warn('hb render',e); } }
@@ -12770,6 +12771,131 @@ function removeFxTrade(id){
   bankTouch();
 }
 (function(){ const _o=renderBrokerSpot; renderBrokerSpot=function(){ _o.apply(this,arguments); try{ renderFxPanel(); }catch(e){ console.error(e); } }; })();
+</script>
+<style id="fin-mono-final">
+/* ===== 最終レイヤー: 過去テーマの上書きを整理し、モノクロ基調に統一 ===== */
+:root{--hero-dark:#111111;--ease-ios:cubic-bezier(.2,0,0,1);--ease-out:cubic-bezier(.2,0,0,1);--spring:cubic-bezier(.2,0,0,1);}
+body.dark{--hero-dark:#1b1b1b;--border:#3a3a3a;--border2:#2a2a2a;}
+
+/* 暗い面（黒地＋白文字）に統一: ポイント / 資産 / ウォレットカード / Gemini / ランキング結論 */
+#pt-hero,#asset-hero,.rank-concl,.wc-card,#pane-ai>.card{
+  background:var(--hero-dark)!important;color:#fff;border:1px solid var(--hero-dark)!important;border-radius:4px!important;box-shadow:none!important;}
+body.dark #pt-hero,body.dark #asset-hero,body.dark .rank-concl,body.dark .wc-card,body.dark #pane-ai>.card{border-color:#3a3a3a!important;}
+#pane-ai>.card,.wc-card{--primary:#ffffff;--primary-text:#111111;--accent:#ffffff;--accent-text:#111111;}
+#pt-hero .ph-chip,#asset-hero .ah-chip{background:#fff;color:#111;border-radius:2px;}
+#pt-hero .ph-tag,#asset-hero .ah-tag{background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:2px;}
+#pt-hero .ph-main,#asset-hero .ah-main{border:1px solid rgba(255,255,255,.28);border-radius:2px;}
+#pt-hero .ph-tile,#asset-hero .ah-tile{background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:2px;}
+#pt-hero .ph-arc{stroke-linecap:butt;}
+#pt-hero .ph-track{stroke:rgba(255,255,255,.18);}
+#asset-hero .ah-bar{border-radius:0;}
+#asset-hero .ah-btn{border-radius:2px!important;}
+#asset-hero .ah-btn-solid{background:#fff!important;color:#111!important;}
+#asset-hero .ah-btn-ghost{background:transparent!important;border:1px solid rgba(255,255,255,.4);color:#fff!important;}
+.rank-concl strong{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;}
+.rank-row.rank-top [style*="height:5px"]>div{background:var(--text)!important;}
+#asset-hero .ah-gain [style*="#2f7d57"],#asset-hero .ah-gain [style*="--green"]{color:#8fe0b3!important;}
+
+/* 形: 角は小さく統一（過去テーマの大きな丸みを打ち消す） */
+.hb-card{border-radius:4px;box-shadow:none;border-color:var(--border2);}
+.hb-more,.hb-d,.hb-tip{border-radius:2px;}
+.hb-d.today{background:var(--text);color:var(--bg);}
+.hb-d.has{background:var(--card2);}
+.hb-track{stroke:var(--border2);}
+.hb-arc{stroke-linecap:butt;}
+#hb-arc-v{stroke:var(--text)!important;}
+#pane-assets>div:not(#asset-hero){border-radius:4px!important;}
+body button[style*="border-radius"]:not(.chart-tgl):not(.tab-b):not(.wc-arrow):not([style*="border-radius:50%"]):not([style*="border-radius:99px"]):not([style*="border-radius:999px"]):not([style*="border-radius:100%"]):not(.hh-btn){border-radius:2px!important;}
+[style*="border-radius:24px"],[style*="border-radius:28px"]{border-radius:4px!important;}
+
+/* ホームのヒーロー: 枠なしで線画を背景に置き、数字だけ囲う */
+#home-hero{background:transparent;border:none;padding:0;}
+#home-hero .hh-main{background:var(--card);border:1px solid var(--border);border-radius:4px;}
+#home-hero .hh-illu{margin:0 0 8px;}
+#home-hero.hh-neg .hh-main{background:var(--card);}
+
+/* 下部タブバー: 黒帯に線画アイコン、有効項目は白い上線のみ */
+.bottom-nav .tab-b.tab-b-active svg,.bottom-nav .tab-b svg{background:transparent!important;padding:0!important;border-radius:0!important;transform:none!important;}
+.bottom-nav .tab-b{position:relative;min-width:0!important;flex:1 1 0;}
+.bottom-nav .tab-b.tab-b-active::before{content:"";position:absolute;left:18%;right:18%;top:-6px;height:2px;background:#fff;}
+.bottom-nav .tab-b::after{display:none!important;}
+.nav-pop{animation:none!important;}
+.rip{display:none!important;}
+
+/* メニューシート（スマホ） */
+#mn-sheet{display:none;position:fixed;inset:0;z-index:70;}
+#mn-sheet.open{display:block;}
+#mn-scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);}
+#mn-panel{position:absolute;left:0;right:0;bottom:calc(58px + var(--sab,0px));background:var(--card);border-top:1px solid var(--border);padding:6px 0;}
+.mn-item{display:flex;align-items:center;gap:14px;width:100%;padding:15px 20px;background:transparent;border:none;border-bottom:1px solid var(--border2);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer;border-radius:0!important;}
+.mn-item:last-child{border-bottom:none;}
+
+/* AIボタン: モノクロ */
+#ai-chat-open-btn{background:#111!important;border:1px solid #111!important;border-radius:4px!important;box-shadow:none!important;}
+#ai-chat-open-btn path{fill:#fff!important;}
+body.dark #ai-chat-open-btn{background:#f5f5f5!important;border-color:#f5f5f5!important;}
+body.dark #ai-chat-open-btn path{fill:#111!important;}
+
+/* PC・タブレットの左レール: 黒地に白文字、有効項目は白地に黒 */
+@media (min-width:768px){
+  header + div.noscroll,header.m3-scrolled + div.noscroll{background:var(--hero-dark)!important;border-radius:0!important;border-right:1px solid #2a2a2a!important;}
+  header + div.noscroll .tab-t{border-radius:2px;color:rgba(255,255,255,.7);}
+  header + div.noscroll .tab-t:hover{background:rgba(255,255,255,.1);color:#fff;}
+  header + div.noscroll .tab-t.active{background:#fff;color:#111;}
+  header + div.noscroll .tab-t.active svg{color:#111;}
+  header + div.noscroll .tab-t:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+}
+@media (min-width:1100px){header + div.noscroll .tab-t{border-radius:2px;}}
+
+/* ホームは主要項目だけ。詳細は折りたたみ */
+#pane-dashboard:not(.show-more)>.home-more{display:none!important;}
+#home-more-btn{width:100%;border-radius:2px;}
+
+/* モーション: 弾まず短く */
+.row-in{animation-duration:.22s!important;}
+@media (prefers-reduced-motion:no-preference){
+  [id$="-overlay"].m-open>div{animation-duration:.2s;}
+}
+</style>
+<script>
+(function(){
+  /* メニューシート */
+  var btn=document.getElementById('tab-menu-btn'), sheet=document.getElementById('mn-sheet');
+  if(btn&&sheet){
+    var MENU=['calendar','ai','campaign','sync'];
+    function setOpen(o){ sheet.classList.toggle('open',o); sheet.setAttribute('aria-hidden',o?'false':'true'); btn.setAttribute('aria-expanded',o?'true':'false'); }
+    btn.addEventListener('click',function(e){ e.stopPropagation(); setOpen(!sheet.classList.contains('open')); });
+    document.getElementById('mn-scrim').addEventListener('click',function(){ setOpen(false); });
+    var orig=window.switchTab;
+    if(typeof orig==='function'){
+      window.switchTab=function(id){
+        var r=orig.apply(this,arguments);
+        btn.classList.toggle('tab-b-active',MENU.indexOf(id)>=0);
+        setOpen(false);
+        return r;
+      };
+    }
+  }
+  /* ホーム: 主要ブロック以外を折りたたむ */
+  var p=document.getElementById('pane-dashboard');
+  if(p){
+    var kids=Array.prototype.slice.call(p.children);
+    var start=-1;
+    for(var i=0;i<kids.length;i++){ if(kids[i].classList.contains('grid')&&kids[i].classList.contains('md:grid-cols-3')){ start=i; break; } }
+    if(start>=0&&kids.length>start+1){
+      var more=kids.slice(start+1);
+      more.forEach(function(k){ k.classList.add('home-more'); });
+      var b=document.createElement('button');
+      b.type='button'; b.id='home-more-btn'; b.className='btn btn-ghost'; b.textContent='詳細を表示';
+      b.addEventListener('click',function(){
+        var on=p.classList.toggle('show-more');
+        b.textContent=on?'詳細を閉じる':'詳細を表示';
+        if(on){ try{ if(typeof renderPayChart==='function')renderPayChart(); if(typeof renderCatChart==='function')renderCatChart(); }catch(e){} }
+      });
+      p.insertBefore(b,more[0]);
+    }
+  }
+})();
 </script>
 </body>
 </html>
