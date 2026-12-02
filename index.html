@@ -1016,6 +1016,25 @@ body.ro-on #asset-hero .ah-btn{opacity:.45;}
   #cal-grid>div.cal-on{animation:chkPop .4s var(--spring);}
 }
 </style>
+<style id="bkg-style">
+.bkg{margin-top:10px;border:1px solid var(--border);border-radius:12px;background:var(--card);overflow:hidden;}
+.bkg-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px 0;}
+.bkg-t{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);}
+.bkg-t svg{color:var(--primary);flex:none;}
+.bkg-n{font-size:10px;font-weight:600;color:var(--text2);opacity:.8;}
+.bkg-v{font-size:13px;font-weight:800;font-family:monospace;color:var(--text);}
+.bkg-sub{padding:5px 12px 8px;display:flex;justify-content:flex-end;}
+.bkg-body{padding:0 12px 8px;background:var(--card);border-top:1px solid var(--border);}
+.bkg-body>div:first-child{border-top:none!important;margin-top:0!important;padding-top:8px!important;}
+.bkg-pill{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;font-family:monospace;padding:2px 9px;border-radius:999px;}
+.bkg-pct{font-size:9.5px;opacity:.85;}
+.bkg-up{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent);}
+.bkg-dn{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent);}
+.bkg-flat{color:var(--text2);background:color-mix(in srgb,var(--text2) 12%,transparent);}
+.bkg-body [style*="color:var(--text3)"]{color:var(--text2)!important;opacity:.85;}
+body.dark .bkg{background:color-mix(in srgb,var(--card) 70%,#000);border-color:color-mix(in srgb,var(--border) 80%,var(--text3));}
+body.dark .bkg-body{background:transparent;}
+</style>
 </head>
 <body class="min-h-screen flex flex-col pb-safe md:pb-0">
 <div id="top-bar"><div id="top-fill"></div></div>
@@ -6622,6 +6641,7 @@ function renderAssets(){
     return `<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
       <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);">📈 ${bankEsc(b.name)}</div><div style="font-size:9.5px;color:var(--text3);">${b.valueUpdatedAt?bankFmtMD(new Date(b.valueUpdatedAt))+'時点':''}</div></div>
         <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);">${b.value==null?'未入力':bankYen(b.value)}</div></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:4px;">${(()=>{const m=bkGainSummary(hs);return bkGainPill(m.gain,m.pct);})()}</div>
       ${bkGroupHoldings(b,x=>{
         const usd=isUsdHolding(x);
         const curBdg=usd?`<span class="fb-bdg fb-bdg-sm fb-bdg-pt" style="margin-left:4px;">USD</span>`:'';
@@ -7387,16 +7407,30 @@ function bkHoldLabel(x){ return (BK_ACCT[x.acct]||'')+'・'+(BK_CLS[x.cls]||'')+
 const BK_SUM='cursor:pointer;list-style:none;font-size:10.5px;font-weight:700;color:var(--primary);display:inline-block;padding:2px 0;';
 const _bkOpen={};
 function bkDetailsAttr(key){ return `data-k="${key}" ontoggle="_bkOpen[this.dataset.k]=this.open"${_bkOpen[key]?' open':''}`; }
-// 保有区分を 投資信託 → 外国株式 → 国内株式 → その他 の順に区分けして表示
+// 保有区分を 投資信託 → 外国株式 → 国内株式 → その他 の順に区分けし、区分ごとに評価額・損益を表示
+function bkHoldJpy(x,v){ if(v==null) return null; return isUsdHolding(x)?usdToJpy(v):v; }
+function bkGainSummary(items){
+  let val=0,prin=0,n=0,tot=0,anyTot=false;
+  items.forEach(x=>{
+    const j=holdingJpyValue(x); if(j!=null){ tot+=j; anyTot=true; }
+    if(x.value!=null&&x.principal!=null){ val+=bkHoldJpy(x,x.value); prin+=bkHoldJpy(x,x.principal); n++; }
+  });
+  return {total:anyTot?tot:null, gain:n?val-prin:null, pct:(n&&prin>0)?(val-prin)/prin*100:null, n};
+}
+function bkGainPill(g,pct){
+  if(g==null) return '<span class="bkg-pill bkg-flat">損益 –</span>';
+  const up=g>=0, cls=up?'bkg-up':'bkg-dn';
+  return `<span class="bkg-pill ${cls}">${up?'+':'−'}${bankYen(Math.abs(g)).replace('−','')}${pct!=null?`<span class="bkg-pct">${up?'+':'−'}${Math.abs(pct).toFixed(1)}%</span>`:''}</span>`;
+}
 function bkGroupHoldings(b,render){
   const hs=b.holdings||[];
-  const groups=[['fund','投資信託'],['fs','外国株式'],['jp','国内株式']];
+  const groups=[['fund','投資信託','<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'],['fs','外国株式','<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>'],['jp','国内株式','<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/>']];
   const known=groups.map(g=>g[0]);
-  const defs=groups.map(g=>({key:g[0],label:g[1],items:hs.filter(x=>x.cls===g[0])}));
-  defs.push({key:'etc',label:'その他',items:hs.filter(x=>!known.includes(x.cls))});
+  const defs=groups.map(g=>({label:g[1],ico:g[2],items:hs.filter(x=>x.cls===g[0])}));
+  defs.push({label:'その他',ico:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',items:hs.filter(x=>!known.includes(x.cls))});
   return defs.filter(d=>d.items.length).map(d=>{
-    let sum=0, any=false; d.items.forEach(x=>{ const j=holdingJpyValue(x); if(j!=null){ sum+=j; any=true; } });
-    return `<div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:700;color:var(--text2);letter-spacing:.04em;"><span style="display:flex;align-items:center;gap:6px;"><span style="width:3px;height:12px;border-radius:2px;background:var(--primary);display:inline-block;"></span>${d.label}<span style="font-weight:500;color:var(--text3);">${d.items.length}件</span></span><span style="font-family:monospace;color:var(--text);">${any?bankYen(sum):''}</span></div>`+d.items.map(render).join('');
+    const m=bkGainSummary(d.items);
+    return `<div class="bkg"><div class="bkg-hd"><div class="bkg-t"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.ico}</svg><span>${d.label}</span><span class="bkg-n">${d.items.length}件</span></div><div class="bkg-v">${m.total!=null?bankYen(m.total):''}</div></div><div class="bkg-sub">${bkGainPill(m.gain,m.pct)}</div><div class="bkg-body">${d.items.map(render).join('')}</div></div>`;
   }).join('');
 }
 function renderBrokerModal(){
@@ -7424,6 +7458,7 @@ function renderBrokerModal(){
     <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
       <div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:12px;font-weight:700;color:var(--text);">📈 ${bankEsc(b.name)}</span>
         <span style="font-size:13px;font-family:monospace;font-weight:800;color:var(--text);">${b.value==null?'未入力':bankYen(b.value)}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:10px;color:var(--text2);"><span>保有全体の損益</span>${(()=>{const m=bkGainSummary(b.holdings||[]);return bkGainPill(m.gain,m.pct);})()}</div>
       <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:var(--text2);">
           <span style="min-width:0;"><b>米ドル預り金</b>${usdUpd?`<span style="font-size:9.5px;color:var(--text3);">　${usdUpd}</span>`:''}</span>
