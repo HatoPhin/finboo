@@ -6622,12 +6622,12 @@ function renderAssets(){
     return `<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
       <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);">📈 ${bankEsc(b.name)}</div><div style="font-size:9.5px;color:var(--text3);">${b.valueUpdatedAt?bankFmtMD(new Date(b.valueUpdatedAt))+'時点':''}</div></div>
         <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);">${b.value==null?'未入力':bankYen(b.value)}</div></div>
-      ${hs.map(x=>{
+      ${bkGroupHoldings(b,x=>{
         const usd=isUsdHolding(x);
         const curBdg=usd?`<span class="fb-bdg fb-bdg-sm fb-bdg-pt" style="margin-left:4px;">USD</span>`:'';
         const valHtml=x.value==null?'-':(usd?`<div style="text-align:right;"><div>${bankUsd(x.value)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(holdingJpyValue(x))}</div></div>`:bankYen(x.value));
         return `<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:4px 0 0;margin-top:4px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;">${x.name?`<div style="font-weight:600;color:var(--text);word-break:break-word;">${bankEsc(x.name)}${curBdg}</div><div style="font-size:9.5px;color:var(--text3);">${bankEsc(BK_ACCT[x.acct]||'')}・${bankEsc(BK_CLS[x.cls]||'')}</div>`:`${bankEsc(BK_ACCT[x.acct]||'')}・${bankEsc(BK_CLS[x.cls]||'')}${curBdg}`}</span><span style="font-family:monospace;">${valHtml}</span><span style="font-family:monospace;min-width:62px;text-align:right;">${gainTxt(x)}</span></div>`;
-      }).join('')}
+      })}
       ${hyRow}${usdRow}
     </div>`;
   }).join(''):'<div style="font-size:11px;color:var(--text3);padding:6px 0;">証券口座がありません。右上の「管理」から追加してください。</div>';
