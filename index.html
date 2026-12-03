@@ -1773,6 +1773,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     </div>
     <div id="asset-rpay-box"></div>
   </div>
+  <div id="asset-pending-card" class="card" style="display:none;padding:16px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+      <div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>積立の証券反映待ち</div>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);cursor:pointer;">
+        <input id="asset-pending-chk" type="checkbox" onchange="toggleBrokerPendingInTotal(this.checked)" style="width:14px;height:14px;accent-color:var(--primary);">
+        <span>総資産に含める</span>
+      </label>
+    </div>
+    <div style="font-size:10px;color:var(--text3);margin-bottom:10px;line-height:1.5;">クレカ積立の決済済み・証券口座への約定／反映待ち分です。反映予定日を過ぎると自動で証券残高へ移行します。</div>
+    <div id="asset-pending-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
   <div class="card" style="padding:16px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>証券口座</div><button type="button" class="btn btn-ghost" onclick="openBrokerModal()" style="font-size:11px;padding:5px 11px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg> 管理</button></div>
     <div id="asset-broker-list" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -1820,6 +1831,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <path d="M112 68a14 14 0 0 1 22-4M134 64l-1-6M134 64l-6 1"/>
       <path d="M134 80a14 14 0 0 1-22 4M112 84l1 6M112 84l6-1"/>
     </svg></div>
+  </div>
+  <!-- 毎月の固定費（自動追加）設定 -->
+  <div id="sync-fixed-cost-card" class="card p-5 space-y-4">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+      <div>
+        <div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>毎月の固定費（自動追加）</div>
+        <div class="pt-desc" style="margin-top:4px;line-height:1.6;">ONの固定費は、設定した引き落とし日（毎月○日）を過ぎると取引へ自動追加されます。OFFまたは削除しても過去の明細は残ります。</div>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="openFixedCostModal()" style="font-size:11px;padding:6px 12px;flex:none;">＋ 追加</button>
+    </div>
+    <div id="sync-fixed-cost-list" style="display:flex;flex-direction:column;gap:8px;"></div>
   </div>
   <!-- 還元プログラム設定（ポイントタブから移動） -->
   <div id="pt-settings" class="card p-5 space-y-5">
@@ -2690,6 +2712,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div><label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:4px;">毎月の引き落とし日（任意）</label>
         <select id="fc-day" style="width:100%;padding:9px 12px;font-size:13px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);">
           <option value="">未設定</option></select></div>
+      <label style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:4px;cursor:pointer;">
+        <input id="fc-auto" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--primary);">
+        <span style="font-size:12px;font-weight:600;color:var(--text);">毎月の引き落とし日以降に取引へ自動追加する</span>
+      </label>
       <div style="display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--border);">
         <button id="fc-save-btn" class="btn btn-primary" style="flex:1;justify-content:center;font-size:12px;">保存する</button>
         <button id="fc-delete-btn" class="btn btn-danger" style="display:none;font-size:12px;">削除</button>
@@ -3408,8 +3434,10 @@ const INIT={
   settingsUpdatedAt:{}, // 設定グループ別の最終ユーザー編集時刻（budget/school）。端末間の設定マージで新しい方を採用するために使用
   schoolDays:{},        // "YYYY/MM/DD" -> true（登校日として設定した日。昼食（大学）の使用可能額計算に使用）
   fixedCostAutoLog:{}, // 固定費自動生成: 'itemId_YYYY-MM' -> true（その月に自動生成済みかの記録）
+  fixedCostDeletedIds:{}, // 削除済み固定費ID（同期での復活防止）
+  fixedCostIgnoredCandidates:{}, // 自動検出の候補から除外したキー（shop|method）
   cardSettings:[],       // 引き落とし設定 [{id,method,isDebit,closingDay,debitDay,holidayRule}]
-  fixedCostItems:[],       // 登録済み固定費 [{id,shop,method,amount,day,categoryMajor,addedFrom}] addedFrom:'auto'|'manual'
+  fixedCostItems:[],       // 登録済み固定費 [{id,shop,method,amount,day,categoryMajor,addedFrom,autoAdd,startYM}] addedFrom:'auto'|'manual'
   catMinors:{               // 大カテゴリ名 → 小カテゴリ選択肢リスト（同期タブで編集可能）
     "食費":["昼食（大学）","夕食","カフェ","その他食費"],
     "交通費":["定期券","IC残高チャージ","タクシー","バス"],
@@ -3451,8 +3479,10 @@ const INIT={
   bankAccounts:[],       // 銀行口座 [{id,name,balance(数値|null),balanceUpdatedAt(ISO)}]。残高は手入力のみ。カード設定の引き落とし口座(bankAccountId)から参照
   fxTrades:[],
   bankTx:[],             // 口座の入出金明細（下の「資産」ブロック参照）
-  brokerAutoRules:[],    // 積立ルール [{id,brokerId,keyword,startDate,allocations:[{acct,cls,amount}]}]
+  brokerAutoRules:[],    // 積立ルール [{id,brokerId,keyword,startDate,reflectMonthOffset,reflectDay,allocations:[{acct,cls,amount}]}]
   brokerAutoLog:{},      // 積立ルール適用済み {ruleId_txId:true, spot_txId:true}
+  brokerPending:[],      // 証券反映待ちの積立 [{id,key,ruleId,txId,txDate,brokerId,keyword,allocations,amount,reflectDate}]
+  brokerPendingCountInTotal:true, // 反映待ちを総資産に含めるか
   brokerSpots:[],        // スポット買付の記録 [{id,date,brokerId,holdingId,label,amount,pay,txId}]
   marketCfg:null,        // 株価・指数推移の設定 {gasUrl,tickers,overrides}
   brokerAccounts:[],     // 証券口座 [{id,name,value,principal,valueUpdatedAt}]
@@ -3892,21 +3922,29 @@ function firstDOW(y,m){return new Date(y,m-1,1).getDay();}
 function syncFixedCostTransactions(){
   const y=S.viewYear,m=S.viewMonth;
   const today=new Date();
-  const isPastOrCurrent=(y<today.getFullYear())||(y===today.getFullYear()&&m<=today.getMonth()+1);
-  if(!isPastOrCurrent) return; // 未来の月はまだ生成しない
+  const todayYM=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;
+  const viewYM=`${y}-${String(m).padStart(2,'0')}`;
+  if(viewYM>todayYM) return; // 未来の月はまだ生成しない
 
-  const items=(S.fixedCostItems||[]).filter(f=>f.day);
+  const delMap=S.fixedCostDeletedIds||{};
+  const items=(S.fixedCostItems||[]).filter(f=>f&&!delMap[f.id]&&f.day&&f.autoAdd!==false);
   if(items.length===0) return;
 
   S.fixedCostAutoLog=S.fixedCostAutoLog||{};
   let changed=false;
 
   items.forEach(f=>{
-    const logKey=`${f.id}_${y}-${String(m).padStart(2,'0')}`;
+    // 開始月(startYM)より前の過去月を開いたときに遡って自動生成しない（未設定の既存データは当月のみ対象）
+    const minYM=f.startYM||todayYM;
+    if(viewYM<minYM) return;
+    const day=Math.min(f.day,daysInMonth(y,m));
+    // 今月の場合、設定した引き落とし日(day)を過ぎるまで自動生成しない
+    if(viewYM===todayYM&&today.getDate()<day) return;
+
+    const logKey=`${f.id}_${viewYM}`;
     if(S.fixedCostAutoLog[logKey]) return; // 既に生成済み（後から削除されていても再生成しない）
     // 同じ固定費の取引が既にこの月にある場合（他端末で生成・同期済みなど）は重複生成せず、ログだけ記録する
     if(S.transactions.some(t=>t.fixedCostItemId===f.id)){ S.fixedCostAutoLog[logKey]=true; changed=true; return; }
-    const day=Math.min(f.day,daysInMonth(y,m));
     const date=`${y}/${String(m).padStart(2,'0')}/${String(day).padStart(2,'0')}`;
     const newTx={
       date, shop:f.shop, categoryMajor:f.categoryMajor||'サブスクリプション', categoryMinor:'',
@@ -4554,6 +4592,8 @@ function saveSettings(opts){
       settingsUpdatedAt:S.settingsUpdatedAt||{},
       rankMethodOverrides:S.rankMethodOverrides||{},
       fixedCostAutoLog:S.fixedCostAutoLog||{},
+      fixedCostDeletedIds:S.fixedCostDeletedIds||{},
+      fixedCostIgnoredCandidates:S.fixedCostIgnoredCandidates||{},
       cardSettings:S.cardSettings||[],
       fixedCostItems:S.fixedCostItems||[],
       catMinors:S.catMinors||{},
@@ -4584,6 +4624,8 @@ function saveSettings(opts){
       brokerAccounts:S.brokerAccounts||[],
       brokerAutoRules:S.brokerAutoRules||[],
       brokerAutoLog:S.brokerAutoLog||{},
+      brokerPending:S.brokerPending||[],
+      brokerPendingCountInTotal:S.brokerPendingCountInTotal!==false,
       brokerSpots:S.brokerSpots||[],
       marketCfg:S.marketCfg||null,
       assetHistory:S.assetHistory||[],
@@ -4661,8 +4703,10 @@ function load(){
       S.settingsUpdatedAt = cfg.settingsUpdatedAt || {};
       S.rankMethodOverrides = cfg.rankMethodOverrides || {};
       S.fixedCostAutoLog = cfg.fixedCostAutoLog || {};
+      S.fixedCostDeletedIds = cfg.fixedCostDeletedIds || {};
+      S.fixedCostIgnoredCandidates = cfg.fixedCostIgnoredCandidates || {};
       S.cardSettings = cfg.cardSettings || [];
-      S.fixedCostItems = cfg.fixedCostItems || [];
+      S.fixedCostItems = (cfg.fixedCostItems || []).filter(f=>f&&!S.fixedCostDeletedIds[f.id]);
       S.catMinors = cfg.catMinors && Object.keys(cfg.catMinors).length ? cfg.catMinors : S.catMinors;
       S.darkMode        = cfg.darkMode        || false;
       if(cfg.pointSettings) S.pointSettings  = cfg.pointSettings;
@@ -4702,6 +4746,8 @@ function load(){
       if(cfg.brokerAccounts) S.brokerAccounts = cfg.brokerAccounts;
       if(cfg.brokerAutoRules) S.brokerAutoRules = cfg.brokerAutoRules;
       if(cfg.brokerAutoLog) S.brokerAutoLog = cfg.brokerAutoLog;
+      if(cfg.brokerPending) S.brokerPending = cfg.brokerPending;
+      if(cfg.brokerPendingCountInTotal!==undefined) S.brokerPendingCountInTotal = cfg.brokerPendingCountInTotal!==false;
       if(cfg.brokerSpots) S.brokerSpots = cfg.brokerSpots;
       if(cfg.marketCfg&&typeof cfg.marketCfg==='object') S.marketCfg = cfg.marketCfg;
       if(cfg.assetHistory) S.assetHistory = cfg.assetHistory;
@@ -6727,7 +6773,11 @@ function calcAssetTotals(){
     }
     if(usdAmt!=null){ broker+=usdToJpy(usdAmt); any=true; }
   });
-  return {bank,broker,total:bank+broker,gain:pv-principal,principal,nP,any};
+  const pending=(S.brokerPending||[]).reduce((s,p)=>s+(p&&p.amount?p.amount:0),0);
+  const includePending=S.brokerPendingCountInTotal!==false;
+  if(pending>0&&includePending) any=true;
+  const total=bank+broker+(includePending?pending:0);
+  return {bank,broker,pending,includePending,total,gain:pv-principal,principal,nP,any};
 }
 function recordAssetSnapshot(){
   const t=calcAssetTotals(); if(!t.any) return;
@@ -6748,17 +6798,21 @@ function renderAssets(){
   const t=calcAssetTotals();
   const gainHtml=t.nP>0?`<span style="font-weight:700;color:${t.gain>=0?'var(--green)':'var(--red)'};">${t.gain>=0?'+':'−'}${bankYen(Math.abs(t.gain)).replace('−','')}${t.principal>0?`（${t.gain>=0?'+':'−'}${Math.abs(t.gain/t.principal*100).toFixed(1)}%）`:''}</span>`:'<span style="color:var(--text3);">元本未入力</span>';
   const pct=v=>t.total>0?Math.round(v/t.total*100):0;
+  const showPendingBar=t.pending>0&&t.includePending;
+  const tagText=!t.any?'未入力':(showPendingBar?'銀行＋証券＋反映待ち':'銀行＋証券');
   box.innerHTML=`
-    <div class="ah-top"><span class="ah-chip">総資産</span><span class="ah-tag">${t.any?'銀行＋証券':'未入力'}</span></div>
+    <div class="ah-top"><span class="ah-chip">総資産</span><span class="ah-tag">${tagText}</span></div>
     <div class="ah-main">
       <div class="ah-num ah-total">${t.any?bankYen(t.total):'未入力'}</div>
-      <div class="ah-bar"><i style="width:${pct(t.bank)}%;background:var(--accent);"></i><i style="width:${pct(t.broker)}%;background:rgba(255,255,255,.6);"></i></div>
+      <div class="ah-bar"><i style="width:${pct(t.bank)}%;background:var(--accent);"></i><i style="width:${pct(t.broker)}%;background:rgba(255,255,255,.6);"></i>${showPendingBar?`<i class="ah-bar-pending" style="width:${pct(t.pending)}%;"></i>`:''}</div>
       <div class="ah-gain">証券の含み損益 ${gainHtml}</div>
     </div>
     <div class="ah-tiles">
       <div class="ah-tile"><span class="ah-dot" style="background:var(--accent);"></span><span class="ah-tl">銀行 ${pct(t.bank)}%</span><b>${bankYen(t.bank)}</b></div>
       <div class="ah-tile"><span class="ah-dot" style="background:rgba(255,255,255,.6);"></span><span class="ah-tl">証券 ${pct(t.broker)}%</span><b>${bankYen(t.broker)}</b></div>
+      ${t.pending>0?`<div class="ah-tile"><span class="ah-dot ah-dot-pending"></span><span class="ah-tl">反映待ち ${t.includePending?(pct(t.pending)+'%'):'集計外'}</span><b>${bankYen(t.pending)}</b></div>`:''}
     </div>`;
+  renderAssetPending();
   if(box._lastTotal!==t.total){ box._lastTotal=t.total; fbCountUp(box.querySelector('.ah-total')); }
   const rb=document.getElementById('asset-range');
   if(rb) rb.innerHTML=[['1m','1か月'],['3m','3か月'],['1y','1年'],['all','全期間']].map(([k,l])=>`<button type="button" onclick="setAssetRange('${k}')" style="flex:1;padding:6px 0;font-size:11px;font-weight:700;border-radius:999px;border:none;cursor:pointer;background:${_assetUI.range===k?'var(--primary)':'var(--card2)'};color:${_assetUI.range===k?'var(--primary-text)':'var(--text3)'};">${l}</button>`).join('');
@@ -7793,22 +7847,33 @@ function toggleHoldingCurrency(bid,hid){
 }
 // ===== 積立ルール：取引履歴の決済(店名キーワード一致)があれば、登録した配分を保有区分の評価額・元本に自動加算 =====
 let _brokerWarned={};
+function brokerReflectLabel(r){
+  const mo=r&&r.reflectMonthOffset!=null?r.reflectMonthOffset:1;
+  const dy=r&&r.reflectDay!=null?r.reflectDay:10;
+  if(dy===0) return '決済日に即時反映';
+  return `決済月の${mo===0?'当月':'翌月'}${dy}日`;
+}
 function renderBrokerRules(){
   const el=document.getElementById('broker-rules'); if(!el) return;
   const brs=S.brokerAccounts||[];
-  const inp='padding:7px 9px;font-size:12px;border-radius:8px;background:var(--card);border:1px solid var(--border);color:var(--text);min-width:0;';
+  const inp='padding:7px 9px;font-size:12px;border-radius:4px;background:var(--card);border:1px solid var(--border);color:var(--text);min-width:0;';
   const opts=(m)=>Object.keys(m).filter(k=>k!=='unk').map(k=>`<option value="${k}">${m[k]}</option>`).join('');
+  const dayOpts='<option value="10" selected>10日（SBIクレカ積立 約定目安）</option>'+Array.from({length:31},(_,i)=>i+1).filter(d=>d!==10).map(d=>`<option value="${d}">${d}日</option>`).join('')+'<option value="0">決済日に即時反映</option>';
   const rules=(S.brokerAutoRules||[]).map(r=>{ const b=brs.find(x=>x.id===r.brokerId); const tot=(r.allocations||[]).reduce((a,x)=>a+x.amount,0);
-    return `<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:11px;color:var(--text2);">
-      <div style="display:flex;justify-content:space-between;"><b>「${bankEsc(r.keyword)}」→ ${bankEsc(b?b.name:'(削除済み口座)')}</b><button type="button" onclick="removeBrokerRule('${bankEsc(r.id)}')" style="background:none;border:none;color:var(--text3);font-size:10.5px;cursor:pointer;">削除</button></div>
+    return `<div style="background:var(--card2);border:1px solid var(--border2);border-radius:4px;padding:10px 12px;font-size:11px;color:var(--text2);">
+      <div style="display:flex;justify-content:space-between;gap:8px;"><b>「${bankEsc(r.keyword)}」→ ${bankEsc(b?b.name:'(削除済み口座)')}</b><button type="button" onclick="removeBrokerRule('${bankEsc(r.id)}')" style="background:none;border:none;color:var(--text3);font-size:10.5px;cursor:pointer;">削除</button></div>
       ${(r.allocations||[]).map(a=>`<div>${bankEsc(bkHoldLabel(a))}　${bankYen(a.amount)}</div>`).join('')}
-      <div style="color:var(--text3);font-size:10px;margin-top:3px;">合計 ${bankYen(tot)}／${bankEsc(r.startDate)}以降の決済が対象</div></div>`; }).join('');
-  el.innerHTML=`<div style="border-top:1px solid var(--border);padding-top:10px;"><div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🔁 積立ルール</div>
-    <div style="font-size:10px;color:var(--text3);line-height:1.6;margin-bottom:6px;">取引の利用先に下のキーワードを含む支出があると、登録した金額を評価額と元本に自動で加算します（登録日以降の取引のみ・金額が合計と違うときは加算せず警告）。</div>
+      <div style="color:var(--text3);font-size:10px;margin-top:3px;">合計 ${bankYen(tot)} ／ 反映予定: ${bankEsc(brokerReflectLabel(r))} ／ ${bankEsc(r.startDate)}以降</div></div>`; }).join('');
+  el.innerHTML=`<div style="border-top:1px solid var(--border);padding-top:10px;"><div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:6px;"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>積立ルール</div>
+    <div style="font-size:10px;color:var(--text3);line-height:1.6;margin-bottom:6px;">キーワードに一致する支出があると、反映予定日までは「反映待ち」として別枠表示し、反映予定日を過ぎると証券の評価額・元本へ自動加算します。</div>
     ${rules}
     ${brs.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
       <select id="br-broker" style="${inp}">${brs.map(b=>`<option value="${bankEsc(b.id)}">${bankEsc(b.name)}</option>`).join('')}</select>
-      <input id="br-kw" type="text" placeholder="利用先キーワード（例: SBI投信積立）" style="${inp}">
+      <input id="br-kw" type="text" placeholder="利用先キーワード（例: SBI投信積立サービス）" style="${inp}">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <select id="br-ref-mo" style="width:92px;${inp}"><option value="1" selected>決済の翌月</option><option value="0">決済の当月</option></select>
+        <select id="br-ref-day" style="flex:1;${inp}">${dayOpts}</select>
+      </div>
       <input id="br-n" type="text" placeholder="銘柄名（任意　例: オルカン／米ドル預り金 $○○）" style="${inp}">
       <div style="display:flex;gap:6px;"><select id="br-a" style="flex:1;${inp}">${opts(BK_ACCT)}</select><select id="br-c" style="flex:1;${inp}">${opts(BK_CLS)}</select></div>
       <input id="br-amt" type="number" inputmode="numeric" placeholder="毎月の積立額（円）" style="${inp}">
@@ -7831,9 +7896,12 @@ function saveBrokerRule(){
   const bid=document.getElementById('br-broker').value, kw=(document.getElementById('br-kw').value||'').trim();
   if(!kw){ toast('利用先キーワードを入力してください','error'); return; }
   if(!_brDraft.length){ toast('配分を1つ以上追加してください','error'); return; }
+  const refMoEl=document.getElementById('br-ref-mo'), refDayEl=document.getElementById('br-ref-day');
+  const reflectMonthOffset=refMoEl?parseInt(refMoEl.value,10):1;
+  const reflectDay=refDayEl?parseInt(refDayEl.value,10):10;
   const n=new Date(), startDate=n.getFullYear()+'/'+String(n.getMonth()+1).padStart(2,'0')+'/'+String(n.getDate()).padStart(2,'0');
   S.brokerAutoRules=S.brokerAutoRules||[];
-  S.brokerAutoRules.push({id:'br_'+uid(),brokerId:bid,keyword:kw,startDate,allocations:_brDraft.slice()});
+  S.brokerAutoRules.push({id:'br_'+uid(),brokerId:bid,keyword:kw,startDate,reflectMonthOffset,reflectDay,allocations:_brDraft.slice()});
   _brDraft=[]; bankTouch(); renderBrokerRules(); toast('積立ルールを登録しました','success');
 }
 
@@ -8184,39 +8252,153 @@ function copyTxTextAll(){
   const r=buildTxTextAll();
   if(navigator.clipboard) navigator.clipboard.writeText(r.text).then(()=>toast('コピーしました','success'),()=>toast('コピーに失敗しました','error'));
 }
+function calcBrokerReflectDate(txDate, rule){
+  const mo=rule&&rule.reflectMonthOffset!=null?rule.reflectMonthOffset:1;
+  const dy=rule&&rule.reflectDay!=null?rule.reflectDay:10;
+  if(dy===0) return txDate;
+  const parts=(txDate||'').split('/');
+  const y0=parseInt(parts[0],10), m0=parseInt(parts[1],10);
+  if(!y0||!m0) return txDate;
+  const d=new Date(y0, m0-1+mo, 1);
+  const ry=d.getFullYear(), rm=d.getMonth()+1;
+  const maxD=new Date(ry, rm, 0).getDate();
+  const rd=Math.min(dy, maxD);
+  return `${ry}/${String(rm).padStart(2,'0')}/${String(rd).padStart(2,'0')}`;
+}
+function applyBrokerAllocationsToBroker(b, allocations){
+  b.holdings=b.holdings||[];
+  (allocations||[]).forEach(a=>{
+    let h=b.holdings.find(x=>x.acct===a.acct&&x.cls===a.cls&&(x.name||'')===(a.name||''));
+    if(!h){ h={id:'h_'+uid(),acct:a.acct,cls:a.cls,name:a.name,value:0,principal:0,updatedAt:null}; b.holdings.push(h); }
+    h.value=(h.value||0)+a.amount; if(h.principal!=null) h.principal+=a.amount;
+    h.updatedAt=new Date().toISOString();
+  });
+  syncBrokerValue(b);
+}
+function renderAssetPending(){
+  const card=document.getElementById('asset-pending-card');
+  const list=document.getElementById('asset-pending-list');
+  const chk=document.getElementById('asset-pending-chk');
+  if(!card||!list) return;
+  const pend=S.brokerPending||[];
+  if(chk) chk.checked=S.brokerPendingCountInTotal!==false;
+  if(!pend.length){ card.style.display='none'; list.innerHTML=''; return; }
+  card.style.display='block';
+  const brs=S.brokerAccounts||[];
+  list.innerHTML=pend.map(p=>{
+    const b=brs.find(x=>x.id===p.brokerId);
+    const allocDesc=(p.allocations||[]).map(a=>bkHoldLabel(a)).join('・');
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--card2);border:1px solid var(--border2);border-radius:4px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:160px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text);">${bankEsc(b?b.name:'証券口座')}　${bankEsc(p.keyword)}</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:2px;">${bankEsc(allocDesc)}</div>
+        <div style="font-size:10px;color:var(--text2);margin-top:2px;">決済 ${bankEsc(p.txDate)} → 反映予定 ${bankEsc(p.reflectDate)}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex:none;">
+        <div style="font-size:14px;font-weight:800;font-family:monospace;font-variant-numeric:tabular-nums;color:var(--text);">${bankYen(p.amount)}</div>
+        <button type="button" class="btn btn-primary" onclick="applyPendingBrokerNow('${bankEsc(p.id)}')" style="font-size:10.5px;padding:5px 10px;">今すぐ反映</button>
+        <button type="button" class="btn btn-ghost" onclick="removePendingBroker('${bankEsc(p.id)}')" style="font-size:10.5px;padding:5px 8px;">取消</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function toggleBrokerPendingInTotal(checked){
+  S.brokerPendingCountInTotal=!!checked;
+  bankTouch(); renderAssets();
+}
+function applyPendingBrokerNow(pid){
+  const pend=S.brokerPending||[];
+  const idx=pend.findIndex(x=>x.id===pid);
+  if(idx<0) return;
+  const p=pend[idx];
+  const b=(S.brokerAccounts||[]).find(x=>x.id===p.brokerId);
+  if(!b){ toast('対象の証券口座が見つかりません','error'); return; }
+  applyBrokerAllocationsToBroker(b, p.allocations);
+  S.brokerAutoLog=S.brokerAutoLog||{};
+  S.brokerAutoLog[p.key]=true;
+  S.brokerPending=pend.filter(x=>x.id!==pid);
+  bankTouch(); renderAssets();
+  toast(`${b.name}へ ${bankYen(p.amount)} を反映しました`,'success');
+}
+function removePendingBroker(pid){
+  const pend=S.brokerPending||[];
+  const p=pend.find(x=>x.id===pid);
+  if(!p) return;
+  if(!confirm(`「${p.keyword}」（${bankYen(p.amount)}）の反映待ちを取り消しますか？\n（証券口座へは加算されません）`)) return;
+  S.brokerAutoLog=S.brokerAutoLog||{};
+  S.brokerAutoLog[p.key]=true;
+  S.brokerPending=pend.filter(x=>x.id!==pid);
+  bankTouch(); renderAssets();
+  toast('反映待ちを取り消しました','success');
+}
 window.addEventListener('load',()=>setTimeout(()=>brokerAutoScan(),1500));
 function brokerAutoScan(){
   try{
-    const rules=S.brokerAutoRules||[]; if(!rules.length) return;
     S.brokerAutoLog=S.brokerAutoLog||{};
-    const first=rules.map(r=>r.startDate).sort()[0]; const now=new Date();
-    let y=parseInt(first.slice(0,4),10), m=parseInt(first.slice(5,7),10), changed=0;
-    while(y<now.getFullYear()||(y===now.getFullYear()&&m<=now.getMonth()+1)){
-      const txs=(y===S.viewYear&&m===S.viewMonth)?S.transactions:loadTx(y,m);
-      (txs||[]).forEach(t=>{
-        if(!t||t.type!=='expense'||!t.id||S.brokerAutoLog['spot_'+t.id]) return;
-        rules.forEach(r=>{
-          const key=r.id+'_'+t.id;
-          if(S.brokerAutoLog[key]||t.date<r.startDate||!(t.shop||'').toLowerCase().includes(r.keyword.toLowerCase())) return;
-          const b=(S.brokerAccounts||[]).find(x=>x.id===r.brokerId); if(!b) return;
-          const tot=r.allocations.reduce((s,a)=>s+a.amount,0);
-          if(Math.round(t.amount)!==tot){
-            if(!_brokerWarned[key]){ _brokerWarned[key]=1; toast(`積立ルール「${r.keyword}」：${t.date}の決済額${t.amount.toLocaleString()}円が登録額${tot.toLocaleString()}円と違うため、自動加算しませんでした`,'error'); }
-            return;
-          }
-          b.holdings=b.holdings||[];
-          r.allocations.forEach(a=>{
-            let h=b.holdings.find(x=>x.acct===a.acct&&x.cls===a.cls&&(x.name||'')===(a.name||''));
-            if(!h){ h={id:'h_'+uid(),acct:a.acct,cls:a.cls,name:a.name,value:0,principal:0,updatedAt:null}; b.holdings.push(h); }
-            h.value=(h.value||0)+a.amount; if(h.principal!=null) h.principal+=a.amount;
-            h.updatedAt=new Date().toISOString();
+    S.brokerPending=S.brokerPending||[];
+    const now=new Date();
+    const todayStr=`${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
+    let applied=0, pendingAdded=0;
+
+    // 1. 既存の反映待ちのうち、反映予定日(reflectDate)を迎えたものを証券残高へ自動移行
+    const remain=[];
+    S.brokerPending.forEach(p=>{
+      if(!p||S.brokerAutoLog[p.key]) return;
+      if(todayStr>=(p.reflectDate||'')){
+        const b=(S.brokerAccounts||[]).find(x=>x.id===p.brokerId);
+        if(b){
+          applyBrokerAllocationsToBroker(b, p.allocations);
+          S.brokerAutoLog[p.key]=true;
+          applied++;
+          return;
+        }
+      }
+      remain.push(p);
+    });
+    if(remain.length!==S.brokerPending.length) S.brokerPending=remain;
+
+    // 2. 新規の積立決済をスキャン
+    const rules=S.brokerAutoRules||[];
+    if(rules.length){
+      const first=rules.map(r=>r.startDate).sort()[0];
+      let y=parseInt(first.slice(0,4),10), m=parseInt(first.slice(5,7),10);
+      while(y<now.getFullYear()||(y===now.getFullYear()&&m<=now.getMonth()+1)){
+        const txs=(y===S.viewYear&&m===S.viewMonth)?S.transactions:loadTx(y,m);
+        (txs||[]).forEach(t=>{
+          if(!t||t.type!=='expense'||!t.id||S.brokerAutoLog['spot_'+t.id]) return;
+          rules.forEach(r=>{
+            const key=r.id+'_'+t.id;
+            if(S.brokerAutoLog[key]||S.brokerPending.some(p=>p.key===key)||t.date<r.startDate||!(t.shop||'').toLowerCase().includes(r.keyword.toLowerCase())) return;
+            const b=(S.brokerAccounts||[]).find(x=>x.id===r.brokerId); if(!b) return;
+            const tot=r.allocations.reduce((s,a)=>s+a.amount,0);
+            if(Math.round(t.amount)!==tot){
+              if(!_brokerWarned[key]){ _brokerWarned[key]=1; toast(`積立ルール「${r.keyword}」：${t.date}の決済額${t.amount.toLocaleString()}円が登録額${tot.toLocaleString()}円と違うため、自動加算しませんでした`,'error'); }
+              return;
+            }
+            const reflectDate=calcBrokerReflectDate(t.date, r);
+            if(todayStr>=reflectDate){
+              applyBrokerAllocationsToBroker(b, r.allocations);
+              S.brokerAutoLog[key]=true;
+              applied++;
+            }else{
+              S.brokerPending.push({
+                id:'bp_'+uid(), key, ruleId:r.id, txId:t.id, txDate:t.date,
+                brokerId:r.brokerId, keyword:r.keyword,
+                allocations:r.allocations.map(a=>Object.assign({},a)),
+                amount:tot, reflectDate
+              });
+              pendingAdded++;
+            }
           });
-          syncBrokerValue(b); S.brokerAutoLog[key]=true; changed++;
         });
-      });
-      if(++m>12){ m=1; y++; }
+        if(++m>12){ m=1; y++; }
+      }
     }
-    if(changed){ bankTouch(); toast(`積立ルールにより${changed}件の決済を証券の評価額に加算しました`,'success'); }
+    if(applied||pendingAdded){
+      bankTouch();
+      if(applied) toast(`積立ルールにより${applied}件を証券の評価額に反映しました`,'success');
+      if(pendingAdded) toast(`積立決済${pendingAdded}件を「証券反映待ち」に登録しました`,'success');
+    }
   }catch(e){ console.warn('brokerAutoScan',e); }
 }
 function addBroker(){
@@ -8990,38 +9172,106 @@ function renderFixedCosts(){
         <div style="font-size:9px;color:var(--text3);">${f.categoryMajor||''}${f.method?' ・ '+f.method:''}${f.addedFrom==='auto'?' ・ 自動検出':''}</div>
       </div>
       <span style="font-size:12px;font-weight:700;font-family:monospace;color:var(--text);">¥${(f.amount||0).toLocaleString()}</span>
-      <button onclick="openFixedCostModal('${f.id}')" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:2px 4px;flex-shrink:0;font-size:14px;" title="編集">✏️</button>`;
+      <button onclick="openFixedCostModal('${f.id}')" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:4px;flex-shrink:0;display:inline-flex;align-items:center;" title="編集"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`;
     rows.appendChild(row);
   });
   setText('ui-fixed-month-total',`¥${total.toLocaleString()}`);
 
-  // ── 自動検出の候補（登録済みでないもの） ──
+  // ── 自動検出の候補（登録済み・除外済みでないもの） ──
   const registeredKeys=new Set(registered.map(f=>(f.shop||'').toLowerCase()+'|'+(f.method||'')));
+  const ignoredKeys=S.fixedCostIgnoredCandidates||{};
   const detected=detectFixedCostsForMonth(S.viewYear,S.viewMonth);
   const candidates=detected.filter(f=>{
     const key=(f.shop||'').toLowerCase()+'|'+(f.method||'');
-    return !registeredKeys.has(key);
+    return !registeredKeys.has(key)&&!ignoredKeys[key];
   });
 
   if(candidates.length>0&&candidatesWrap){
     candidatesWrap.style.display='block';
     candidatesEl.innerHTML='';
     candidates.forEach(f=>{
+      const cKey=(f.shop||'').toLowerCase()+'|'+(f.method||'');
       const row=document.createElement('div');
-      row.style.cssText='display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--card2);border:1px solid var(--border);border-radius:9px;';
+      row.style.cssText='display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--card2);border:1px solid var(--border2);border-radius:4px;';
       row.innerHTML=`
         ${getShopLogoHtml(f.shop,{size:26})}
         <div style="flex:1;min-width:0;">
           <div style="font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.shop}</div>
           <div style="font-size:9px;color:var(--text3);">${f.method} ・ ¥${f.amount.toLocaleString()} ・ ${f.monthsDetected}ヶ月検出</div>
         </div>
+        <button onclick="ignoreFixedCostCandidate('${cKey.replace(/'/g,"\\'")}')"
+          style="flex-shrink:0;font-size:10px;font-weight:600;color:var(--text3);background:transparent;border:1px solid var(--border2);border-radius:2px;padding:4px 8px;cursor:pointer;white-space:nowrap;">無視</button>
         <button onclick="addFixedCostFromCandidate(${JSON.stringify(f).replace(/"/g,'&quot;')})"
-          style="flex-shrink:0;font-size:10px;font-weight:700;color:var(--primary);background:var(--primary-light,var(--card));border:1px solid var(--primary);border-radius:6px;padding:4px 8px;cursor:pointer;white-space:nowrap;">登録</button>`;
+          style="flex-shrink:0;font-size:10px;font-weight:700;color:var(--primary-text);background:var(--primary);border:1px solid var(--primary);border-radius:2px;padding:4px 8px;cursor:pointer;white-space:nowrap;">登録</button>`;
       candidatesEl.appendChild(row);
     });
   }else if(candidatesWrap){
     candidatesWrap.style.display='none';
   }
+  renderSyncFixedCosts();
+}
+
+function renderSyncFixedCosts(){
+  const list=document.getElementById('sync-fixed-cost-list');
+  if(!list) return;
+  const items=S.fixedCostItems||[];
+  if(!items.length){
+    list.innerHTML='<div style="font-size:11px;color:var(--text3);padding:12px 0;text-align:center;">登録済みの固定費はありません。「＋ 追加」から登録できます。</div>';
+    return;
+  }
+  list.innerHTML=items.map(f=>{
+    const isOn=f.autoAdd!==false&&!!f.day;
+    const statusLabel=!f.day?'日付未設定（手動）':(f.autoAdd===false?`停止中（毎月${f.day}日）`:`自動追加 ON（毎月${f.day}日）`);
+    return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border:1px solid var(--border2);border-radius:4px;">
+      <button type="button" onclick="toggleFixedCostAuto('${f.id}')" aria-pressed="${isOn?'true':'false'}" title="自動追加のON/OFFを切り替え"
+        style="flex:none;min-width:44px;padding:4px 8px;font-size:10px;font-weight:700;border-radius:2px;cursor:pointer;border:1px solid ${isOn?'var(--text)':'var(--border)'};background:${isOn?'var(--text)':'transparent'};color:${isOn?'var(--bg)':'var(--text3)'};">${isOn?'ON':'OFF'}</button>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${bankEsc(f.shop)}</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:2px;">${bankEsc(statusLabel)}${f.method?' ・ '+bankEsc(f.method):''}</div>
+      </div>
+      <div style="font-size:12.5px;font-weight:700;font-family:monospace;font-variant-numeric:tabular-nums;color:var(--text);flex:none;">¥${(f.amount||0).toLocaleString()}</div>
+      <button type="button" onclick="openFixedCostModal('${f.id}')" style="background:none;border:none;cursor:pointer;color:var(--text2);padding:4px;display:inline-flex;align-items:center;" title="編集"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+      <button type="button" onclick="deleteFixedCostById('${f.id}')" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:4px;display:inline-flex;align-items:center;" title="削除"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+    </div>`;
+  }).join('');
+}
+
+function toggleFixedCostAuto(id){
+  const f=(S.fixedCostItems||[]).find(x=>x.id===id);
+  if(!f) return;
+  if(!f.day){
+    toast('自動追加をONにするには、編集から毎月の引き落とし日を設定してください','error');
+    openFixedCostModal(id);
+    return;
+  }
+  f.autoAdd=(f.autoAdd===false);
+  if(f.autoAdd&&!f.startYM){
+    const n=new Date();
+    f.startYM=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;
+  }
+  touchSettingsGroup('fixedCost');
+  saveSettings(); renderFixedCosts();
+  toast(f.autoAdd?`「${f.shop}」の自動追加をONにしました`:`「${f.shop}」の自動追加を停止しました（過去の明細は残ります）`,'success');
+}
+
+function ignoreFixedCostCandidate(key){
+  S.fixedCostIgnoredCandidates=S.fixedCostIgnoredCandidates||{};
+  S.fixedCostIgnoredCandidates[key]=true;
+  touchSettingsGroup('fixedCost');
+  saveSettings(); renderFixedCosts();
+  toast('候補から非表示にしました','success');
+}
+
+function deleteFixedCostById(id){
+  const f=(S.fixedCostItems||[]).find(x=>x.id===id);
+  if(!f) return;
+  if(!confirm(`「${f.shop}」を固定費から削除しますか？\n（今後自動追加されなくなりますが、過去の取引明細は残ります）`)) return;
+  S.fixedCostItems=(S.fixedCostItems||[]).filter(x=>x.id!==id);
+  S.fixedCostDeletedIds=S.fixedCostDeletedIds||{};
+  S.fixedCostDeletedIds[id]=true;
+  touchSettingsGroup('fixedCost');
+  saveSettings(); renderFixedCosts();
+  toast('固定費を削除しました（今後の自動追加を停止）','success');
 }
 
 // ============================================================
@@ -9047,6 +9297,9 @@ function openFixedCostModal(id, prefill){
   allCats().forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;catSel.appendChild(o);});
   catSel.value = f?(f.categoryMajor||'サブスクリプション'):(prefill&&prefill.categoryMajor||'サブスクリプション');
 
+  const autoChk=$('fc-auto');
+  if(autoChk) autoChk.checked = f?(f.autoAdd!==false):true;
+
   $('fc-delete-btn').style.display=f?'inline-flex':'none';
   showModal('fixed-cost-modal-overlay');
 }
@@ -9058,8 +9311,10 @@ function addFixedCostFromCandidate(f){
   const already=S.fixedCostItems.some(x=>(x.shop||'').toLowerCase()+'|'+(x.method||'')===key);
   if(already){toast('すでに登録済みです','error');return;}
   const dayMatch=(f.date||'').match(/\/(\d{1,2})$/);
+  const now=new Date();
+  const startYM=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
   const newItem={id:uid(),shop:f.shop,method:f.method,amount:f.amount,
-    day:dayMatch?parseInt(dayMatch[1]):null,categoryMajor:f.categoryMajor||'その他',addedFrom:'auto'};
+    day:dayMatch?parseInt(dayMatch[1]):null,categoryMajor:f.categoryMajor||'その他',addedFrom:'auto',autoAdd:true,startYM};
   S.fixedCostItems.push(newItem);
   // 候補の元になった取引（今月分）は既に登録済みの実績なので、自動生成側に紐付けて重複生成を防ぐ
   const [fy,fm]=(f.date||'').split('/');
@@ -9072,6 +9327,7 @@ function addFixedCostFromCandidate(f){
       saveTx();
     }
   }
+  touchSettingsGroup('fixedCost');
   saveSettings(); renderFixedCosts();
   toast(`「${f.shop}」を固定費に登録しました`,'success');
 }
@@ -9080,25 +9336,33 @@ function saveFixedCostModal(){
   const shop=$('fc-shop').value.trim();
   const amount=parseInt($('fc-amount').value)||0;
   if(!shop){toast('利用先を入力してください','error');return;}
+  const autoChk=$('fc-auto');
+  const now=new Date();
+  const curYM=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
   const data={shop,amount,method:$('fc-method').value.trim(),
-    day:parseInt($('fc-day').value)||null,categoryMajor:$('fc-catmaj').value||'サブスクリプション',addedFrom:'manual'};
+    day:parseInt($('fc-day').value)||null,categoryMajor:$('fc-catmaj').value||'サブスクリプション',addedFrom:'manual',
+    autoAdd:autoChk?!!autoChk.checked:true};
   if(editingFixedCostId){
     const idx=(S.fixedCostItems||[]).findIndex(x=>x.id===editingFixedCostId);
     if(idx>=0) S.fixedCostItems[idx]=Object.assign(S.fixedCostItems[idx],data);
   }else{
     if(!S.fixedCostItems)S.fixedCostItems=[];
-    S.fixedCostItems.push(Object.assign({id:uid()},data));
+    S.fixedCostItems.push(Object.assign({id:uid(),startYM:curYM},data));
   }
+  touchSettingsGroup('fixedCost');
   saveSettings(); hideModal('fixed-cost-modal-overlay');
   renderFixedCosts(); toast('保存しました','success');
 }
 
 function deleteFixedCost(){
   if(!editingFixedCostId) return;
-  if(!confirm('この固定費の登録を削除しますか？')) return;
+  if(!confirm('この固定費の登録を削除しますか？\n（今後自動追加されなくなりますが、過去の取引明細は残ります）')) return;
   S.fixedCostItems=(S.fixedCostItems||[]).filter(x=>x.id!==editingFixedCostId);
+  S.fixedCostDeletedIds=S.fixedCostDeletedIds||{};
+  S.fixedCostDeletedIds[editingFixedCostId]=true;
+  touchSettingsGroup('fixedCost');
   saveSettings(); hideModal('fixed-cost-modal-overlay');
-  renderFixedCosts(); toast('削除しました','success');
+  renderFixedCosts(); toast('削除しました（今後の自動追加を停止）','success');
 }
 
 
@@ -9501,6 +9765,9 @@ function bulkDeleteTx(){
   const fcIdsToRemove=[...new Set(deletedTxs.filter(t=>t.fixedCostItemId).map(t=>t.fixedCostItemId))];
   if(fcIdsToRemove.length>0&&S.fixedCostItems){
     S.fixedCostItems=S.fixedCostItems.filter(f=>!fcIdsToRemove.includes(f.id));
+    S.fixedCostDeletedIds=S.fixedCostDeletedIds||{};
+    fcIdsToRemove.forEach(id=>{ S.fixedCostDeletedIds[id]=true; });
+    touchSettingsGroup('fixedCost');
   }
   selectedTxIds.clear();
   recalc();save();renderAll();renderFixedCosts();
@@ -10242,7 +10509,8 @@ async function gdriveDownload(opts){
       const groups={
         budget:['budgetLimit','budgetMode','catBudgets','monthlyBudgets','pinnedCats'],
         school:['schoolDays'],
-        bank:['bankAccounts','salaryEntries','bankTx','fxTrades','brokerAccounts','assetHistory','brokerAutoRules','brokerAutoLog','brokerSpots','marketCfg','rpayCash','usdJpyRate']
+        fixedCost:['fixedCostItems','fixedCostIgnoredCandidates'],
+        bank:['bankAccounts','salaryEntries','bankTx','fxTrades','brokerAccounts','assetHistory','brokerAutoRules','brokerAutoLog','brokerPending','brokerPendingCountInTotal','brokerSpots','marketCfg','rpayCash','usdJpyRate']
       };
       const meta=Object.assign({}, cMeta);
       Object.keys(groups).forEach(g=>{
@@ -10253,9 +10521,12 @@ async function gdriveDownload(opts){
         meta[g]=new Date(Math.max(lt,ct)).toISOString();
       });
       merged.settingsUpdatedAt=meta;
-      ['fixedCostAutoLog','budgetOverToastLog'].forEach(k=>{
+      ['fixedCostAutoLog','fixedCostDeletedIds','budgetOverToastLog'].forEach(k=>{
         merged[k]=Object.assign({}, cloudCfg[k]||{}, localCfg[k]||{});
       });
+      if(Array.isArray(merged.fixedCostItems)&&merged.fixedCostDeletedIds){
+        merged.fixedCostItems=merged.fixedCostItems.filter(f=>f&&!merged.fixedCostDeletedIds[f.id]);
+      }
       if(stableStringify(merged)!==stableStringify(localCfg)) mergedSomething=true;
       localStorage.setItem('finboo_settings', JSON.stringify(merged));
     }
@@ -10966,8 +11237,11 @@ function deleteTx(key){
   let fcRemoved=false;
   [t,pairPartner].filter(Boolean).forEach(tx=>{
     if(tx.fixedCostItemId&&S.fixedCostItems&&S.fixedCostItems.some(f=>f.id===tx.fixedCostItemId)){
-      // 固定費に紐づく取引を削除した場合、翌月以降は自動登録しないよう固定費登録自体も削除する
+      // 固定費に紐づく取引を削除した場合、翌月以降は自動登録しないよう固定費登録自体も削除しtombstoneを記録
       S.fixedCostItems=S.fixedCostItems.filter(f=>f.id!==tx.fixedCostItemId);
+      S.fixedCostDeletedIds=S.fixedCostDeletedIds||{};
+      S.fixedCostDeletedIds[tx.fixedCostItemId]=true;
+      touchSettingsGroup('fixedCost');
       fcRemoved=true;
     }
   });
@@ -12999,6 +13273,9 @@ body.dark #pt-hero .ph-tile:nth-child(3) .ph-dot{background:#525252!important;}
 #asset-hero .ah-bar{gap:2px;background:var(--border2);height:10px;border-radius:0;}
 #asset-hero .ah-bar i:nth-child(1),#asset-hero .ah-tile:nth-child(1) .ah-dot{background:var(--text)!important;}
 #asset-hero .ah-bar i:nth-child(2),#asset-hero .ah-tile:nth-child(2) .ah-dot{background:#888888!important;}
+#asset-hero .ah-bar i.ah-bar-pending{background:repeating-linear-gradient(-45deg,var(--text) 0,var(--text) 2px,transparent 2px,transparent 5px)!important;opacity:.45;}
+#asset-hero .ah-tile .ah-dot-pending{background:repeating-linear-gradient(-45deg,var(--text) 0,var(--text) 2px,transparent 2px,transparent 4px)!important;border:1px solid var(--text);}
+#asset-hero .ah-tiles{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(108px,1fr))!important;}
 #asset-hero .ah-dot{width:8px;height:8px;border-radius:0;}
 #asset-hero .ah-gain [style*="#2f7d57"],#asset-hero .ah-gain [style*="--green"]{color:var(--green)!important;}
 #asset-hero .ah-gain [style*="#b5443a"],#asset-hero .ah-gain [style*="--red"]{color:var(--red)!important;}
