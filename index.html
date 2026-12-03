@@ -3840,54 +3840,179 @@ function openAiChatModal(){
   }
 }
 
+let _aiChatAbort=null;
+
 function aiChatRenderMessage(role,text){
   const el=$('ai-chat-messages'); if(!el)return;
   const bubble=document.createElement('div');
   const isUser=role==='user';
-  bubble.style.cssText=`align-self:${isUser?'flex-end':'flex-start'};max-width:85%;padding:9px 13px;border-radius:14px;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;background:${isUser?'var(--primary)':'var(--card2)'};color:${isUser?'#fff':'var(--text)'};border:${isUser?'none':'1px solid var(--border)'};`;
+  bubble.style.cssText=`align-self:${isUser?'flex-end':'flex-start'};max-width:86%;padding:10px 13px;border-radius:4px;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;background:${isUser?'var(--primary)':'var(--card2)'};color:${isUser?'var(--primary-text)':'var(--text)'};border:${isUser?'none':'1px solid var(--border2)'};`;
   bubble.textContent=text;
   el.appendChild(bubble);
   el.scrollTop=el.scrollHeight;
   return bubble;
 }
 
-async function aiChatSend(){
-  const input=$('ai-chat-input'); if(!input)return;
-  const message=input.value.trim();
+// 期限切れJWTの自動更新＋タイムアウト(30秒)＋一時エラー1回リトライ付きの共通Edge Function呼び出し
+async function callGeminiEdgeFunction(payload, opts){
+  opts=opts||{};
+  const timeoutMs=opts.timeoutMs||30000;
+  const maxAttempts=2;
+  let sessionRes=await sbClient.auth.getSession();
+  let session=sessionRes&&sessionRes.data&&sessionRes.data.session;
+  if(!session) throw {code:'NO_SESSION',message:'セッションが切れました。「設定」タブで再ログインしてください。'};
+  // 有効期限が60秒以内なら事前にリフレッシュ
+  const nowSec=Math.floor(Date.now()/1000);
+  if(session.expires_at&&session.expires_at-nowSec<60){
+    try{
+      const ref=await sbClient.auth.refreshSession();
+      if(ref&&ref.data&&ref.data.session) session=ref.data.session;
+    }catch(_){}
+  }
+  let lastErr=null;
+  for(let attempt=1;attempt<=maxAttempts;attempt++){
+    if(attempt>1&&typeof opts.onRetry==='function') opts.onRetry(attempt);
+    const ctrl=new AbortController();
+    if(typeof opts.onController==='function') opts.onController(ctrl);
+    const timer=setTimeout(()=>ctrl.abort('timeout'),timeoutMs);
+    try{
+      const res=await fetch(GEMINI_FUNCTION_URL,{
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'Authorization':'Bearer '+session.access_token,
+          'apikey':SB_ANON_KEY
+        },
+        body:JSON.stringify(payload),
+        signal:ctrl.signal
+      });
+      clearTimeout(timer);
+      const raw=await res.text();
+      let json=null;
+      try{ json=raw?JSON.parse(raw):null; }catch(_){}
+      if(res.ok&&json&&!json.error&&typeof json.reply==='string'&&json.reply.trim()){
+        return json.reply;
+      }
+      if((res.status===502||res.status===503||res.status===504)&&attempt<maxAttempts){
+        await new Promise(r=>setTimeout(r,1200));
+        continue;
+      }
+      if(res.status===401||res.status===403){
+        throw {code:'AUTH',message:'認証の有効期限が切れました。「設定」タブで再ログインしてください。'};
+      }
+      if(res.status===429){
+        throw {code:'RATE_LIMIT',message:'AIの利用上限に達しました。少し時間をおいてから再試行してください。'};
+      }
+      const detail=(json&&json.error)||(`サーバー応答エラー（HTTP ${res.status}）`);
+      throw {code:'HTTP',message:detail};
+    }catch(e){
+      clearTimeout(timer);
+      if(e&&e.code) throw e;
+      if(ctrl.signal.aborted){
+        if(ctrl.signal.reason==='user') throw {code:'CANCELLED',message:'分析をキャンセルしました。'};
+        lastErr={code:'TIMEOUT',message:'AIサーバーの応答がタイムアウトしました（30秒）。期間を「今月」に絞って再試行するか、下のローカル集計をご利用ください。'};
+        if(attempt<maxAttempts){
+          await new Promise(r=>setTimeout(r,1000));
+          continue;
+        }
+        throw lastErr;
+      }
+      lastErr={code:'NETWORK',message:'通信エラーが発生しました。ネットワーク接続を確認して再試行してください。'};
+      if(attempt<maxAttempts){
+        await new Promise(r=>setTimeout(r,1000));
+        continue;
+      }
+      throw lastErr;
+    }
+  }
+  throw lastErr||{code:'UNKNOWN',message:'応答を取得できませんでした。'};
+}
+
+// サーバー不調時の即時ローカル集計フォールバック
+function buildLocalAiSummary(from,to){
+  const txs=[];
+  const now=new Date();
+  const fY=from?parseInt(from.slice(0,4),10):S.viewYear;
+  const fM=from?parseInt(from.slice(5,7),10):S.viewMonth;
+  const tY=to?parseInt(to.slice(0,4),10):now.getFullYear();
+  const tM=to?parseInt(to.slice(5,7),10):(now.getMonth()+1);
+  const fSlash=from?from.replace(/-/g,'/'):null, tSlash=to?to.replace(/-/g,'/'):null;
+  let y=fY, m=fM, guard=0;
+  while((y<tY||(y===tY&&m<=tM))&&guard++<36){
+    const list=(y===S.viewYear&&m===S.viewMonth)?S.transactions:(loadTx(y,m)||[]);
+    list.forEach(t=>{
+      if(!t||!t.date) return;
+      if(fSlash&&t.date<fSlash) return;
+      if(tSlash&&t.date>tSlash) return;
+      txs.push(t);
+    });
+    if(++m>12){m=1;y++;}
+  }
+  let inc=0, exp=0;
+  const cats={}, pays={};
+  txs.forEach(t=>{
+    if(isExcludedFromAggregate(t)) return;
+    if(t.type==='income'){ inc+=t.amount||0; return; }
+    if(isKaetate(t)||isPointPayment(t)) return;
+    exp+=t.amount||0;
+    const c=t.categoryMajor||'その他'; cats[c]=(cats[c]||0)+(t.amount||0);
+    const p=t.method||'その他'; pays[p]=(pays[p]||0)+(t.amount||0);
+  });
+  const topCats=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,5)
+    .map(([k,v],i)=>`${i+1}. ${k}: ¥${v.toLocaleString()}（${exp>0?Math.round(v/exp*100):0}%）`).join('\n')||'（支出データなし）';
+  const topPays=Object.entries(pays).sort((a,b)=>b[1]-a[1]).slice(0,3)
+    .map(([k,v])=>`・${k}: ¥${v.toLocaleString()}`).join('\n')||'（なし）';
+  const periodLabel=(from&&to)?`${from} 〜 ${to}`:`${S.viewYear}年${S.viewMonth}月`;
+  const bal=inc-exp;
+  return `【ローカル即時集計：${periodLabel}】\n収入: ¥${inc.toLocaleString()}\n支出: ¥${exp.toLocaleString()}\n収支: ${bal>=0?'+':'−'}¥${Math.abs(bal).toLocaleString()}（対象 ${txs.length}件）\n\n[支出の多いカテゴリ]\n${topCats}\n\n[主な決済手段]\n${topPays}`;
+}
+
+async function aiChatSend(retryText){
+  const input=$('ai-chat-input'); if(!input&&!retryText)return;
+  const message=(retryText!=null?retryText:input.value).trim();
   if(!message)return;
   if(!sbUser){toast('先にログインしてください','error');return;}
-  input.value='';
-  aiChatRenderMessage('user',message);
-  const loadingBubble=aiChatRenderMessage('model','考え中…');
+  if(_aiChatAbort){ try{_aiChatAbort.abort('user');}catch(_){} _aiChatAbort=null; }
+  if(retryText==null){
+    input.value='';
+    aiChatRenderMessage('user',message);
+  }
+  const loadingBubble=aiChatRenderMessage('model','');
+  const setStatus=(txt)=>{
+    loadingBubble.style.color='var(--text2)';
+    loadingBubble.innerHTML=`<span>${bankEsc(txt)}</span> <button type="button" id="ai-cancel-inline" style="margin-left:8px;font-size:10.5px;padding:2px 8px;border:1px solid var(--border);background:transparent;color:var(--text2);border-radius:2px;cursor:pointer;">キャンセル</button>`;
+    const cb=loadingBubble.querySelector('#ai-cancel-inline');
+    if(cb) cb.onclick=()=>{ if(_aiChatAbort){ try{_aiChatAbort.abort('user');}catch(_){} } };
+  };
+  setStatus('考え中…');
   const sendBtn=$('ai-chat-send-btn'); if(sendBtn)sendBtn.disabled=true;
+  const {from,to}=aiChatGetRange();
   try{
-    const {from,to}=aiChatGetRange();
-    const {data:{session}}=await sbClient.auth.getSession();
-    if(!session){toast('セッションが切れました。再ログインしてください','error');loadingBubble.remove();return;}
-    const res=await fetch(GEMINI_FUNCTION_URL,{
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        'Authorization':'Bearer '+session.access_token,
-        'apikey':SB_ANON_KEY
-      },
-      body:JSON.stringify({from,to,message,history:aiChatHistory})
-    });
-    const json=await res.json();
-    if(!res.ok||json.error){
-      loadingBubble.textContent='エラー: '+(json.error||'応答を取得できませんでした');
-      loadingBubble.style.color='var(--red)';
-      return;
-    }
-    loadingBubble.textContent=json.reply;
+    const reply=await callGeminiEdgeFunction(
+      {from,to,message,history:aiChatHistory.slice(-8)},
+      {
+        timeoutMs:30000,
+        onController:(c)=>{ _aiChatAbort=c; },
+        onRetry:()=>setStatus('再接続中…（サーバー起動待ち）')
+      }
+    );
+    loadingBubble.style.color='var(--text)';
+    loadingBubble.textContent=reply;
     aiChatHistory.push({role:'user',text:message});
-    aiChatHistory.push({role:'model',text:json.reply});
+    aiChatHistory.push({role:'model',text:reply});
   }catch(e){
     console.error('aiChatSend error:',e);
-    loadingBubble.textContent='通信エラーが発生しました';
+    const msg=(e&&e.message)||'通信エラーが発生しました';
     loadingBubble.style.color='var(--red)';
+    loadingBubble.innerHTML=`<div>${bankEsc(msg)}</div><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><button type="button" class="ai-err-retry" style="font-size:11px;padding:4px 10px;border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:2px;cursor:pointer;">再試行</button><button type="button" class="ai-err-local" style="font-size:11px;padding:4px 10px;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:2px;cursor:pointer;">ローカル集計で即答</button></div>`;
+    const rb=loadingBubble.querySelector('.ai-err-retry');
+    const lb=loadingBubble.querySelector('.ai-err-local');
+    if(rb) rb.onclick=()=>{ loadingBubble.remove(); aiChatSend(message); };
+    if(lb) lb.onclick=()=>{ loadingBubble.style.color='var(--text)'; loadingBubble.textContent=buildLocalAiSummary(from,to); };
   }finally{
+    _aiChatAbort=null;
     if(sendBtn)sendBtn.disabled=false;
+    const el=$('ai-chat-messages'); if(el) el.scrollTop=el.scrollHeight;
   }
 }
 // ==================== /AI家計分析チャット ====================
@@ -5334,8 +5459,8 @@ async function ensurePdfJapaneseFont(doc){
 
 async function downloadPDF(){
   const btn1=$('btn-pdf-cal'), btn2=$('btn-pdf-sync');
-  const origText='📄 PDFをダウンロード';
-  [btn1,btn2].forEach(b=>{if(b){b.textContent='⏳ 生成中...';b.disabled=true;}});
+  const origHtml1=btn1?btn1.innerHTML:null, origHtml2=btn2?btn2.innerHTML:null;
+  [btn1,btn2].forEach(b=>{if(b){b.textContent='生成中...';b.disabled=true;}});
   setProgress(10,'PDF生成中...');
 
   try{
@@ -5349,14 +5474,14 @@ async function downloadPDF(){
     await ensurePdfJapaneseFont(doc);
     doc.setFont('MPLUS1p','normal');
 
-    // ── グリーン基調のモダン配色（アプリのテーマに依存しない固定配色） ──
+    // ── みんなの銀行テイストのモノクロ基調配色（意味のある増減色のみ最小限） ──
     const C={
-      ink:'#1c2b25', sub:'#53665d', mute:'#8a9a92',
-      line:'#d6e2db', panel:'#f3f8f5', soft:'#e4eee8',
-      brand:'#1b4d3a', brandLine:'#2f8a5f', accent:'#4fae7f',
-      green:'#1f7a4d', red:'#b0362c', amber:'#a6650f'
+      ink:'#111111', sub:'#555555', mute:'#888888',
+      line:'#d4d4d4', lineStrong:'#111111', panel:'#f7f7f7', soft:'#eeeeee',
+      brand:'#111111', brandLine:'#111111', accent:'#111111',
+      green:'#1f7a4d', red:'#b0362c', amber:'#666666'
     };
-    const PALETTE=['#1b6b4a','#2f8a5f','#4fae7f','#7cc4a0','#3f6f63','#88a89a','#a6650f','#5b7c99','#6b8f71','#2c5f6e'];
+    const PALETTE=['#111111','#2e2e2e','#4a4a4a','#666666','#828282','#9c9c9c','#b5b5b5','#cccccc'];
     const yen=n=>'¥'+Math.abs(n).toLocaleString();
     const sgn=n=>(n>=0?'+':'−')+yen(n);
 
@@ -5384,16 +5509,14 @@ async function downloadPDF(){
         brand:await toPng(brand&&S.brandLogos&&S.brandLogos[brand])
       };
     }
-    // 決済手段バッジ（カード画像→無ければ色付き丸＋頭文字）。描画した横幅(mm)を返す
+    // 決済手段バッジ（カード画像→無ければモノクロ丸＋頭文字）。描画した横幅(mm)を返す
     function drawMethodBadge(name,x,yy,hgt){
       const art=methodArt[name]||{}; let w=hgt;
       if(art.card){
         w=Math.min(hgt*art.card.ratio,hgt*1.7);
         doc.addImage(art.card.url,'PNG',x,yy,w,hgt,undefined,'FAST');
       }else{
-        let col=''; try{col=getMethodColor(name);}catch(_){}
-        if(!/^#[0-9a-f]{6}$/i.test(col||'')) col=C.brandLine;
-        doc.setFillColor(col); doc.circle(x+hgt/2,yy+hgt/2,hgt/2,'F');
+        doc.setFillColor(C.ink); doc.circle(x+hgt/2,yy+hgt/2,hgt/2,'F');
         doc.setFont('MPLUS1p','bold'); doc.setFontSize(hgt*2.1); doc.setTextColor('#ffffff');
         doc.text((name||'?').charAt(0),x+hgt/2,yy+hgt*0.68,{align:'center'});
         doc.setTextColor(C.ink);
@@ -5405,22 +5528,24 @@ async function downloadPDF(){
       return w;
     }
 
-    // ── ヘッダー・フッター描画 ──
+    // ── ヘッダー・フッター描画（白地＋細い黒線＋明快なタイポグラフィ） ──
     function drawHeader(title){
-      doc.setFillColor(C.brand); doc.rect(0,0,PW,16,'F');
-      doc.setFillColor(C.accent); doc.rect(0,16,PW,1.1,'F');
-      doc.setTextColor('#ffffff');
-      doc.setFont('MPLUS1p','bold'); doc.setFontSize(11);
-      doc.text('Finboo 家計簿レポート',MX,10.5);
-      doc.setFont('MPLUS1p','normal'); doc.setFontSize(9);
-      doc.text(title,PW-MX,10.5,{align:'right'});
+      doc.setTextColor(C.ink);
+      doc.setFont('MPLUS1p','bold'); doc.setFontSize(10.5);
+      doc.text('FINBOO',MX,12);
+      doc.setFont('MPLUS1p','normal'); doc.setFontSize(8.5); doc.setTextColor(C.sub);
+      doc.text('MONTHLY REPORT',MX+19,12);
+      doc.setTextColor(C.ink); doc.setFont('MPLUS1p','bold'); doc.setFontSize(9);
+      doc.text(title,PW-MX,12,{align:'right'});
+      doc.setDrawColor(C.lineStrong); doc.setLineWidth(0.5);
+      doc.line(MX,15.5,PW-MX,15.5);
       doc.setTextColor(C.ink);
     }
     function stampFooters(){
       const total=doc.internal.getNumberOfPages();
       for(let p=1;p<=total;p++){
         doc.setPage(p);
-        doc.setDrawColor(C.line); doc.setLineWidth(0.3);
+        doc.setDrawColor(C.line); doc.setLineWidth(0.25);
         doc.line(MX,PH-14,PW-MX,PH-14);
         doc.setFont('MPLUS1p','normal'); doc.setFontSize(7.5); doc.setTextColor(C.mute);
         doc.text(`出力日時: ${new Date().toLocaleString('ja-JP')}`,MX,PH-9);
@@ -5429,23 +5554,23 @@ async function downloadPDF(){
       }
     }
     function sectionTitle(label,yy){
-      doc.setFillColor(C.brandLine); doc.roundedRect(MX,yy-4.6,1.6,6.2,0.8,0.8,'F');
-      doc.setFont('MPLUS1p','bold'); doc.setFontSize(13); doc.setTextColor(C.brand);
-      doc.text(label,MX+4,yy);
-      doc.setDrawColor(C.line); doc.setLineWidth(0.3);
+      doc.setFillColor(C.ink); doc.rect(MX,yy-4.2,1.1,5.4,'F');
+      doc.setFont('MPLUS1p','bold'); doc.setFontSize(12); doc.setTextColor(C.ink);
+      doc.text(label,MX+3.5,yy);
+      doc.setDrawColor(C.line); doc.setLineWidth(0.25);
       doc.line(MX,yy+2.6,PW-MX,yy+2.6);
       doc.setTextColor(C.ink);
-      return yy+10;
+      return yy+9;
     }
     function noteBox(lines,yy,opts={}){
-      const lh=4.6, pad=4, hgt=lines.length*lh+pad*2-1;
+      const lh=4.5, pad=3.8, hgt=lines.length*lh+pad*2-1;
       doc.setFillColor(opts.fill||C.panel); doc.setDrawColor(opts.stroke||C.line); doc.setLineWidth(0.25);
-      doc.roundedRect(MX,yy,PW-MX*2,hgt,2.5,2.5,'FD');
-      doc.setFillColor(opts.bar||C.brandLine); doc.roundedRect(MX,yy,1.6,hgt,0.8,0.8,'F');
+      doc.roundedRect(MX,yy,PW-MX*2,hgt,0.8,0.8,'FD');
+      doc.setFillColor(opts.bar||C.ink); doc.rect(MX,yy,1.1,hgt,'F');
       lines.forEach((ln,i)=>{
         const bold=typeof ln==='object'; const txt=bold?ln.t:ln;
-        doc.setFont('MPLUS1p',bold?'bold':'normal'); doc.setFontSize(bold?9.5:8.6); doc.setTextColor(bold?C.brand:C.sub);
-        doc.text(txt,MX+5,yy+pad+3+i*lh);
+        doc.setFont('MPLUS1p',bold?'bold':'normal'); doc.setFontSize(bold?9:8.3); doc.setTextColor(bold?C.ink:C.sub);
+        doc.text(txt,MX+4.5,yy+pad+2.8+i*lh);
       });
       doc.setTextColor(C.ink);
       return yy+hgt+6;
@@ -5472,13 +5597,26 @@ async function downloadPDF(){
     const pc=calcAllPts();
 
     drawHeader(monthStr);
-    doc.setFont('MPLUS1p','bold'); doc.setFontSize(20); doc.setTextColor(C.ink);
-    doc.text('家計簿レポート',MX,32);
-    doc.setFont('MPLUS1p','normal'); doc.setFontSize(10.5); doc.setTextColor(C.sub);
-    doc.text(`対象期間: ${monthStr}`,MX,40);
+    // 表紙ヒーロー（白地＋細い黒枠＋大きな収支数字）
+    doc.setFont('MPLUS1p','bold'); doc.setFontSize(18); doc.setTextColor(C.ink);
+    doc.text('家計簿レポート',MX,27);
+    doc.setFont('MPLUS1p','normal'); doc.setFontSize(9.5); doc.setTextColor(C.sub);
+    doc.text(`対象期間: ${monthStr}`,PW-MX,27,{align:'right'});
+
+    doc.setFillColor('#ffffff'); doc.setDrawColor(C.lineStrong); doc.setLineWidth(0.35);
+    doc.roundedRect(MX,31,PW-MX*2,22,0.8,0.8,'FD');
+    doc.setFont('MPLUS1p','bold'); doc.setFontSize(7.5); doc.setTextColor(C.sub);
+    doc.text('NET BALANCE / 収支結果',MX+5,36.5);
+    doc.setFont('MPLUS1p','bold'); doc.setFontSize(19); doc.setTextColor(bal>=0?C.green:C.red);
+    doc.text(sgn(bal),MX+5,47.5);
+    doc.setFont('MPLUS1p','normal'); doc.setFontSize(8.5); doc.setTextColor(C.sub);
+    doc.text(`収入  +${yen(inc)}`,PW-MX-5,38.5,{align:'right'});
+    doc.text(`支出  −${yen(exp)}`,PW-MX-5,44.0,{align:'right'});
+    doc.text(`獲得予定ポイント  ${pc.total.toLocaleString()} pt`,PW-MX-5,49.5,{align:'right'});
+    doc.setTextColor(C.ink);
 
     doc.autoTable({
-      startY:48, margin:{left:MX,right:MX},
+      startY:57, margin:{left:MX,right:MX},
       head:[['収支の内訳（計算式）','金額']],
       body:[
         ['収入合計'+(kaeIncomeSum>0?`（うち立替回収の入金 ${yen(kaeIncomeSum)}）`:''), '+'+yen(inc)],
@@ -5486,17 +5624,13 @@ async function downloadPDF(){
         ['立替の回収済み分（回収済みフラグ分）', '+'+yen(kaeRec)],
         ['収支 ＝ 収入 − 支出 ＋ 回収済み立替', sgn(bal)],
       ],
-      styles:{font:'MPLUS1p',fontSize:10.2,textColor:C.ink,lineColor:C.line,lineWidth:0.2,cellPadding:3.6},
-      headStyles:{fillColor:C.brand,textColor:'#ffffff',fontStyle:'bold'},
+      styles:{font:'MPLUS1p',fontSize:9.8,textColor:C.ink,lineColor:C.line,lineWidth:0.2,cellPadding:3.2},
+      headStyles:{fillColor:C.ink,textColor:'#ffffff',fontStyle:'bold'},
       columnStyles:{0:{cellWidth:'auto'},1:{halign:'right',fontStyle:'bold',cellWidth:42}},
       alternateRowStyles:{fillColor:C.panel},
       didParseCell:(d)=>{ if(d.section==='body'&&d.row.index===3){ d.cell.styles.fillColor=C.soft; d.cell.styles.fontStyle='bold'; d.cell.styles.textColor=bal>=0?C.green:C.red; } }
     });
-    let cursorY=doc.lastAutoTable.finalY+3;
-    doc.setFont('MPLUS1p','normal'); doc.setFontSize(8); doc.setTextColor(C.sub);
-    doc.text(`参考: 獲得予定ポイント ${pc.total.toLocaleString()} pt（収支には含まれません）`,MX,cursorY+3);
-    doc.setTextColor(C.ink);
-    cursorY+=10;
+    let cursorY=doc.lastAutoTable.finalY+8;
 
     // 総資産サマリー＋証券の口座別合計（ダウンロード時点の現在値。月の選択には依存しない）
     try{
@@ -5511,15 +5645,16 @@ async function downloadPDF(){
         doc.setTextColor(C.ink);
         cursorY+=12;
       }else{
+        const pendRow=at.pending>0?[['　積立の証券反映待ち',yen(at.pending),at.includePending?pctA(at.pending):'集計外']]:[];
         const gainRow=at.nP>0?[['証券の含み損益（元本入力のある分）',(at.gain>=0?'+':'−')+yen(at.gain),'']]:[];
         doc.autoTable({
           startY:cursorY, margin:{left:MX,right:MX},
           head:[['項目','金額','構成比']],
           body:[
-            ['総資産（銀行＋証券）',yen(at.total),'100%'],
+            [at.pending>0&&at.includePending?'総資産（銀行＋証券＋反映待ち）':'総資産（銀行＋証券）',yen(at.total),'100%'],
             ['　銀行（楽天ペイ・キャッシュ含む）',yen(at.bank),pctA(at.bank)],
             ['　証券',yen(at.broker),pctA(at.broker)],
-          ].concat(gainRow),
+          ].concat(pendRow, gainRow),
           styles:{font:'MPLUS1p',fontSize:9.5,textColor:C.ink,lineColor:C.line,lineWidth:0.2,cellPadding:3},
           headStyles:{fillColor:C.soft,textColor:C.ink,fontStyle:'bold'},
           columnStyles:{1:{halign:'right',cellWidth:42,fontStyle:'bold'},2:{halign:'right',cellWidth:24}},
@@ -5612,13 +5747,13 @@ async function downloadPDF(){
       canvas.width=1400; canvas.height=Math.max(360,labels.length*90+80);
       const chart=new Chart(canvas,{
         type:'bar',
-        data:{labels,datasets:[{data:values,backgroundColor:colors,borderRadius:4,barPercentage:0.65}]},
+        data:{labels,datasets:[{data:values,backgroundColor:colors,borderRadius:1,barPercentage:0.62}]},
         options:{
           indexAxis:'y', responsive:false, animation:false,
           plugins:{legend:{display:false}},
           scales:{
-            x:{grid:{color:'#e5e7eb'},ticks:{color:'#374151',font:{size:22}}},
-            y:{grid:{display:false},ticks:{color:'#1f2937',font:{size:24}}}
+            x:{grid:{color:'#e5e5e5'},ticks:{color:'#555555',font:{size:22}}},
+            y:{grid:{display:false},ticks:{color:'#111111',font:{size:24}}}
           }
         }
       });
@@ -5643,9 +5778,9 @@ async function downloadPDF(){
     doc.text('決済手段別 支出',MX,gy);
     doc.text('カテゴリ別 支出',MX+chartW+8,gy);
     const imgY=gy+3;
-    doc.setDrawColor(C.line); doc.setLineWidth(0.2);
-    doc.roundedRect(MX,imgY,chartW,chartH,1.5,1.5);
-    doc.roundedRect(MX+chartW+8,imgY,chartW,chartH,1.5,1.5);
+    doc.setDrawColor(C.line); doc.setLineWidth(0.25);
+    doc.roundedRect(MX,imgY,chartW,chartH,0.8,0.8);
+    doc.roundedRect(MX+chartW+8,imgY,chartW,chartH,0.8,0.8);
     if(payImg) doc.addImage(payImg,'PNG',MX+2,imgY+2,chartW-4,chartH-4,undefined,'FAST');
     if(catImg) doc.addImage(catImg,'PNG',MX+chartW+8+2,imgY+2,chartW-4,chartH-4,undefined,'FAST');
 
@@ -5808,7 +5943,8 @@ async function downloadPDF(){
     setProgress(0,'PDF生成に失敗しました');
     toast('PDF生成に失敗しました: '+e.message,'error');
   }finally{
-    [btn1,btn2].forEach(b=>{if(b){b.textContent=origText;b.disabled=false;}});
+    if(btn1&&origHtml1!==null){btn1.innerHTML=origHtml1;btn1.disabled=false;}
+    if(btn2&&origHtml2!==null){btn2.innerHTML=origHtml2;btn2.disabled=false;}
   }
 }
 
@@ -10179,30 +10315,25 @@ function renderPointRank(){
 async function runRankAi(){
   const out=$('rank-ai-result'), btn=$('rank-ai-btn');
   if(!rankLast){ return; }
-  if(typeof sbUser==='undefined'||!sbUser){ toast('AI相談にはSupabaseへのログインが必要です（同期タブ）','error'); return; }
+  if(typeof sbUser==='undefined'||!sbUser){ toast('AI相談にはSupabaseへのログインが必要です（設定タブ）','error'); return; }
   const {shop,amount,rows,predicted}=rankLast;
   out.style.display='block'; out.style.color='var(--text3)'; out.innerHTML='考え中<span class="dots"><i></i><i></i><i></i></span>';
   if(btn) btn.disabled=true;
   try{
-    const {data:{session}}=await sbClient.auth.getSession();
-    if(!session){ out.textContent='セッションが切れました。再ログインしてください。'; return; }
     const now=new Date(), pad=n=>String(n).padStart(2,'0');
     const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
     const from=fmt(new Date(now.getFullYear(),now.getMonth(),1)), to=fmt(new Date(now.getFullYear(),now.getMonth()+1,0));
     const lines=rows.map((r,i)=>`${i+1}位 ${r.method}（${r.type}）: 単体${r.standalone}pt／今月の予測を踏まえた増分${r.marginal}pt／還元率${r.rate.toFixed(1)}%／ルール: ${r.rule}${r.note?'／注意: '+r.note:''}${r.usedHistory?'／過去の実績あり':''}`).join('\n');
     const pred=Object.keys(predicted).map(k=>`${k} ${predicted[k]}pt`).join('、')||'なし';
     const message=`次の支払いでどの決済手段を使うのが最適か、判断してください。\n店舗: ${shop}\n金額: ${amount>0?amount+'円':'未定（還元率で比較）'}\n\n【Finbooの計算によるランキング（今月の予測を踏まえた増分pt順）】\n${lines}\n\n【今月すでに予測されているポイント（種類別）】\n${pred}\n\n前提: Olive・JCBは月合算（200円単位切り捨て）。ポイントは1pt=1円として比較。端数の切り上げ効果、ポイントの種類の偏り、スマホのタッチ決済などの条件を踏まえ、「どれで払うのが最適か」を結論から3〜5行で、日本語で答えてください。`;
-    const res=await fetch(GEMINI_FUNCTION_URL,{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SB_ANON_KEY},
-      body:JSON.stringify({from,to,message,history:[]})
-    });
-    const json=await res.json();
-    if(!res.ok||json.error){ out.style.color='var(--red)'; out.textContent='エラー: '+(json.error||'応答を取得できませんでした'); return; }
-    out.style.color='var(--text)'; out.textContent=json.reply;
+    const reply=await callGeminiEdgeFunction(
+      {from,to,message,history:[]},
+      {timeoutMs:30000, onRetry:()=>{ out.textContent='再接続中…（サーバー起動待ち）'; }}
+    );
+    out.style.color='var(--text)'; out.textContent=reply;
   }catch(e){
     console.error('runRankAi error:',e);
-    out.style.color='var(--red)'; out.textContent='通信エラーが発生しました';
+    out.style.color='var(--red)'; out.textContent=(e&&e.message)||'通信エラーが発生しました';
   }finally{
     if(btn) btn.disabled=false;
   }
