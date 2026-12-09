@@ -3497,6 +3497,7 @@ const INIT={
   salaryEntries:[],      // 給料の入金 [{id,accountId,date:'YYYY/MM/DD',amount,memo}]。都度入力（家計簿の収入取引とは別管理で、収支・予算には影響しない）
   rpayRates:{},          // 楽天ペイの月別還元率(%) {"YYYY-MM":rate}。未設定の月は直近の過去月の値を引き継ぐ（全く無ければ0.5%）
   jcbPartnerShops:[],    // JCBカードW: J-POINTパートナー優待店リスト [{id, name(前方一致), rates:[{id, rate(%), from(YYYY-MM-DD or '')}]}]
+  smtbRates:[],          // SMTB Debit(Point+)の基本還元率の履歴 [{id, from(YYYY-MM-DD), rate(%)}]。未設定の期間は0.8%
   jcbCampaign:null       // JCBカードW: 新規入会キャンペーン設定 {joinDate:'YYYY-MM-DD', cap:12000}
 };
 
@@ -4496,13 +4497,14 @@ function calcPt(t){
     if(t.amount<100)return{pt:0,rule:'100円未満対象外'};
     return{pt:Math.floor(t.amount/100)*1,rule:'都度(100円毎1pt)'};
   }
-  // SMTB Debit（基本還元率0.8%）
+  // SMTB Debit（基本還元率: 既定0.8%。Point+への切替などは S.smtbRates の「適用開始日」ごとの履歴で管理）
   if(t.method==='SMTB Debit'){
     if(hasOverride){
       const rate=parseFloat(t.pointRateOverride);
       return{pt:Math.floor(t.amount*rate/100),rule:`都度(独自還元率${rate}%)`};
     }
-    return{pt:Math.floor(t.amount*0.8/100),rule:'都度(基本還元率0.8%)'};
+    const sr=smtbRateAt(t.date);
+    return{pt:Math.floor(t.amount*sr/100),rule:`都度(基本還元率${sr}%)`};
   }
   // その他の決済手段：取引ごとの還元率上書きがあればそれを使用。
   // 無ければ「決済手段管理」で設定したカードごとのデフォルト還元率を使用。それも無ければ非対象。
@@ -4725,6 +4727,29 @@ function calcBonusPt(t){
 // ============================================================
 // ストレージ（設定は共通、取引データは月別）
 // ============================================================
+// ===== SMTB Debit(Point+) 基本還元率の履歴 =====
+var _smtbEditorOpen=false;
+function smtbRateAt(dateStr){
+  const d=String(dateStr||'').replace(/\//g,'-');
+  let r=0.8;
+  (S.smtbRates||[]).filter(x=>x&&x.from&&x.rate!=null&&!isNaN(x.rate)).slice().sort((a,b)=>a.from.localeCompare(b.from)).forEach(x=>{ if(x.from<=d) r=Number(x.rate); });
+  return r;
+}
+function toggleSmtbEditor(){ _smtbEditorOpen=!_smtbEditorOpen; renderAllCardRates(); }
+function addSmtbRate(){
+  const from=(document.getElementById('smtb-rate-from')||{}).value, rate=parseFloat((document.getElementById('smtb-rate-val')||{}).value);
+  if(!from||isNaN(rate)||rate<0||rate>10){ toast('適用開始日と還元率（0〜10%）を入力してください','error'); return; }
+  if(!confirm(`SMTB Debitの基本還元率を ${from} から ${rate}% にします。よろしいですか？`)) return;
+  S.smtbRates=(S.smtbRates||[]).filter(x=>x&&x.from!==from);
+  S.smtbRates.push({id:uid(),from,rate});
+  saveSettings(); recalc(); renderAll();
+  toast('SMTB Debitの還元率を追加しました','success');
+}
+function removeSmtbRate(id){
+  if(!confirm('この還元率の設定を削除しますか？')) return;
+  S.smtbRates=(S.smtbRates||[]).filter(x=>x&&x.id!==id);
+  saveSettings(); recalc(); renderAll();
+}
 // ===== 還元プログラム設定: スライダーの確認付き確定 / 全カード還元率一覧 =====
 function bindPtSlider(id,key,labelId,name){
   const el=$(id); if(!el) return;
@@ -4754,13 +4779,16 @@ function renderAllCardRates(){
   const vp=ps.vProgramRate!=null?ps.vProgramRate:8, se=ps.sevenElevenRate!=null?ps.sevenElevenRate:9.5;
   const now=new Date(); const rp=getRpayRate(now.getFullYear(),now.getMonth()+1);
   const jn=(S.jcbPartnerShops||[]).length;
-  const btn=(target)=>target
+  const btn=(target)=>target==='@smtb'
+    ?`<button type="button" class="btn btn-ghost" onclick="toggleSmtbEditor()" style="font-size:10px;padding:3px 10px;">編集</button>`
+    :target
     ?`<button type="button" class="btn btn-ghost" onclick="scrollToRateEditor('${target}')" style="font-size:10px;padding:3px 10px;">編集</button>`
     :`<span style="font-size:9.5px;color:var(--text3);border:1px solid var(--border);border-radius:999px;padding:2px 8px;">固定</span>`;
-  const card=(title,rows,target,note)=>`<div style="background:var(--card2);padding:10px;border-radius:10px;border:1px solid var(--border);font-size:10.5px;">
+  const card=(title,rows,target,note,extra)=>`<div style="background:var(--card2);padding:10px;border-radius:10px;border:1px solid var(--border);font-size:10.5px;">
     <div class="flex justify-between items-center" style="margin-bottom:6px;"><span style="font-weight:700;color:var(--text);font-size:11px;">${esc(title)}</span>${btn(target)}</div>
     ${rows.map(r=>`<div class="flex justify-between" style="color:var(--text2);padding:1.5px 0;"><span>${esc(r[0])}</span><span style="font-weight:700;color:var(--text);">${esc(r[1])}</span></div>`).join('')}
     ${note?`<div style="font-size:9.5px;color:var(--text3);margin-top:5px;line-height:1.5;">${esc(note)}</div>`:''}
+    ${extra||''}
   </div>`;
   const out=[];
   out.push(card('三井住友カード(Olive) クレジット',[
@@ -4777,7 +4805,19 @@ function renderAllCardRates(){
   out.push(card('PayPayクレジット',[['基本（200円ごとに2pt）','1.0%']],null,'PayPayクーポン利用時は取引ごとに還元率を指定します。'));
   out.push(card('楽天カード',[['基本（100円ごとに1pt）','1.0%']],null,null));
   out.push(card('楽天ペイ',[[`${now.getMonth()+1}月の還元率`,f(rp)]],'rpay-rate-input','月ごとに変更できます（未設定の月は直近の値を引き継ぎます）。'));
-  out.push(card('SMTB Debit',[['基本','0.8%']],null,null));
+  const today=new Date(); const todayStr=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  const sh=(S.smtbRates||[]).filter(x=>x&&x.from).slice().sort((a,b)=>a.from.localeCompare(b.from));
+  const smtbRows=[['現在の基本還元率',f(smtbRateAt(todayStr))]].concat(sh.length?sh.map(x=>[`${x.from} から`,f(x.rate)]):[]);
+  const smtbEditor=_smtbEditorOpen?`<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+      <div style="font-size:10px;color:var(--text2);margin-bottom:6px;">適用開始日と還元率を追加します。開始日より前の取引は、それまでの還元率のままです（履歴が無い期間は0.8%）。</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input id="smtb-rate-from" type="date" style="padding:5px 7px;font-size:11px;">
+        <input id="smtb-rate-val" type="number" step="0.05" min="0" max="10" placeholder="還元率 %" style="width:90px;padding:5px 7px;font-size:11px;">
+        <button type="button" class="btn btn-primary" onclick="addSmtbRate()" style="font-size:10.5px;padding:4px 12px;">追加</button>
+      </div>
+      ${sh.length?`<div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;">${sh.map(x=>`<div class="flex justify-between items-center" style="font-size:10.5px;color:var(--text2);"><span>${esc(x.from)} から ${esc(f(x.rate))}</span><button type="button" class="btn btn-ghost" onclick="removeSmtbRate('${esc(x.id)}')" style="font-size:10px;padding:2px 8px;">削除</button></div>`).join('')}</div>`:''}
+    </div>`:'';
+  out.push(card('SMTB Debit（Point+）',smtbRows,'@smtb','基本還元率の切り替えは「編集」から適用開始日を指定します。',smtbEditor));
   const others=Object.keys(S.methodPointRates||{}).filter(k=>{ const v=S.methodPointRates[k]; return v!=null&&v!==''&&!METHODS_WITH_BUILTIN_RATE.includes(k); });
   if(others.length){
     out.push(card('その他のカード（決済手段管理で設定）',others.map(k=>{
@@ -4893,7 +4933,8 @@ function saveSettings(opts){
       assetHistory:S.assetHistory||[],
       rpayCash:S.rpayCash||null,
       usdJpyRate:S.usdJpyRate||null,
-      jcbCampaign:S.jcbCampaign||null
+      jcbCampaign:S.jcbCampaign||null,
+      smtbRates:S.smtbRates||[]
     };
     localStorage.setItem(SETTINGS_KEY,JSON.stringify(cfg));
     // 起動時・月切替などの自動処理(opts.auto)では更新時刻を進めない（古い端末の設定が「新しい」と誤判定されるのを防ぐ）
@@ -5017,6 +5058,7 @@ function load(){
       if(cfg.usdJpyRate!=null&&Number(cfg.usdJpyRate)>0) S.usdJpyRate = Number(cfg.usdJpyRate);
       normalizeBrokers();
       if(cfg.jcbCampaign!==undefined) S.jcbCampaign = cfg.jcbCampaign;
+      if(Array.isArray(cfg.smtbRates)) S.smtbRates = cfg.smtbRates;
     }
   }catch(e){console.warn('load error:',e);}
   S.jcbPartnerShops = migrateJcbPartnerShops(S.jcbPartnerShops);
@@ -6105,7 +6147,7 @@ function openPtBreakdownModal(){
   const vSubItems=oliveSubItems(pc);
   addEntry('PayPayポイント', pc.pp, 'PayPayクレジット', 'PayPayカード・都度計算', false);
   addEntry('楽天ポイント', pc.rk, '楽天カード', '楽天カード・都度計算', false);
-  addEntry('dポイント', pc.sbi, 'SMTB Debit', 'SMTB Debit・都度計算(基本0.8%)', false);
+  addEntry('dポイント', pc.sbi, 'SMTB Debit', 'SMTB Debit・都度計算(基本還元率)', false);
   if(pc.cardV>0) addEntry('Vポイント', pc.cardV, 'ポイントカード提示', 'ポイントカード提示分', true);
   if(pc.cardRk>0) addEntry('楽天ポイント', pc.cardRk, 'ポイントカード提示', 'ポイントカード提示分', true);
   if(pc.cardD>0) addEntry('dポイント', pc.cardD, 'ポイントカード提示', 'ポイントカード提示分', true);
