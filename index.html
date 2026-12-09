@@ -1881,6 +1881,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div style="margin-top:4px;color:var(--text2);">※都度計算 — 200円未満は0 pt</div>
       </div>
     </div>
+    <div class="space-y-2 pt-3" style="border-top:1px solid var(--border);">
+      <div style="font-size:11px;font-weight:700;color:var(--text);">全カードの還元率一覧</div>
+      <div style="font-size:9.5px;color:var(--text3);line-height:1.6;">現在の設定値を反映しています。「編集」を押すと、そのカードの設定欄へ移動します。「固定」はアプリの仕様で決まっている還元率です（取引ごとに独自還元率を指定することは可能です）。</div>
+      <div id="all-card-rates" class="space-y-2"></div>
+    </div>
   </div>
   <!-- クレジットカード引き落とし設定 -->
   <div class="card p-4">
@@ -4720,6 +4725,72 @@ function calcBonusPt(t){
 // ============================================================
 // ストレージ（設定は共通、取引データは月別）
 // ============================================================
+// ===== 還元プログラム設定: スライダーの確認付き確定 / 全カード還元率一覧 =====
+function bindPtSlider(id,key,labelId,name){
+  const el=$(id); if(!el) return;
+  const show=v=>setText(labelId,`+${parseFloat(v).toFixed(1)}%`);
+  el.addEventListener('input',function(){ show(this.value); }); // 動かしている間は表示のみ（保存・再計算しない）
+  el.addEventListener('change',function(){
+    const cur=S.pointSettings[key], nv=parseFloat(this.value);
+    if(isNaN(nv)||nv===cur) return;
+    if(confirm(`${name}を ${cur.toFixed(1)}% → ${nv.toFixed(1)}% に変更しますか？`)){
+      S.pointSettings[key]=nv; recalc(); save(); renderAll();
+    }else{
+      this.value=cur; show(cur);
+    }
+  });
+}
+function scrollToRateEditor(id){
+  const el=document.getElementById(id); if(!el) return;
+  try{ el.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){ el.scrollIntoView(); }
+  const box=el.closest('.card')||el; const old=box.style.boxShadow;
+  box.style.boxShadow='0 0 0 2px var(--primary)'; setTimeout(()=>{ box.style.boxShadow=old; },1600);
+}
+function renderAllCardRates(){
+  const box=document.getElementById('all-card-rates'); if(!box) return;
+  const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const f=n=>(Math.round(Number(n)*100)/100)+'%';
+  const ps=S.pointSettings||{};
+  const vp=ps.vProgramRate!=null?ps.vProgramRate:8, se=ps.sevenElevenRate!=null?ps.sevenElevenRate:9.5;
+  const now=new Date(); const rp=getRpayRate(now.getFullYear(),now.getMonth()+1);
+  const jn=(S.jcbPartnerShops||[]).length;
+  const btn=(target)=>target
+    ?`<button type="button" class="btn btn-ghost" onclick="scrollToRateEditor('${target}')" style="font-size:10px;padding:3px 10px;">編集</button>`
+    :`<span style="font-size:9.5px;color:var(--text3);border:1px solid var(--border);border-radius:999px;padding:2px 8px;">固定</span>`;
+  const card=(title,rows,target,note)=>`<div style="background:var(--card2);padding:10px;border-radius:10px;border:1px solid var(--border);font-size:10.5px;">
+    <div class="flex justify-between items-center" style="margin-bottom:6px;"><span style="font-weight:700;color:var(--text);font-size:11px;">${esc(title)}</span>${btn(target)}</div>
+    ${rows.map(r=>`<div class="flex justify-between" style="color:var(--text2);padding:1.5px 0;"><span>${esc(r[0])}</span><span style="font-weight:700;color:var(--text);">${esc(r[1])}</span></div>`).join('')}
+    ${note?`<div style="font-size:9.5px;color:var(--text3);margin-top:5px;line-height:1.5;">${esc(note)}</div>`:''}
+  </div>`;
+  const out=[];
+  out.push(card('三井住友カード(Olive) クレジット',[
+    ['通常店舗','0.5%'],['特約店（Vポイントアップ）',f(0.5+vp)],['セブン-イレブン',f(0.5+se)],
+    ['モバイルオーダー',f(0.5+vp)],['U25 携帯料金','2.0%'],['U25 PayPay支払い','1.0%'],
+    ['鉄道タッチ決済（最大）',f(TRANSIT_RATE_PCT)],['Olive LOUNGE','10.0%']
+  ],'slider-vprog','上のスライダー（Vポイントアップ・セブン特約）で変更できます。'));
+  out.push(card('三井住友カード(Olive) デビット',[
+    ['通常店舗','0.5%'],['対象コンビニ・飲食店（スマホタッチ・モバイルオーダー）','1.5%']
+  ],null,'Vポイントアップ・セブン特約・U25特約の対象外です。'));
+  out.push(card('JCBカードW',[
+    ['基本（200円ごとに2pt）','1.0%'],['J-POINTパートナー優待店',jn?`${jn}件登録`:'未登録']
+  ],'jcb-partner-list','優待店ごとの倍率は設定欄で編集します。'));
+  out.push(card('PayPayクレジット',[['基本（200円ごとに2pt）','1.0%']],null,'PayPayクーポン利用時は取引ごとに還元率を指定します。'));
+  out.push(card('楽天カード',[['基本（100円ごとに1pt）','1.0%']],null,null));
+  out.push(card('楽天ペイ',[[`${now.getMonth()+1}月の還元率`,f(rp)]],'rpay-rate-input','月ごとに変更できます（未設定の月は直近の値を引き継ぎます）。'));
+  out.push(card('SMTB Debit',[['基本','0.8%']],null,null));
+  const others=Object.keys(S.methodPointRates||{}).filter(k=>{ const v=S.methodPointRates[k]; return v!=null&&v!==''&&!METHODS_WITH_BUILTIN_RATE.includes(k); });
+  if(others.length){
+    out.push(card('その他のカード（決済手段管理で設定）',others.map(k=>{
+      const t=S.methodPointType&&S.methodPointType[k];
+      return [k+(t?`（${t}）`:''),f(S.methodPointRates[k])];
+    }),'method-list','還元率は決済手段管理のカード欄で編集します。'));
+  }
+  out.push(card('ポイントカード提示（共通ポイント）',[
+    ['楽天ポイント',f(pcRate('rakuten'))],['dポイント',f(pcRate('d'))],['Vポイント',f(pcRate('v'))]
+  ],'pc-rate-rakuten','決済手段のポイントとは別にたまります。'));
+  box.innerHTML=out.join('');
+}
+
 // ===== 設定の「空上書き」防止ガード =====
 // 設定が空に近いスナップショット（初期化された端末・古い版など）が、クラウド/他端末の正しい設定を上書きするのを防ぐ。
 var SETTINGS_GUARD_KEYS=['cardSettings','customMethods','customShopBrands','shopLogos','methodLogos','brandLogos','methodBrands','methodColors','methodPointRates','methodPointType','pointLogos','jcbPartnerShops','storePointRules','rpayRates','chargePairs','customCats'];
@@ -6118,6 +6189,8 @@ function renderStats(){
   setText('ui-vprog-rate',`+${S.pointSettings.vProgramRate.toFixed(1)}%`);
   setText('ui-vtotal-rate',`${(0.5+S.pointSettings.vProgramRate).toFixed(1)}%`);
   setText('ui-seven-rate',`+${S.pointSettings.sevenElevenRate.toFixed(1)}%`);
+  [['slider-vprog','vProgramRate'],['slider-seven','sevenElevenRate']].forEach(([id,k])=>{ const el=document.getElementById(id); if(el&&document.activeElement!==el) el.value=S.pointSettings[k]; });
+  try{ renderAllCardRates(); }catch(e){ console.warn('renderAllCardRates',e); }
 
   // 立替バナー
   const kt=S.summary.totalKaetate||0;
@@ -11937,6 +12010,7 @@ function removeChargePair(id){
 const S_jcbEditOpen={}; // {shopId: true} 編集(レート履歴)展開状態、表示のみの一時状態のため保存対象外
 
 function renderJcbPartnerList(){
+  try{ renderAllCardRates(); }catch(e){}
   const el=$('jcb-partner-list'); if(!el)return;
   el.innerHTML='';
   const list=S.jcbPartnerShops||[];
@@ -12619,8 +12693,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
 
   // Vポイントスライダー
-  $('slider-vprog').addEventListener('input',function(){S.pointSettings.vProgramRate=parseFloat(this.value);recalc();save();renderAll();});
-  $('slider-seven').addEventListener('input',function(){S.pointSettings.sevenElevenRate=parseFloat(this.value);recalc();save();renderAll();});
+  // スライダーは動かしている間は表示だけ更新し、離した時に確認してから保存する（誤操作で値が変わり同期されるのを防ぐ）
+  bindPtSlider('slider-vprog','vProgramRate','ui-vprog-rate','Vポイントアッププログラム加算');
+  bindPtSlider('slider-seven','sevenElevenRate','ui-seven-rate','セブン-イレブン特約加算');
 
   // 予算変更
   $('btn-edit-budget').addEventListener('click', openBudgetModal);
