@@ -2435,6 +2435,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <button type="button" onclick="hideModal('settings-modal-overlay')" aria-label="閉じる" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:18px 20px;display:flex;flex-direction:column;gap:20px;">
+      <section id="theme-picker-section">
+        <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.06em;margin-bottom:8px;">デザインテーマ</div>
+        <div style="font-size:11px;color:var(--text3);line-height:1.6;margin-bottom:10px;">好みのデザインにいつでも切り替えられます（ライト／ダークモードと併用可能）。</div>
+        <div id="theme-picker-grid" class="theme-picker-grid"></div>
+        <button type="button" id="btn-test-tx-anim" class="btn btn-ghost" style="margin-top:10px;width:100%;font-size:11px;justify-content:center;">現在のテーマの完了アニメーションをテスト</button>
+      </section>
       <section>
         <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.06em;margin-bottom:8px;">連携・同期</div>
         <div style="font-size:11px;color:var(--text3);line-height:1.6;margin-bottom:10px;">Googleドライブと連携すると、端末間でデータを同期できます。</div>
@@ -3452,6 +3458,7 @@ const INIT={
     "日用雑貨":["洗剤・消耗品","薬","家電"]
   },
   darkMode:false,
+  theme:'mono',
   pointSettings:{
     vProgramRate:8.0,
     sevenElevenRate:9.5,
@@ -4703,16 +4710,35 @@ function oliveSubItems(b){
     {label:'Vクーポン加算分Olive', pt:b.vCouponPts}
   ].filter(x=>x.pt>0);
 }
-// JCBカードW: 請求サイクル(締め日基準)内の取引で「基本(200円毎2pt)＋優待店ボーナス」を計算。Oliveの区分集計とは完全に分離。
+// JCBカードW: 請求サイクル(締め日基準)内の取引で「基本(200円毎2pt)＋優待店ボーナス（パートナー別）」を計算。Oliveの区分集計とは完全に分離。
 function calcJcbCycle(list){
   let oJ=0,bonus=0;
+  const byPartner={};
   (list||[]).forEach(t=>{
     if(t.type==='income')return;
-    if(t.method==='JCBカードW'){ oJ+=t.amount; bonus+=calcPt(t).pt; }
+    if(t.method==='JCBカードW'){
+      oJ+=t.amount;
+      const pt=calcPt(t).pt;
+      bonus+=pt;
+      if(pt>0){
+        const jOverride = t.pointRateOverride!=null && t.pointRateOverride!=='';
+        const jMatched = matchJcbPartnerShop(t.shop, t.date);
+        const key = jOverride ? `都度指定（${(t.shop||'その他').trim()}）` : (jMatched ? `オリジナルシリーズ優待 ${jMatched.name}` : 'パートナー優待店ボーナス');
+        byPartner[key]=(byPartner[key]||0)+pt;
+      }
+    }
     if(t.chargeBonusMethod==='JCBカードW') oJ+=t.amount;
   });
   const base=Math.floor(oJ/200)*2;
-  return{base,bonus,total:base+bonus};
+  return{base,bonus,byPartner,total:base+bonus};
+}
+function jcbSubItems(jc){
+  const items=[];
+  if(jc.base>0) items.push({label:'JCBCARD W/R優待（基本 200円毎2pt）', pt:jc.base});
+  Object.keys(jc.byPartner||{}).sort((a,b)=>(jc.byPartner[b]-jc.byPartner[a])).forEach(k=>{
+    if(jc.byPartner[k]>0) items.push({label:k, pt:jc.byPartner[k]});
+  });
+  return items;
 }
 
 // チャージ払いのチャージ元（ボーナス側）ポイントを計算する。明細行としては存在しないため、
@@ -4900,6 +4926,7 @@ function saveSettings(opts){
       fixedCostItems:S.fixedCostItems||[],
       catMinors:S.catMinors||{},
       darkMode:S.darkMode,
+      theme:S.theme||'mono',
       pointSettings:S.pointSettings,
       customCats:S.customCats||[],
       catColors:S.catColors||{},
@@ -5012,6 +5039,7 @@ function load(){
       S.fixedCostItems = (cfg.fixedCostItems || []).filter(f=>f&&!S.fixedCostDeletedIds[f.id]);
       S.catMinors = cfg.catMinors && Object.keys(cfg.catMinors).length ? cfg.catMinors : S.catMinors;
       S.darkMode        = cfg.darkMode        || false;
+      S.theme           = cfg.theme           || 'mono';
       if(cfg.pointSettings) S.pointSettings  = cfg.pointSettings;
       // 特約店リストの移行（一度だけ）: ファミリーマート系(対象外)を外し、公式の対象店舗を追加。保存済みの独自追加分は残す
       if((S.pointSettings.vTargetVersion||1)<2){
@@ -6152,6 +6180,7 @@ function openPtBreakdownModal(){
   if(pc.cardRk>0) addEntry('楽天ポイント', pc.cardRk, 'ポイントカード提示', 'ポイントカード提示分', true);
   if(pc.cardD>0) addEntry('dポイント', pc.cardD, 'ポイントカード提示', 'ポイントカード提示分', true);
   addEntry('J-POINT', pc.jcb, 'JCBカードW', 'JCBカードW・月間合算(1.0%)＋優待店ボーナス', false);
+  const jSubItems=jcbSubItems(calcJcbCycle(S.transactions));
   // 独自還元率の決済手段は「ポイントの種類」名で追加（既存の上記5種と同名ならそのまま統合される）
   const miscByType=pc.miscByType||{};
   Object.keys(miscByType).forEach(typeName=>{
@@ -6172,8 +6201,9 @@ function openPtBreakdownModal(){
             ?`<span style="width:20px;height:20px;border-radius:50%;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(--primary-text);flex-shrink:0;">${r.label[0]}</span>`
             :getMethodLogoHtml(r.methods[0].method,{size:20,brandSize:11});
         const noteText=r.merged?`統合: ${r.methods.map(m=>m.method).join(' + ')}`:r.methods[0].note;
+        const subList=(r.label==='Vポイント')?vSubItems:((r.label==='J-POINT')?jSubItems:[]);
         return `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;${r.label==='Vポイント'?'':'border-bottom:1px solid var(--border);'}">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;${subList.length?'':'border-bottom:1px solid var(--border);'}">
         <div style="display:flex;align-items:center;gap:8px;">${icon}
           <div>
             <div style="font-size:12px;font-weight:700;color:var(--text);">${r.label}</div>
@@ -6182,9 +6212,9 @@ function openPtBreakdownModal(){
         </div>
         <span style="font-size:13px;font-weight:800;color:var(--primary);font-family:monospace;">${r.pt.toLocaleString()} pt</span>
       </div>
-      ${r.label==='Vポイント'&&vSubItems.length?`
+      ${subList.length?`
       <div style="display:flex;flex-direction:column;gap:0;margin:0 0 4px 28px;padding-bottom:6px;border-bottom:1px solid var(--border);">
-        ${vSubItems.map(s=>`
+        ${subList.map(s=>`
         <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
           <span style="font-size:10.5px;color:var(--text2);">${s.label}</span>
           <span style="font-size:11px;font-weight:700;color:var(--text2);font-family:monospace;">${s.pt.toLocaleString()} pt</span>
@@ -9219,10 +9249,7 @@ function openCardDetailModal(csId){
   if(linkedMethods.includes('JCBカードW')){
     const jc=calcJcbCycle(cycleAllTxs);
     pointByMethod['JCBカードW']=jc.total;
-    pointSub['JCBカードW']={name:'J-POINT',items:[
-      {label:'通常のお支払い(200円毎2pt)', pt:jc.base},
-      {label:'パートナー優待店ボーナス', pt:jc.bonus}
-    ].filter(x=>x.pt>0)};
+    pointSub['JCBカードW']={name:'J-POINT',items:jcbSubItems(jc)};
   }
   const totalPts=Object.values(pointByMethod).reduce((a,b)=>a+b,0);
 
@@ -13746,6 +13773,671 @@ body.dark .hb-d.has{background:var(--card2);}
       p.insertBefore(b,more[0]);
     }
   }
+})();
+</script>
+<style id="finboo-themes-pack">
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Space+Mono:wght@400;700&display=swap');
+
+/* ===== テーマピッカーUI（設定モーダル内） ===== */
+.theme-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.theme-card{
+  display:flex;flex-direction:column;gap:6px;padding:10px;text-align:left;cursor:pointer;
+  background:var(--card2);border:1.5px solid var(--border2);border-radius:12px!important;
+  color:var(--text);transition:border-color .15s,transform .15s,box-shadow .15s;
+}
+.theme-card:hover{border-color:var(--text3);}
+.theme-card.active{border-color:var(--primary)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 24%,transparent);}
+.theme-swatch{display:flex;align-items:center;gap:5px;height:28px;padding:0 8px;border-radius:8px;border:1px solid rgba(128,128,128,.22);overflow:hidden;}
+.theme-dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid rgba(128,128,128,.25);}
+.theme-name{font-size:12px;font-weight:700;color:var(--text);line-height:1.25;}
+.theme-desc{font-size:10px;color:var(--text3);line-height:1.35;}
+
+/* =====================================================================
+   THEME 1: Nothing（Nothing OS風 — ドットマトリクス・黒×白×Nothingレッド）
+   ===================================================================== */
+body[data-theme="nothing"]{
+  --bg:#f2f2f0; --card:#ffffff; --card2:#e9e9e6;
+  --border:#141414; --border2:#d4d4d0;
+  --text:#0e0e0e; --text2:#4c4c4a; --text3:#848480;
+  --indigo:#d71921; --indigo-dim:#b9151c; --indigo-light:#fbe8e9; --indigo-text:#9e1117;
+  --primary:#d71921; --primary-text:#ffffff; --primary-light:#fbe8e9; --primary-border:rgba(215,25,33,.35);
+  --accent:#d71921; --accent-text:#ffffff; --hero:#ffffff;
+  --nav-bg:#0c0c0c; --nav-border:#242424; --hdr-glass:rgba(242,242,240,.88);
+  --card-shadow:none;
+  background-image:radial-gradient(rgba(14,14,14,.10) 1px,transparent 1px);
+  background-size:16px 16px;
+}
+body[data-theme="nothing"].dark{
+  --bg:#080808; --card:#131315; --card2:#1c1c1f;
+  --border:#343438; --border2:#26262a;
+  --text:#f5f5f3; --text2:#a8a8aa; --text3:#76767a;
+  --indigo:#ff2a32; --indigo-dim:#d71921; --indigo-light:#2c1214; --indigo-text:#ff8a8f;
+  --primary:#d71921; --primary-text:#ffffff; --primary-light:#2c1214; --primary-border:rgba(215,25,33,.45);
+  --accent:#d71921; --accent-text:#ffffff; --hero:#131315;
+  --nav-bg:#000000; --nav-border:#26262a; --hdr-glass:rgba(8,8,8,.88);
+  background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px);
+  background-size:16px 16px;
+}
+body[data-theme="nothing"] #hdr-logo div div:first-child,
+body[data-theme="nothing"] #home-hero #hh-balance,
+body[data-theme="nothing"] #pt-hero .ph-num,
+body[data-theme="nothing"] #asset-hero .ah-num,
+body[data-theme="nothing"] .mn-tab-hero-title,
+body[data-theme="nothing"] .stat-value{
+  font-family:'DotGothic16','Space Mono',monospace!important;
+  letter-spacing:.01em!important;
+}
+body[data-theme="nothing"] .card,
+body[data-theme="nothing"] .stat-card,
+body[data-theme="nothing"] .hb-card,
+body[data-theme="nothing"] #home-hero .hh-main,
+body[data-theme="nothing"] #pt-hero,
+body[data-theme="nothing"] #asset-hero,
+body[data-theme="nothing"] .wc-card,
+body[data-theme="nothing"] .mn-tab-hero,
+body[data-theme="nothing"] #pane-assets>div:not(#asset-hero){
+  border-radius:22px!important;
+  border:1px solid var(--border2)!important;
+}
+body[data-theme="nothing"] #home-hero .hh-main{
+  border-style:dashed!important;
+  border-color:var(--border)!important;
+}
+body[data-theme="nothing"] .btn,
+body[data-theme="nothing"] #home-hero .hh-btn,
+body[data-theme="nothing"] #asset-hero .ah-btn{
+  border-radius:999px!important;
+}
+body[data-theme="nothing"] #home-hero .hh-chip,
+body[data-theme="nothing"] #pt-hero .ph-chip,
+body[data-theme="nothing"] #asset-hero .ah-chip{
+  background:var(--primary)!important;color:#fff!important;border-radius:999px!important;
+  font-family:'Space Mono',monospace;
+}
+body[data-theme="nothing"] .bottom-nav .tab-b.tab-b-active::before{
+  background:var(--primary)!important;height:4px;width:4px;left:50%;right:auto;transform:translateX(-50%);border-radius:50%;top:2px;
+}
+body[data-theme="nothing"] .bottom-nav .tab-b.tab-b-active,
+body[data-theme="nothing"] .bottom-nav .tab-b.tab-b-active svg,
+body[data-theme="nothing"] .bottom-nav .tab-b.tab-b-active span{color:#ffffff!important;}
+body[data-theme="nothing"] .hb-d.today{background:var(--primary)!important;color:#fff!important;border-radius:50%!important;}
+body[data-theme="nothing"] #ph-arc-v,
+body[data-theme="nothing"] #hb-arc-v{stroke:var(--primary)!important;}
+@media (min-width:768px){
+  body[data-theme="nothing"] header + div.noscroll .tab-t{border-radius:999px!important;}
+  body[data-theme="nothing"] header + div.noscroll .tab-t.active{background:var(--primary)!important;color:#fff!important;}
+  body[data-theme="nothing"] header + div.noscroll .tab-t.active svg{color:#fff!important;}
+}
+
+/* =====================================================================
+   THEME 2: Obsidian Orb（写真: Splitting the bill / Lift to pay ベース）
+   - ライト時: クールグレー背景に深い黒カード（Splitting the bill）
+   - ダーク時: 漆黒に白いオーブ＆アンビエントブルーグロー（Lift to pay）
+   ===================================================================== */
+body[data-theme="obsidian"]{
+  --bg:#e6e7eb; --card:#121215; --card2:#1c1c21;
+  --border:#2a2a31; --border2:#232329;
+  --text:#f6f6f8; --text2:#a3a4ad; --text3:#72747e;
+  --indigo:#ffffff; --indigo-dim:#d8d9e0; --indigo-light:#22232a; --indigo-text:#ffffff;
+  --primary:#ffffff; --primary-text:#0e0e11; --primary-light:#22232a; --primary-border:rgba(255,255,255,.22);
+  --green:#4ade80; --green-light:#12291c; --red:#fb7185; --red-light:#2e141a; --amber:#fbbf24; --amber-light:#2b2110;
+  --accent:#ffffff; --accent-text:#0e0e11; --hero:#121215;
+  --nav-bg:rgba(16,16,20,.90); --nav-border:rgba(255,255,255,.10); --hdr-glass:rgba(230,231,235,.82);
+  --card-shadow:0 16px 40px -16px rgba(0,0,0,.35);
+}
+body[data-theme="obsidian"] header{--text:#121215;--text2:#4b4d56;--text3:#6d707b;--card:#ffffff;--card2:#dcdde3;--border:#cfd1d9;}
+body[data-theme="obsidian"].dark{
+  --bg:#050507; --card:#101014; --card2:#191920;
+  --border:#272730; --border2:#1e1e26;
+  --hdr-glass:rgba(5,5,7,.84);
+  --card-shadow:0 16px 44px -16px rgba(0,0,0,.75);
+}
+body[data-theme="obsidian"].dark header{--text:#f6f6f8;--text2:#a3a4ad;--text3:#72747e;--card:#101014;--card2:#191920;--border:#272730;}
+body[data-theme="obsidian"] .card,
+body[data-theme="obsidian"] .stat-card,
+body[data-theme="obsidian"] .hb-card,
+body[data-theme="obsidian"] #pt-hero,
+body[data-theme="obsidian"] #asset-hero,
+body[data-theme="obsidian"] .wc-card,
+body[data-theme="obsidian"] .mn-tab-hero,
+body[data-theme="obsidian"] #pane-assets>div:not(#asset-hero){
+  border-radius:28px!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  background:linear-gradient(160deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,0) 42%), var(--card)!important;
+  box-shadow:var(--card-shadow), inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+body[data-theme="obsidian"] .wc-card,
+body[data-theme="obsidian"] #pane-ai>.card{
+  --text:#f6f6f8;--text2:#a3a4ad;--text3:#72747e;--card:#121215;--border:#2a2a31;
+  --primary:#ffffff;--primary-text:#0e0e11;--primary-light:#22232a;
+}
+/* 残高ヒーロー: 写真の白い球体（オーブ）＋アンビエントグロー演出 */
+body[data-theme="obsidian"] #home-hero{
+  background:radial-gradient(90% 70% at 50% 100%, rgba(59,130,246,.22) 0%, rgba(18,18,21,0) 68%), #111114!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  border-radius:30px!important;
+  padding:20px!important;
+  box-shadow:0 20px 50px -20px rgba(0,0,0,.65)!important;
+}
+body[data-theme="obsidian"] #home-hero .hh-illu{display:none!important;}
+body[data-theme="obsidian"] #home-hero .hh-main{
+  position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:210px;height:210px;margin:8px auto 10px!important;padding:16px!important;
+  border:none!important;border-radius:50%!important;
+  background:radial-gradient(circle at 38% 30%, #ffffff 0%, #f3f4f8 58%, #d7dae4 100%)!important;
+  box-shadow:0 0 42px rgba(255,255,255,.22), 0 14px 32px rgba(0,0,0,.55), inset 0 -10px 20px rgba(15,23,42,.12)!important;
+}
+body[data-theme="obsidian"] #home-hero #hh-balance{font-size:38px!important;color:#0e0e11!important;letter-spacing:-.04em!important;}
+body[data-theme="obsidian"] #home-hero .hh-yen{font-size:18px!important;color:#0e0e11!important;opacity:.75;}
+body[data-theme="obsidian"] #home-hero.hh-neg #hh-balance,
+body[data-theme="obsidian"] #home-hero.hh-neg .hh-yen{color:#dc2626!important;}
+body[data-theme="obsidian"] #home-hero .hh-sub{font-size:11px!important;color:#4b4e59!important;font-weight:600;margin-top:6px!important;}
+body[data-theme="obsidian"] #home-hero .hh-chip{background:rgba(255,255,255,.12)!important;color:#fff!important;border-radius:999px!important;}
+body[data-theme="obsidian"] #home-hero .hh-tag{border-color:rgba(255,255,255,.16)!important;color:#a3a4ad!important;border-radius:999px!important;}
+body[data-theme="obsidian"] .btn,
+body[data-theme="obsidian"] #home-hero .hh-btn,
+body[data-theme="obsidian"] #asset-hero .ah-btn{border-radius:999px!important;}
+body[data-theme="obsidian"] #home-hero .hh-btn-ghost{background:#23232a!important;border-color:rgba(255,255,255,.10)!important;color:#f6f6f8!important;}
+body[data-theme="obsidian"] #home-hero .hh-btn-solid{background:#ffffff!important;border-color:#ffffff!important;color:#0e0e11!important;}
+body[data-theme="obsidian"] .hb-d.today{background:#ffffff!important;color:#0e0e11!important;border-radius:50%!important;font-weight:700;}
+body[data-theme="obsidian"] .hb-d.has{background:rgba(255,255,255,.14)!important;color:#ffffff!important;border-radius:50%!important;}
+body[data-theme="obsidian"] .hb-more{border-radius:50%!important;background:rgba(255,255,255,.10)!important;color:#f6f6f8!important;}
+body[data-theme="obsidian"] .hb-more-t{border-radius:999px!important;}
+body[data-theme="obsidian"] .bottom-nav{
+  left:50%!important;right:auto!important;transform:translateX(-50%)!important;
+  bottom:calc(14px + var(--sab))!important;width:calc(100% - 24px)!important;max-width:440px!important;
+  border-radius:999px!important;border:1px solid rgba(255,255,255,.12)!important;
+  backdrop-filter:blur(22px) saturate(160%)!important;-webkit-backdrop-filter:blur(22px) saturate(160%)!important;
+  box-shadow:0 12px 32px rgba(0,0,0,.45)!important;padding:6px!important;
+}
+body[data-theme="obsidian"] .bottom-nav .tab-b.tab-b-active::before{display:none;}
+body[data-theme="obsidian"] .bottom-nav .tab-b.tab-b-active{background:rgba(255,255,255,.14)!important;border-radius:999px!important;}
+body[data-theme="obsidian"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+body[data-theme="obsidian"] select,
+body[data-theme="obsidian"] textarea{background:#191920!important;color:#f6f6f8!important;border-color:#2c2c36!important;border-radius:14px!important;}
+body[data-theme="obsidian"] #hdr-month select{background:transparent!important;border:none!important;color:var(--text)!important;border-radius:0!important;}
+@media (min-width:768px){
+  body[data-theme="obsidian"] header + div.noscroll{background:#101014!important;border-right:1px solid #23232a!important;}
+  body[data-theme="obsidian"] #hdr-logo div div:first-child{color:#f6f6f8!important;}
+  body[data-theme="obsidian"] #hdr-logo div div:last-child{color:#72747e!important;}
+  body[data-theme="obsidian"] header + div.noscroll .tab-t{border-radius:18px!important;color:#a3a4ad!important;}
+  body[data-theme="obsidian"] header + div.noscroll .tab-t.active{background:#ffffff!important;color:#0e0e11!important;}
+  body[data-theme="obsidian"] header + div.noscroll .tab-t.active svg{color:#0e0e11!important;}
+}
+
+/* =====================================================================
+   THEME 3: Porcelain & Clay（Inspora: Custom Apple Watch dials 参考）
+   ===================================================================== */
+body[data-theme="clay"]{
+  --bg:#f2eee6; --card:#faf8f3; --card2:#eae4d9;
+  --border:#d8d0c2; --border2:#e5dfd3;
+  --text:#1f1d1a; --text2:#5c564d; --text3:#8e877c;
+  --indigo:#ff5000; --indigo-dim:#e04600; --indigo-light:#ffece3; --indigo-text:#a83400;
+  --primary:#ff5000; --primary-text:#ffffff; --primary-light:#ffece3; --primary-border:rgba(255,80,0,.30);
+  --green:#246b48; --green-light:#e5f2eb; --red:#c23b2b; --red-light:#fae9e6; --amber:#b87300; --amber-light:#f8eedc;
+  --accent:#ff5000; --accent-text:#ffffff; --hero:#faf8f3;
+  --nav-bg:#faf8f3; --nav-border:#dfd7c8; --hdr-glass:rgba(242,238,230,.86);
+  --card-shadow:0 2px 6px rgba(60,48,30,.05), inset 0 1px 0 rgba(255,255,255,.8);
+}
+body[data-theme="clay"].dark{
+  --bg:#191714; --card:#23201c; --card2:#2d2924;
+  --border:#3e3932; --border2:#322e28;
+  --text:#f4efe6; --text2:#b8b0a3; --text3:#867e72;
+  --indigo:#ff6a26; --indigo-dim:#ff5000; --indigo-light:#382217; --indigo-text:#ff9e73;
+  --primary:#ff6a26; --primary-text:#1a0d06; --primary-light:#382217; --primary-border:rgba(255,106,38,.36);
+  --accent:#ff6a26; --accent-text:#1a0d06; --hero:#23201c;
+  --nav-bg:#211e1a; --nav-border:#36312b; --hdr-glass:rgba(25,23,20,.88);
+  --card-shadow:0 4px 14px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+}
+body[data-theme="clay"] .card,
+body[data-theme="clay"] .stat-card,
+body[data-theme="clay"] .hb-card,
+body[data-theme="clay"] #home-hero .hh-main,
+body[data-theme="clay"] #pt-hero,
+body[data-theme="clay"] #asset-hero,
+body[data-theme="clay"] .wc-card,
+body[data-theme="clay"] .mn-tab-hero,
+body[data-theme="clay"] #pane-assets>div:not(#asset-hero){
+  border-radius:20px!important;
+  border:1px solid var(--border2)!important;
+  box-shadow:var(--card-shadow)!important;
+}
+body[data-theme="clay"] .btn,
+body[data-theme="clay"] #home-hero .hh-btn,
+body[data-theme="clay"] #asset-hero .ah-btn{border-radius:999px!important;}
+body[data-theme="clay"] .btn-primary,
+body[data-theme="clay"] #home-hero .hh-btn-solid,
+body[data-theme="clay"] #asset-hero .ah-btn-solid{background:linear-gradient(180deg, #ff6a26 0%, var(--primary) 100%)!important;color:var(--primary-text)!important;border-color:var(--primary)!important;box-shadow:0 4px 12px rgba(255,80,0,.28), inset 0 1px 0 rgba(255,255,255,.35)!important;}
+body[data-theme="clay"] .pt-ico{
+  background:linear-gradient(145deg, #ffffff 0%, var(--card2) 100%)!important;
+  color:var(--primary)!important;
+  box-shadow:0 3px 8px rgba(60,48,30,.10), inset 0 1px 0 rgba(255,255,255,.9)!important;
+  border:1px solid var(--border2)!important;
+}
+body[data-theme="clay"].dark .pt-ico{
+  background:linear-gradient(145deg, #322e28 0%, #23201c 100%)!important;
+  box-shadow:0 3px 8px rgba(0,0,0,.40), inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+body[data-theme="clay"] .bottom-nav{background:var(--nav-bg)!important;border-top:1px solid var(--nav-border)!important;}
+body[data-theme="clay"] .bottom-nav .tab-b,
+body[data-theme="clay"] .bottom-nav .tab-b svg{color:var(--text3)!important;}
+body[data-theme="clay"] .bottom-nav .tab-b.tab-b-active,
+body[data-theme="clay"] .bottom-nav .tab-b.tab-b-active svg,
+body[data-theme="clay"] .bottom-nav .tab-b.tab-b-active span{color:var(--primary)!important;}
+body[data-theme="clay"] .bottom-nav .tab-b.tab-b-active::before{background:var(--primary)!important;}
+body[data-theme="clay"] .hb-d.today{background:var(--primary)!important;color:var(--primary-text)!important;border-radius:50%!important;}
+body[data-theme="clay"] #ph-arc-v,
+body[data-theme="clay"] #hb-arc-v{stroke:var(--primary)!important;}
+@media (min-width:768px){
+  body[data-theme="clay"] header + div.noscroll .tab-t{border-radius:14px!important;}
+  body[data-theme="clay"] header + div.noscroll .tab-t.active{background:var(--primary-light)!important;color:var(--primary)!important;}
+  body[data-theme="clay"] header + div.noscroll .tab-t.active svg{color:var(--primary)!important;}
+}
+
+/* =====================================================================
+   THEME 4: Swiss Clean（Inspora: splitting the bill / Japan trip UI 参考）
+   ===================================================================== */
+body[data-theme="swiss"]{
+  --bg:#f5f5f7; --card:#ffffff; --card2:#eceff3;
+  --border:#e2e5ea; --border2:#ebedf2;
+  --text:#0f172a; --text2:#475569; --text3:#94a3b8;
+  --indigo:#2563eb; --indigo-dim:#1d4ed8; --indigo-light:#eff6ff; --indigo-text:#1d4ed8;
+  --primary:#2563eb; --primary-text:#ffffff; --primary-light:#eff6ff; --primary-border:rgba(37,99,235,.25);
+  --green:#16a34a; --green-light:#f0fdf4; --red:#dc2626; --red-light:#fef2f2; --amber:#d97706; --amber-light:#fffbeb;
+  --accent:#2563eb; --accent-text:#ffffff; --hero:#ffffff;
+  --nav-bg:rgba(255,255,255,.92); --nav-border:#e2e5ea; --hdr-glass:rgba(245,245,247,.86);
+  --card-shadow:0 2px 12px rgba(15,23,42,.05);
+}
+body[data-theme="swiss"].dark{
+  --bg:#0b0f17; --card:#131926; --card2:#1c2436;
+  --border:#2a354b; --border2:#212a3d;
+  --text:#f1f5f9; --text2:#94a3b8; --text3:#64748b;
+  --indigo:#60a5fa; --indigo-dim:#3b82f6; --indigo-light:#172554; --indigo-text:#93c5fd;
+  --primary:#3b82f6; --primary-text:#ffffff; --primary-light:#172554; --primary-border:rgba(59,130,246,.35);
+  --accent:#3b82f6; --accent-text:#ffffff; --hero:#131926;
+  --nav-bg:rgba(19,25,38,.92); --nav-border:#232d42; --hdr-glass:rgba(11,15,23,.86);
+  --card-shadow:0 4px 16px rgba(0,0,0,.35);
+}
+body[data-theme="swiss"] .card,
+body[data-theme="swiss"] .stat-card,
+body[data-theme="swiss"] .hb-card,
+body[data-theme="swiss"] #home-hero .hh-main,
+body[data-theme="swiss"] #pt-hero,
+body[data-theme="swiss"] #asset-hero,
+body[data-theme="swiss"] .wc-card,
+body[data-theme="swiss"] .mn-tab-hero,
+body[data-theme="swiss"] #pane-assets>div:not(#asset-hero){
+  border-radius:20px!important;
+  border:1px solid var(--border2)!important;
+  box-shadow:var(--card-shadow)!important;
+}
+body[data-theme="swiss"] .btn,
+body[data-theme="swiss"] #home-hero .hh-btn,
+body[data-theme="swiss"] #asset-hero .ah-btn{border-radius:12px!important;}
+body[data-theme="swiss"] .btn-primary,
+body[data-theme="swiss"] #home-hero .hh-btn-solid,
+body[data-theme="swiss"] #asset-hero .ah-btn-solid{background:var(--primary)!important;color:var(--primary-text)!important;border-color:var(--primary)!important;}
+body[data-theme="swiss"] .bottom-nav{
+  background:var(--nav-bg)!important;border-top:1px solid var(--nav-border)!important;
+  backdrop-filter:blur(16px)!important;-webkit-backdrop-filter:blur(16px)!important;
+}
+body[data-theme="swiss"] .bottom-nav .tab-b,
+body[data-theme="swiss"] .bottom-nav .tab-b svg{color:var(--text3)!important;}
+body[data-theme="swiss"] .bottom-nav .tab-b.tab-b-active,
+body[data-theme="swiss"] .bottom-nav .tab-b.tab-b-active svg,
+body[data-theme="swiss"] .bottom-nav .tab-b.tab-b-active span{color:var(--primary)!important;}
+body[data-theme="swiss"] .bottom-nav .tab-b.tab-b-active::before{background:var(--primary)!important;}
+body[data-theme="swiss"] .hb-d.today{background:var(--primary)!important;color:#fff!important;border-radius:50%!important;}
+body[data-theme="swiss"] #ph-arc-v,
+body[data-theme="swiss"] #hb-arc-v{stroke:var(--primary)!important;}
+@media (min-width:768px){
+  body[data-theme="swiss"] header + div.noscroll .tab-t{border-radius:12px!important;}
+  body[data-theme="swiss"] header + div.noscroll .tab-t.active{background:var(--primary-light)!important;color:var(--primary)!important;}
+  body[data-theme="swiss"] header + div.noscroll .tab-t.active svg{color:var(--primary)!important;}
+}
+
+/* =====================================================================
+   THEME 5: Nox Glaze（Inspora: Nox Glaze widget 参考）
+   ===================================================================== */
+body[data-theme="nox"]{
+  --bg:#dce2e8; --card:rgba(255,255,255,.80); --card2:rgba(248,250,252,.72);
+  --border:rgba(255,255,255,.72); --border2:rgba(15,23,42,.10);
+  --text:#12151c; --text2:#475061; --text3:#768094;
+  --indigo:#e86a33; --indigo-dim:#d15824; --indigo-light:rgba(232,106,51,.14); --indigo-text:#a84115;
+  --primary:#e86a33; --primary-text:#ffffff; --primary-light:rgba(232,106,51,.14); --primary-border:rgba(232,106,51,.35);
+  --accent:#e86a33; --accent-text:#ffffff; --hero:#14161b;
+  --nav-bg:rgba(20,22,27,.84); --nav-border:rgba(255,255,255,.16); --hdr-glass:rgba(220,226,232,.78);
+  --card-shadow:0 10px 30px -12px rgba(15,23,42,.16);
+  background:radial-gradient(circle at 15% 10%, #eef2f6 0%, #d8dfe8 55%, #cfd7e3 100%) fixed;
+}
+body[data-theme="nox"].dark{
+  --bg:#0b0d12; --card:rgba(24,28,36,.84); --card2:rgba(36,42,54,.78);
+  --border:rgba(255,255,255,.12); --border2:rgba(255,255,255,.08);
+  --text:#f3f5f8; --text2:#a5afbe; --text3:#717c8e;
+  --indigo:#f27c49; --indigo-dim:#e86a33; --indigo-light:rgba(242,124,73,.18); --indigo-text:#ffad88;
+  --primary:#f27c49; --primary-text:#140a05; --primary-light:rgba(242,124,73,.18); --primary-border:rgba(242,124,73,.38);
+  --accent:#f27c49; --accent-text:#140a05; --hero:#101218;
+  --nav-bg:rgba(16,18,24,.86); --nav-border:rgba(255,255,255,.12); --hdr-glass:rgba(11,13,18,.80);
+  --card-shadow:0 12px 34px -10px rgba(0,0,0,.55);
+  background:radial-gradient(circle at 20% 0%, #1c2230 0%, #0b0d12 60%, #07080c 100%) fixed;
+}
+body[data-theme="nox"] .card,
+body[data-theme="nox"] .stat-card,
+body[data-theme="nox"] .hb-card,
+body[data-theme="nox"] #home-hero .hh-main,
+body[data-theme="nox"] #pt-hero,
+body[data-theme="nox"] #asset-hero,
+body[data-theme="nox"] .wc-card,
+body[data-theme="nox"] .mn-tab-hero,
+body[data-theme="nox"] #pane-assets>div:not(#asset-hero){
+  border-radius:24px!important;
+  border:1px solid var(--border)!important;
+  box-shadow:var(--card-shadow)!important;
+  backdrop-filter:blur(24px) saturate(160%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+}
+/* モーダルは後ろが透けすぎないようにしっかりぼかし＋高めの不透明度 */
+body[data-theme="nox"] [id$="-overlay"]{
+  backdrop-filter:blur(10px)!important;
+  -webkit-backdrop-filter:blur(10px)!important;
+}
+body[data-theme="nox"] [id$="-overlay"] > div,
+body[data-theme="nox"] #tx-modal{
+  background:rgba(252,253,255,.90)!important;
+  backdrop-filter:blur(28px) saturate(160%)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(160%)!important;
+  border:1px solid rgba(255,255,255,.80)!important;
+  border-radius:24px!important;
+}
+body[data-theme="nox"].dark [id$="-overlay"] > div,
+body[data-theme="nox"].dark #tx-modal{
+  background:rgba(20,24,32,.92)!important;
+  border-color:rgba(255,255,255,.14)!important;
+}
+body[data-theme="nox"] .btn,
+body[data-theme="nox"] #home-hero .hh-btn,
+body[data-theme="nox"] #asset-hero .ah-btn{border-radius:999px!important;}
+body[data-theme="nox"] .btn-primary,
+body[data-theme="nox"] #home-hero .hh-btn-solid,
+body[data-theme="nox"] #asset-hero .ah-btn-solid{background:var(--primary)!important;color:var(--primary-text)!important;border-color:var(--primary)!important;}
+body[data-theme="nox"] .bottom-nav{
+  left:50%!important;right:auto!important;transform:translateX(-50%)!important;
+  bottom:calc(14px + var(--sab))!important;width:calc(100% - 24px)!important;max-width:440px!important;
+  border-radius:999px!important;border:1px solid var(--nav-border)!important;
+  backdrop-filter:blur(22px) saturate(180%)!important;-webkit-backdrop-filter:blur(22px) saturate(180%)!important;
+  box-shadow:0 12px 32px rgba(0,0,0,.30)!important;padding:6px!important;
+}
+body[data-theme="nox"] .bottom-nav .tab-b.tab-b-active::before{display:none;}
+body[data-theme="nox"] .bottom-nav .tab-b.tab-b-active{background:var(--primary)!important;border-radius:999px!important;}
+body[data-theme="nox"] .hb-d.today,
+body[data-theme="nox"] #cal-grid>div.cal-on{background:var(--primary)!important;color:#fff!important;border-radius:50%!important;}
+body[data-theme="nox"] #ph-arc-v,
+body[data-theme="nox"] #hb-arc-v{stroke:var(--primary)!important;}
+@media (min-width:768px){
+  body[data-theme="nox"] header + div.noscroll{background:var(--card)!important;backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);}
+  body[data-theme="nox"] header + div.noscroll .tab-t{border-radius:999px!important;}
+  body[data-theme="nox"] header + div.noscroll .tab-t.active{background:var(--primary)!important;color:#fff!important;}
+  body[data-theme="nox"] header + div.noscroll .tab-t.active svg{color:#fff!important;}
+}
+
+/* =====================================================================
+   テーマ別レイアウト・ウィジェット配置の差別化
+   ===================================================================== */
+body[data-theme]:not([data-theme="mono"]) #pane-dashboard.active{
+  display:flex;flex-direction:column;gap:16px;
+}
+body[data-theme]:not([data-theme="mono"]) #pane-dashboard.active > * + *{
+  margin-top:0!important;
+}
+
+/* 1. Nothing: ウィジェットボード風（イラスト非表示・均等ウィジェットグリッド） */
+body[data-theme="nothing"] #home-hero .hh-illu{display:none!important;}
+body[data-theme="nothing"] #hb-wrap{gap:12px;}
+@media (min-width:900px){
+  body[data-theme="nothing"] #pane-dashboard.active{
+    display:grid;grid-template-columns:1.05fr 1fr;align-items:start;gap:16px;
+  }
+  body[data-theme="nothing"] #home-hero{grid-column:1;grid-row:1;}
+  body[data-theme="nothing"] #hb-wrap{grid-column:2;grid-row:1 / span 2;}
+  body[data-theme="nothing"] #pane-dashboard > .grid.md\:grid-cols-3{grid-column:1;grid-row:2;}
+  body[data-theme="nothing"] #home-more-btn,
+  body[data-theme="nothing"] .home-more{grid-column:1 / -1;}
+}
+
+/* 2. Obsidian Orb: 残高オーブ主役 → 資産推移を最上段に出し、ポイント＆カレンダーを下に */
+body[data-theme="obsidian"] #hb-asset{order:-1;}
+body[data-theme="obsidian"] #home-hero{order:1;}
+body[data-theme="obsidian"] #hb-wrap{order:2;}
+body[data-theme="obsidian"] #pane-dashboard > .grid.md\:grid-cols-3{order:3;}
+body[data-theme="obsidian"] #home-more-btn{order:4;}
+body[data-theme="obsidian"] .home-more{order:5;}
+
+/* 3. Porcelain & Clay: ダイヤル（ポイントリング＆カレンダー）を最上段に */
+body[data-theme="clay"] #hb-wrap{order:1;}
+body[data-theme="clay"] #home-hero{order:2;}
+body[data-theme="clay"] #pane-dashboard > .grid.md\:grid-cols-3{order:3;}
+body[data-theme="clay"] #home-more-btn{order:4;}
+body[data-theme="clay"] .home-more{order:5;}
+
+/* 4. Swiss Clean: 収支 → 今月の予算 → ウィジェット（資産推移を上段に）。PC幅は2カラム */
+body[data-theme="swiss"] #home-hero .hh-illu{display:none!important;}
+body[data-theme="swiss"] #home-hero{order:1;}
+body[data-theme="swiss"] #pane-dashboard > .grid.md\:grid-cols-3{order:2;}
+body[data-theme="swiss"] #hb-wrap{order:3;}
+body[data-theme="swiss"] #hb-asset{order:-1;}
+body[data-theme="swiss"] #home-more-btn{order:4;}
+body[data-theme="swiss"] .home-more{order:5;}
+@media (min-width:900px){
+  body[data-theme="swiss"] #pane-dashboard.active{
+    display:grid;grid-template-columns:1fr 1.15fr;align-items:start;gap:18px;
+  }
+  body[data-theme="swiss"] #home-hero{grid-column:1;grid-row:1;}
+  body[data-theme="swiss"] #pane-dashboard > .grid.md\:grid-cols-3{grid-column:1;grid-row:2;}
+  body[data-theme="swiss"] #hb-wrap{grid-column:2;grid-row:1 / span 2;}
+  body[data-theme="swiss"] #home-more-btn,
+  body[data-theme="swiss"] .home-more{grid-column:1 / -1;}
+}
+
+/* 5. Nox Glaze: すりガラス（ポイント）× マットブラック（カレンダー）のデュアルペイン対比 */
+body[data-theme="nox"] #home-hero .hh-illu{display:none!important;}
+body[data-theme="nox"] #hb-cal{
+  background:#12141a!important;color:#f3f5f8!important;border-color:rgba(255,255,255,.12)!important;
+}
+body[data-theme="nox"] #hb-cal .hb-title{color:#f3f5f8!important;}
+body[data-theme="nox"] #hb-cal .hb-dow{color:#7c8596!important;}
+body[data-theme="nox"] #hb-cal .hb-d{color:#d5dbe6!important;}
+body[data-theme="nox"] #hb-cal .hb-d.has{background:rgba(255,255,255,.12)!important;color:#ffffff!important;}
+body[data-theme="nox"] #hb-cal .hb-more{background:rgba(255,255,255,.12)!important;color:#f3f5f8!important;}
+body[data-theme="nox"] #hb-cal .hb-tip{background:rgba(255,255,255,.08)!important;color:#cbd2de!important;}
+body[data-theme="nox"] #hb-cal .hb-tip b{color:#ffffff!important;}
+
+/* =====================================================================
+   決済登録完了マイクロアニメーション（テーマ別・操作非ブロック）
+   ===================================================================== */
+#fb-tx-fx{
+  position:fixed;inset:0;z-index:9999;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.fx-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;animation:fxIn .26s cubic-bezier(.2,.9,.3,1) both;}
+.fx-wrap.fx-out{animation:fxOut .28s ease forwards;}
+@keyframes fxIn{from{opacity:0;transform:translateY(18px) scale(.92);}to{opacity:1;transform:none;}}
+@keyframes fxOut{to{opacity:0;transform:translateY(-10px) scale(.96);}}
+@keyframes fxDraw{from{stroke-dashoffset:48;}to{stroke-dashoffset:0;}}
+@keyframes fxSpin{from{stroke-dashoffset:164;}to{stroke-dashoffset:0;}}
+@keyframes fxOrbLift{0%{transform:translateY(42px) scale(.55);opacity:0;}45%{transform:translateY(-4px) scale(1.06);opacity:1;}100%{transform:translateY(0) scale(1);opacity:1;}}
+@keyframes fxGlow{0%{transform:scale(.6);opacity:0;}50%{transform:scale(1.25);opacity:.9;}100%{transform:scale(1.4);opacity:0;}}
+@keyframes fxLed{0%,100%{opacity:.25;transform:scale(.85);}50%{opacity:1;transform:scale(1.15);}}
+@keyframes fxRipple{0%{transform:scale(.75);opacity:.7;}100%{transform:scale(1.85);opacity:0;}}
+@keyframes fxEdgePulse{
+  0%{opacity:0;transform:scale(1.03);}
+  25%{opacity:1;transform:scale(1);}
+  72%{opacity:.92;transform:scale(1);}
+  100%{opacity:0;transform:scale(1.01);}
+}
+.fx-edge-glow{
+  position:fixed;inset:0;pointer-events:none;
+  animation:fxEdgePulse 1.35s cubic-bezier(.2,.8,.2,1) forwards;
+}
+.fx-edge-obsidian{
+  box-shadow:
+    inset 0 0 28px 6px rgba(255,255,255,.55),
+    inset 0 0 85px 22px rgba(59,130,246,.72),
+    inset 0 0 150px 36px rgba(99,102,241,.42);
+}
+.fx-edge-nox{
+  box-shadow:
+    inset 0 0 24px 4px rgba(255,220,195,.50),
+    inset 0 0 80px 20px rgba(232,106,51,.70),
+    inset 0 0 140px 32px rgba(245,158,11,.32);
+}
+.fx-edge-nothing{
+  border:3px dashed rgba(215,25,33,.85);
+  box-shadow:inset 0 0 64px 12px rgba(215,25,33,.48);
+}
+
+/* Mono */
+.fx-mono{background:var(--card);color:var(--text);border:1.5px solid var(--text);border-radius:4px;padding:16px 24px;box-shadow:0 12px 32px rgba(0,0,0,.16);}
+.fx-mono svg path{stroke-dasharray:48;animation:fxDraw .42s .08s ease forwards;}
+/* Nothing */
+.fx-nothing{background:#0e0e10;color:#f5f5f3;border:1px dashed #444;border-radius:22px;padding:18px 26px;font-family:'DotGothic16','Space Mono',monospace;box-shadow:0 16px 40px rgba(0,0,0,.45);}
+.fx-nothing-leds{display:flex;gap:6px;margin-bottom:4px;}
+.fx-nothing-leds i{width:7px;height:7px;border-radius:50%;background:#d71921;display:block;animation:fxLed .5s ease infinite;}
+.fx-nothing-leds i:nth-child(2){animation-delay:.12s;}.fx-nothing-leds i:nth-child(3){animation-delay:.24s;}
+/* Obsidian Orb (Lift to pay) */
+.fx-obsidian{position:relative;background:#0c0c10;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:30px;padding:24px 32px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.65);}
+.fx-obsidian-glow{position:absolute;inset:-20px;background:radial-gradient(circle at 50% 60%, rgba(59,130,246,.55) 0%, rgba(59,130,246,0) 68%);animation:fxGlow 1.1s ease-out forwards;}
+.fx-obsidian-orb{position:relative;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#fff 0%,#e5e9f4 65%,#c5cce0 100%);box-shadow:0 0 32px rgba(255,255,255,.65);display:flex;align-items:center;justify-content:center;animation:fxOrbLift .55s cubic-bezier(.2,.9,.3,1) both;}
+/* Porcelain & Clay */
+.fx-clay{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:24px;padding:18px 26px;box-shadow:0 16px 36px rgba(60,48,30,.18);}
+.fx-clay-ring{stroke-dasharray:164;animation:fxSpin .55s cubic-bezier(.2,.8,.2,1) forwards;}
+/* Swiss Clean */
+.fx-swiss{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:12px 22px;flex-direction:row!important;gap:10px!important;box-shadow:0 12px 32px rgba(15,23,42,.16);}
+.fx-swiss svg path{stroke-dasharray:48;animation:fxDraw .4s .06s ease forwards;}
+/* Nox Glaze */
+.fx-nox{position:relative;background:rgba(20,24,32,.84);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:26px;padding:18px 26px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 18px 44px rgba(0,0,0,.38);}
+.fx-nox-ring{position:relative;width:48px;height:48px;border-radius:50%;background:#e86a33;display:flex;align-items:center;justify-content:center;}
+.fx-nox-ring::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid #e86a33;animation:fxRipple .75s ease-out forwards;}
+</style>
+<script id="finboo-themes-script">
+(function(){
+  var FINBOO_THEMES=[
+    {id:'mono',     name:'Mono（標準）',    desc:'白黒・細線・ミニマル',       sw:['#f6f6f6','#ffffff','#111111']},
+    {id:'nothing',  name:'Nothing',         desc:'ドット文字・Nothingレッド',  sw:['#f2f2f0','#0e0e0e','#d71921']},
+    {id:'obsidian', name:'Obsidian Orb',    desc:'漆黒カード＋白いオーブ',     sw:['#050507','#121215','#ffffff']},
+    {id:'clay',     name:'Porcelain & Clay',desc:'温かみのあるクレイ＋オレンジ',sw:['#f2eee6','#eae4d9','#ff5000']},
+    {id:'swiss',    name:'Swiss Clean',     desc:'純白＋グレーの王道クリーン', sw:['#f5f5f7','#ffffff','#2563eb']},
+    {id:'nox',      name:'Nox Glaze',       desc:'すりガラス＋テラコッタ',     sw:['#dce2e8','#14161b','#e86a33']}
+  ];
+  var VALID=FINBOO_THEMES.map(function(t){return t.id;});
+
+  function renderThemePicker(){
+    var grid=document.getElementById('theme-picker-grid');
+    if(!grid) return;
+    var cur=(typeof S!=='undefined'&&S.theme)||'mono';
+    grid.innerHTML=FINBOO_THEMES.map(function(t){
+      var on=t.id===cur;
+      return '<button type="button" class="theme-card'+(on?' active':'')+'" data-theme-pick="'+t.id+'" aria-pressed="'+(on?'true':'false')+'">'+
+        '<div class="theme-swatch" style="background:'+t.sw[0]+';">'+
+          '<span class="theme-dot" style="background:'+t.sw[1]+';"></span>'+
+          '<span class="theme-dot" style="background:'+t.sw[2]+';"></span>'+
+        '</div>'+
+        '<div class="theme-name">'+t.name+'</div>'+
+        '<div class="theme-desc">'+t.desc+'</div>'+
+      '</button>';
+    }).join('');
+    grid.querySelectorAll('[data-theme-pick]').forEach(function(btn){
+      btn.addEventListener('click',function(){ setTheme(btn.getAttribute('data-theme-pick')); });
+    });
+  }
+
+  function applyTheme(id){
+    var tid=VALID.indexOf(id)>=0?id:'mono';
+    document.body.setAttribute('data-theme',tid);
+    renderThemePicker();
+    setTimeout(function(){
+      try{
+        var bg=getComputedStyle(document.body).getPropertyValue('--bg').trim();
+        if(bg){
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){ m.setAttribute('content',bg); });
+        }
+        if(typeof renderPayChart==='function') renderPayChart();
+        if(typeof renderCatChart==='function') renderCatChart();
+        if(typeof renderAssets==='function' && document.getElementById('pane-assets') && document.getElementById('pane-assets').classList.contains('active')) renderAssets();
+      }catch(e){}
+    },40);
+  }
+
+  function setTheme(id){
+    var tid=VALID.indexOf(id)>=0?id:'mono';
+    if(typeof S!=='undefined') S.theme=tid;
+    applyTheme(tid);
+    try{ if(typeof saveSettings==='function') saveSettings(); }catch(e){}
+    var meta=FINBOO_THEMES.find(function(t){return t.id===tid;});
+    if(typeof toast==='function'&&meta) toast('テーマを「'+meta.name+'」に変更しました','success');
+  }
+
+  window.FINBOO_THEMES=FINBOO_THEMES;
+  window.applyTheme=applyTheme;
+  window.setTheme=setTheme;
+
+  function playTxCompleteAnim(amount, isIncome, shop, method){
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var old=document.getElementById('fb-tx-fx'); if(old) old.remove();
+    var tid=(typeof S!=='undefined'&&S.theme)||'mono';
+    var esc=function(s){ return String(s||'').replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); };
+    var amtTxt=(amount>0)?((isIncome?'+':'')+'¥'+Math.round(amount).toLocaleString()):'記録完了';
+    var metaParts=[];
+    if(shop) metaParts.push(esc(shop));
+    if(method) metaParts.push(esc(method));
+    var metaTxt=metaParts.join(' · ');
+    var host=document.createElement('div'); host.id='fb-tx-fx';
+    var html='';
+    if(tid==='nothing'){
+      html='<div class="fx-edge-glow fx-edge-nothing"></div><div class="fx-wrap fx-nothing" style="padding:24px 36px;"><div class="fx-nothing-leds"><i></i><i></i><i></i></div><div style="font-size:26px;letter-spacing:.10em;">SAVED</div><div style="font-size:18px;color:#fff;">'+amtTxt+'</div>'+(metaTxt?'<div style="font-size:11px;color:#a8a8aa;font-family:Figtree,Noto Sans JP,sans-serif;">'+metaTxt+'</div>':'')+'</div>';
+    }else if(tid==='obsidian'){
+      html='<div class="fx-edge-glow fx-edge-obsidian"></div><div class="fx-wrap fx-obsidian" style="padding:32px 44px;text-align:center;"><div class="fx-obsidian-glow"></div><div class="fx-obsidian-orb" style="width:84px;height:84px;"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0e0e11" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div><div style="position:relative;font-size:24px;font-weight:800;margin-top:6px;letter-spacing:-.02em;">'+amtTxt+'</div>'+(shop?'<div style="position:relative;font-size:14px;font-weight:700;color:#f6f6f8;">'+esc(shop)+'</div>':'')+(method?'<div style="position:relative;font-size:11px;color:#a3a4ad;">'+esc(method)+'</div>':'<div style="position:relative;font-size:11px;color:#a3a4ad;">記録しました</div>')+'</div>';
+    }else if(tid==='clay'){
+      html='<div class="fx-wrap fx-clay" style="text-align:center;"><svg width="56" height="56" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="var(--border2)" stroke-width="4"/><circle class="fx-clay-ring" cx="30" cy="30" r="26" fill="none" stroke="var(--primary)" stroke-width="4" stroke-linecap="round" transform="rotate(-90 30 30)"/><path d="M20 31l7 7 14-15" fill="none" stroke="var(--primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="font-size:17px;font-weight:800;">'+amtTxt+'</div>'+(metaTxt?'<div style="font-size:11px;color:var(--text2);">'+metaTxt+'</div>':'')+'</div>';
+    }else if(tid==='swiss'){
+      html='<div class="fx-wrap fx-swiss"><span style="width:28px;height:28px;border-radius:50%;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;flex:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><div style="text-align:left;"><div style="font-size:13px;font-weight:700;">'+amtTxt+' を記録</div>'+(metaTxt?'<div style="font-size:10.5px;color:var(--text2);">'+metaTxt+'</div>':'')+'</div></div>';
+    }else if(tid==='nox'){
+      html='<div class="fx-edge-glow fx-edge-nox"></div><div class="fx-wrap fx-nox" style="padding:26px 36px;text-align:center;"><div class="fx-nox-ring" style="width:60px;height:60px;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div><div style="font-size:22px;font-weight:800;margin-top:4px;">'+amtTxt+'</div>'+(shop?'<div style="font-size:13px;font-weight:700;color:#fff;">'+esc(shop)+'</div>':'')+(method?'<div style="font-size:11px;color:rgba(255,255,255,.72);">'+esc(method)+'</div>':'')+'</div>';
+    }else{
+      html='<div class="fx-wrap fx-mono" style="text-align:center;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg><div style="font-size:13px;font-weight:800;letter-spacing:.08em;">RECORDED · '+amtTxt+'</div>'+(metaTxt?'<div style="font-size:11px;color:var(--text2);">'+metaTxt+'</div>':'')+'</div>';
+    }
+    host.innerHTML=html;
+    document.body.appendChild(host);
+    var wrap=host.querySelector('.fx-wrap');
+    setTimeout(function(){ if(wrap) wrap.classList.add('fx-out'); }, 1050);
+    setTimeout(function(){ if(host.parentNode) host.remove(); }, 1400);
+  }
+  window.playTxCompleteAnim=playTxCompleteAnim;
+
+  // 起動時・ダークモード切替時・決済保存完了時に連動
+  document.addEventListener('DOMContentLoaded',function(){
+    applyTheme((typeof S!=='undefined'&&S.theme)||'mono');
+    var db=document.getElementById('btn-dark');
+    if(db) db.addEventListener('click',function(){ setTimeout(function(){ applyTheme((typeof S!=='undefined'&&S.theme)||'mono'); },60); });
+    var tb=document.getElementById('btn-test-tx-anim');
+    if(tb) tb.addEventListener('click',function(){ playTxCompleteAnim(1280, false, 'スターバックス', 'JCBカードW'); });
+    // saveTxModalの成功（モーダルが閉じた）を検知してアニメーション再生
+    if(typeof window.saveTxModal==='function'){
+      var _origSave=window.saveTxModal;
+      window.saveTxModal=function(){
+        var ov=document.getElementById('tx-modal-overlay');
+        var wasOpen=ov&&ov.style.display!=='none';
+        var amt=parseFloat((document.getElementById('tx-amount')||{}).value)||0;
+        var shop=((document.getElementById('tx-shop')||{}).value||'').trim();
+        var isInc=(typeof txCurrentType!=='undefined'&&txCurrentType==='income');
+        var method=isInc?'収入':((document.getElementById('tx-method')||{}).value||'');
+        var res=_origSave.apply(this,arguments);
+        var closed=ov&&(ov.style.display==='none'||ov.classList.contains('m-close'));
+        if(wasOpen&&closed&&amt>0) playTxCompleteAnim(amt, isInc, shop, method);
+        return res;
+      };
+    }
+  });
 })();
 </script>
 </body>
