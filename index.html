@@ -2563,6 +2563,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         </div>
         <div style="margin-top:10px;"><label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:4px;">限度額（任意）</label>
             <input id="cs-limit" type="number" inputmode="numeric" placeholder="未設定" style="width:100%;padding:9px 12px;font-size:13px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);"></div>
+        <div style="margin-top:10px;"><label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:4px;">カード番号（下4桁のみ・任意）</label>
+            <div style="display:flex;align-items:center;gap:8px;padding:4px 12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);">
+              <span style="font-family:monospace;font-size:13px;letter-spacing:.12em;color:var(--text3);user-select:none;">**** **** ****</span>
+              <input id="cs-last4" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="1234" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,4)" style="flex:1;min-width:60px;padding:5px 6px;font-size:13px;font-family:monospace;letter-spacing:.16em;border:none!important;background:transparent!important;color:var(--text);box-shadow:none!important;">
+            </div>
+            <div style="font-size:10px;color:var(--text3);margin-top:4px;">前桁は入力せず下4桁のみ入力してください（ウォレットの請求カードに **** **** **** 1234 形式で表示されます）</div></div>
         <div style="margin-top:10px;"><label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:4px;">紐づける決済手段（任意・複数選択可）</label>
             <div id="cs-linked-methods" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;padding:8px;background:var(--card2);border:1px solid var(--border);border-radius:8px;"></div>
             <div style="font-size:10px;color:var(--text3);margin-top:4px;">未選択の場合はこのカード自身の決済手段のみが対象になります</div></div>
@@ -6577,6 +6583,7 @@ function openCardSettingModal(id){
   confirmSel.value=cs&&cs.confirmDay?cs.confirmDay:'';
   tentativeSel.value=cs&&cs.tentativeDay?cs.tentativeDay:'';
   $('cs-limit').value=(cs&&cs.limit!=null)?cs.limit:'';
+  if($('cs-last4')) $('cs-last4').value=(cs&&cs.last4)?cs.last4:'';
   refreshCsBankSelect(cs);
   $('cs-holiday-rule').value=cs?(cs.holidayRule||'prev'):'prev';
 
@@ -6613,6 +6620,7 @@ function saveCardSettingModal(){
   const confirmVal=$('cs-confirm-day').value;
   const tentativeVal=$('cs-tentative-day').value;
   const limitVal=$('cs-limit').value;
+  const last4Raw=$('cs-last4')?$('cs-last4').value.replace(/[^0-9]/g,'').slice(0,4):'';
   const bankAccountId=$('cs-bank-account').value||'';
   const bankAcc=(S.bankAccounts||[]).find(a=>a.id===bankAccountId);
   const linkedMethods=[...document.querySelectorAll('#cs-linked-methods input[type=checkbox]:checked')].map(el=>el.value);
@@ -6622,6 +6630,7 @@ function saveCardSettingModal(){
     confirmDay:(isDebit||confirmVal==='')?null:parseInt(confirmVal),
     tentativeDay:(isDebit||tentativeVal==='')?null:parseInt(tentativeVal),
     limit:(isDebit||limitVal==='')?null:parseInt(limitVal),
+    last4:(isDebit||!last4Raw)?null:last4Raw,
     bankAccount:bankAcc?bankAcc.name:null,
     bankAccountId:bankAcc?bankAcc.id:null,
     linkedMethods:isDebit?[]:linkedMethods,
@@ -9064,12 +9073,14 @@ function renderWalletCards(){
     card.dataset.walletIdx=idx;
     card.style.cssText='flex:0 0 100%;scroll-snap-align:start;overflow:hidden;cursor:pointer;';
     card.onclick=()=>openCardDetailModal(cs.id);
+    const maskedNum=`****  ****  ****  ${(cs.last4&&/^\d{4}$/.test(cs.last4))?cs.last4:'****'}`;
     card.innerHTML=`
       <div style="padding:16px 20px;display:flex;align-items:center;gap:10px;">
         ${getMethodLogoHtml(cs.method,{size:30,brandSize:15})}
         <div style="flex:1;min-width:0;">
           <div style="font-size:13px;font-weight:700;color:var(--text);">${cs.method}${closingBadgeHtml(cs)}</div>
-          <div style="font-size:10px;color:var(--text3);margin-top:1px;">${debitLabel}</div>
+          <div style="font-size:11px;font-family:'Space Mono',monospace;letter-spacing:.14em;color:var(--text2);margin-top:3px;opacity:.85;">${maskedNum}</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:2px;">${debitLabel}</div>
           ${statusBadge}
         </div>
       </div>
@@ -14205,20 +14216,40 @@ body[data-theme="nothing"] #hb-wrap{gap:12px;}
   body[data-theme="nothing"] .home-more{grid-column:1 / -1;}
 }
 
-/* 2. Obsidian Orb: 残高オーブ主役 → 資産推移を最上段に出し、ポイント＆カレンダーを下に */
+/* 2. Obsidian Orb: 残高オーブ主役 → 資産推移を最上段に出し、ポイント＆カレンダーを下に（PC幅は2カラム） */
 body[data-theme="obsidian"] #hb-asset{order:-1;}
 body[data-theme="obsidian"] #home-hero{order:1;}
 body[data-theme="obsidian"] #hb-wrap{order:2;}
 body[data-theme="obsidian"] #pane-dashboard > .grid.md\:grid-cols-3{order:3;}
 body[data-theme="obsidian"] #home-more-btn{order:4;}
 body[data-theme="obsidian"] .home-more{order:5;}
+@media (min-width:900px){
+  body[data-theme="obsidian"] #pane-dashboard.active{
+    display:grid;grid-template-columns:minmax(320px,0.95fr) 1.15fr;align-items:start;gap:18px;
+  }
+  body[data-theme="obsidian"] #home-hero{grid-column:1;grid-row:1;}
+  body[data-theme="obsidian"] #pane-dashboard > .grid.md\:grid-cols-3{grid-column:1;grid-row:2;}
+  body[data-theme="obsidian"] #hb-wrap{grid-column:2;grid-row:1 / span 2;}
+  body[data-theme="obsidian"] #home-more-btn,
+  body[data-theme="obsidian"] .home-more{grid-column:1 / -1;}
+}
 
-/* 3. Porcelain & Clay: ダイヤル（ポイントリング＆カレンダー）を最上段に */
+/* 3. Porcelain & Clay: ダイヤル（ポイントリング＆カレンダー）を最上段に（PC幅は2カラム） */
 body[data-theme="clay"] #hb-wrap{order:1;}
 body[data-theme="clay"] #home-hero{order:2;}
 body[data-theme="clay"] #pane-dashboard > .grid.md\:grid-cols-3{order:3;}
 body[data-theme="clay"] #home-more-btn{order:4;}
 body[data-theme="clay"] .home-more{order:5;}
+@media (min-width:900px){
+  body[data-theme="clay"] #pane-dashboard.active{
+    display:grid;grid-template-columns:1.1fr 1fr;align-items:start;gap:18px;
+  }
+  body[data-theme="clay"] #hb-wrap{grid-column:1;grid-row:1 / span 2;}
+  body[data-theme="clay"] #home-hero{grid-column:2;grid-row:1;}
+  body[data-theme="clay"] #pane-dashboard > .grid.md\:grid-cols-3{grid-column:2;grid-row:2;}
+  body[data-theme="clay"] #home-more-btn,
+  body[data-theme="clay"] .home-more{grid-column:1 / -1;}
+}
 
 /* 4. Swiss Clean: 収支 → 今月の予算 → ウィジェット（資産推移を上段に）。PC幅は2カラム */
 body[data-theme="swiss"] #home-hero .hh-illu{display:none!important;}
@@ -14239,7 +14270,7 @@ body[data-theme="swiss"] .home-more{order:5;}
   body[data-theme="swiss"] .home-more{grid-column:1 / -1;}
 }
 
-/* 5. Nox Glaze: すりガラス（ポイント）× マットブラック（カレンダー）のデュアルペイン対比 */
+/* 5. Nox Glaze: すりガラス（ポイント）× マットブラック（カレンダー）のデュアルペイン対比（PC幅は2カラム） */
 body[data-theme="nox"] #home-hero .hh-illu{display:none!important;}
 body[data-theme="nox"] #hb-cal{
   background:#12141a!important;color:#f3f5f8!important;border-color:rgba(255,255,255,.12)!important;
@@ -14251,6 +14282,21 @@ body[data-theme="nox"] #hb-cal .hb-d.has{background:rgba(255,255,255,.12)!import
 body[data-theme="nox"] #hb-cal .hb-more{background:rgba(255,255,255,.12)!important;color:#f3f5f8!important;}
 body[data-theme="nox"] #hb-cal .hb-tip{background:rgba(255,255,255,.08)!important;color:#cbd2de!important;}
 body[data-theme="nox"] #hb-cal .hb-tip b{color:#ffffff!important;}
+@media (min-width:900px){
+  body[data-theme="nox"] #pane-dashboard.active{
+    display:grid;grid-template-columns:1fr 1.15fr;align-items:start;gap:18px;
+  }
+  body[data-theme="nox"] #home-hero{grid-column:1;grid-row:1;}
+  body[data-theme="nox"] #pane-dashboard > .grid.md\:grid-cols-3{grid-column:1;grid-row:2;}
+  body[data-theme="nox"] #hb-wrap{grid-column:2;grid-row:1 / span 2;}
+  body[data-theme="nox"] #home-more-btn,
+  body[data-theme="nox"] .home-more{grid-column:1 / -1;}
+}
+
+/* PC幅共通: タブレット幅(768-1099px)での左レール内ボタンはみ出し防止 */
+@media (min-width:768px) and (max-width:1099px){
+  body[data-theme]:not([data-theme="mono"]) header + div.noscroll .tab-t{border-radius:16px!important;padding:10px 4px!important;}
+}
 
 /* =====================================================================
    決済登録完了マイクロアニメーション（テーマ別・操作非ブロック）
@@ -14387,6 +14433,8 @@ body[data-theme="nox"] #hb-cal .hb-tip b{color:#ffffff!important;}
     var tid=(typeof S!=='undefined'&&S.theme)||'mono';
     var esc=function(s){ return String(s||'').replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); };
     var amtTxt=(amount>0)?((isIncome?'+':'')+'¥'+Math.round(amount).toLocaleString()):'記録完了';
+    var logoHtml=(method&&typeof getMethodLogoHtml==='function')?getMethodLogoHtml(method,{size:24,brandSize:12,gap:5}):'';
+    var methodPill=method?('<div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:2px;">'+logoHtml+'<span>'+esc(method)+'</span></div>'):'';
     var metaParts=[];
     if(shop) metaParts.push(esc(shop));
     if(method) metaParts.push(esc(method));
@@ -14394,17 +14442,17 @@ body[data-theme="nox"] #hb-cal .hb-tip b{color:#ffffff!important;}
     var host=document.createElement('div'); host.id='fb-tx-fx';
     var html='';
     if(tid==='nothing'){
-      html='<div class="fx-edge-glow fx-edge-nothing"></div><div class="fx-wrap fx-nothing" style="padding:24px 36px;"><div class="fx-nothing-leds"><i></i><i></i><i></i></div><div style="font-size:26px;letter-spacing:.10em;">SAVED</div><div style="font-size:18px;color:#fff;">'+amtTxt+'</div>'+(metaTxt?'<div style="font-size:11px;color:#a8a8aa;font-family:Figtree,Noto Sans JP,sans-serif;">'+metaTxt+'</div>':'')+'</div>';
+      html='<div class="fx-edge-glow fx-edge-nothing"></div><div class="fx-wrap fx-nothing" style="padding:24px 36px;text-align:center;"><div class="fx-nothing-leds"><i></i><i></i><i></i></div><div style="font-size:26px;letter-spacing:.10em;">SAVED</div><div style="font-size:18px;color:#fff;">'+amtTxt+'</div>'+(shop?'<div style="font-size:12px;color:#d4d4d0;font-family:Figtree,Noto Sans JP,sans-serif;">'+esc(shop)+'</div>':'')+(methodPill?'<div style="font-size:11px;color:#a8a8aa;font-family:Figtree,Noto Sans JP,sans-serif;">'+methodPill+'</div>':'')+'</div>';
     }else if(tid==='obsidian'){
-      html='<div class="fx-edge-glow fx-edge-obsidian"></div><div class="fx-wrap fx-obsidian" style="padding:32px 44px;text-align:center;"><div class="fx-obsidian-glow"></div><div class="fx-obsidian-orb" style="width:84px;height:84px;"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0e0e11" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div><div style="position:relative;font-size:24px;font-weight:800;margin-top:6px;letter-spacing:-.02em;">'+amtTxt+'</div>'+(shop?'<div style="position:relative;font-size:14px;font-weight:700;color:#f6f6f8;">'+esc(shop)+'</div>':'')+(method?'<div style="position:relative;font-size:11px;color:#a3a4ad;">'+esc(method)+'</div>':'<div style="position:relative;font-size:11px;color:#a3a4ad;">記録しました</div>')+'</div>';
+      html='<div class="fx-edge-glow fx-edge-obsidian"></div><div class="fx-wrap fx-obsidian" style="padding:32px 44px;text-align:center;"><div class="fx-obsidian-glow"></div><div class="fx-obsidian-orb" style="width:84px;height:84px;"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0e0e11" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div><div style="position:relative;font-size:24px;font-weight:800;margin-top:6px;letter-spacing:-.02em;">'+amtTxt+'</div>'+(shop?'<div style="position:relative;font-size:14px;font-weight:700;color:#f6f6f8;">'+esc(shop)+'</div>':'')+(methodPill?'<div style="position:relative;font-size:11px;color:#a3a4ad;">'+methodPill+'</div>':'<div style="position:relative;font-size:11px;color:#a3a4ad;">記録しました</div>')+'</div>';
     }else if(tid==='clay'){
-      html='<div class="fx-wrap fx-clay" style="text-align:center;"><svg width="56" height="56" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="var(--border2)" stroke-width="4"/><circle class="fx-clay-ring" cx="30" cy="30" r="26" fill="none" stroke="var(--primary)" stroke-width="4" stroke-linecap="round" transform="rotate(-90 30 30)"/><path d="M20 31l7 7 14-15" fill="none" stroke="var(--primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="font-size:17px;font-weight:800;">'+amtTxt+'</div>'+(metaTxt?'<div style="font-size:11px;color:var(--text2);">'+metaTxt+'</div>':'')+'</div>';
+      html='<div class="fx-wrap fx-clay" style="text-align:center;"><svg width="56" height="56" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="var(--border2)" stroke-width="4"/><circle class="fx-clay-ring" cx="30" cy="30" r="26" fill="none" stroke="var(--primary)" stroke-width="4" stroke-linecap="round" transform="rotate(-90 30 30)"/><path d="M20 31l7 7 14-15" fill="none" stroke="var(--primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="font-size:17px;font-weight:800;">'+amtTxt+'</div>'+(shop?'<div style="font-size:12px;font-weight:700;color:var(--text);">'+esc(shop)+'</div>':'')+(methodPill?'<div style="font-size:11px;color:var(--text2);">'+methodPill+'</div>':'')+'</div>';
     }else if(tid==='swiss'){
-      html='<div class="fx-wrap fx-swiss"><span style="width:28px;height:28px;border-radius:50%;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;flex:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><div style="text-align:left;"><div style="font-size:13px;font-weight:700;">'+amtTxt+' を記録</div>'+(metaTxt?'<div style="font-size:10.5px;color:var(--text2);">'+metaTxt+'</div>':'')+'</div></div>';
+      html='<div class="fx-wrap fx-swiss"><span style="width:28px;height:28px;border-radius:50%;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;flex:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><div style="text-align:left;"><div style="font-size:13px;font-weight:700;">'+amtTxt+' を記録</div>'+(shop?'<div style="font-size:11px;font-weight:600;color:var(--text);">'+esc(shop)+'</div>':'')+(methodPill?'<div style="font-size:10.5px;color:var(--text2);">'+methodPill+'</div>':'')+'</div></div>';
     }else if(tid==='nox'){
-      html='<div class="fx-edge-glow fx-edge-nox"></div><div class="fx-wrap fx-nox" style="padding:26px 36px;text-align:center;"><div class="fx-nox-ring" style="width:60px;height:60px;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div><div style="font-size:22px;font-weight:800;margin-top:4px;">'+amtTxt+'</div>'+(shop?'<div style="font-size:13px;font-weight:700;color:#fff;">'+esc(shop)+'</div>':'')+(method?'<div style="font-size:11px;color:rgba(255,255,255,.72);">'+esc(method)+'</div>':'')+'</div>';
+      html='<div class="fx-edge-glow fx-edge-nox"></div><div class="fx-wrap fx-nox" style="padding:26px 36px;text-align:center;"><div class="fx-nox-ring" style="width:60px;height:60px;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div><div style="font-size:22px;font-weight:800;margin-top:4px;">'+amtTxt+'</div>'+(shop?'<div style="font-size:13px;font-weight:700;color:#fff;">'+esc(shop)+'</div>':'')+(methodPill?'<div style="font-size:11px;color:rgba(255,255,255,.78);">'+methodPill+'</div>':'')+'</div>';
     }else{
-      html='<div class="fx-wrap fx-mono" style="text-align:center;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg><div style="font-size:13px;font-weight:800;letter-spacing:.08em;">RECORDED · '+amtTxt+'</div>'+(metaTxt?'<div style="font-size:11px;color:var(--text2);">'+metaTxt+'</div>':'')+'</div>';
+      html='<div class="fx-wrap fx-mono" style="text-align:center;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg><div style="font-size:13px;font-weight:800;letter-spacing:.08em;">RECORDED · '+amtTxt+'</div>'+(shop?'<div style="font-size:12px;font-weight:700;color:var(--text);">'+esc(shop)+'</div>':'')+(methodPill?'<div style="font-size:11px;color:var(--text2);">'+methodPill+'</div>':'')+'</div>';
     }
     host.innerHTML=html;
     document.body.appendChild(host);
@@ -14420,7 +14468,11 @@ body[data-theme="nox"] #hb-cal .hb-tip b{color:#ffffff!important;}
     var db=document.getElementById('btn-dark');
     if(db) db.addEventListener('click',function(){ setTimeout(function(){ applyTheme((typeof S!=='undefined'&&S.theme)||'mono'); },60); });
     var tb=document.getElementById('btn-test-tx-anim');
-    if(tb) tb.addEventListener('click',function(){ playTxCompleteAnim(1280, false, 'スターバックス', 'JCBカードW'); });
+    if(tb) tb.addEventListener('click',function(){
+      var logoKeys=(typeof S!=='undefined'&&S.methodLogos)?Object.keys(S.methodLogos):[];
+      var sampleMethod=logoKeys.length?logoKeys[0]:'JCBカードW';
+      playTxCompleteAnim(1280, false, 'スターバックス', sampleMethod);
+    });
     // saveTxModalの成功（モーダルが閉じた）を検知してアニメーション再生
     if(typeof window.saveTxModal==='function'){
       var _origSave=window.saveTxModal;
