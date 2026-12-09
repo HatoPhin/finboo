@@ -3600,6 +3600,7 @@ async function sbSyncDownAll(){
   // Supabaseのsettingsから株価設定(marketCfg)を安全に取り込む（他設定は上書きしない）
   try{
     const {data:sRow}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
+    if(sRow&&sRow.data&&settingsLooksWiped(S,sRow.data)) sbRestoreWipedFrom(sRow.data);
     if(sRow&&sRow.data&&sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
       const cMkt=sRow.data.marketCfg;
       const cT=new Date((sRow.data.settingsUpdatedAt&&sRow.data.settingsUpdatedAt.bank)||0).getTime();
@@ -3689,6 +3690,15 @@ async function sbDeleteTransaction(id){
 async function sbSaveSettingsSnapshot(){
   if(!sbClient||!sbUser)return;
   if(!(await sbEnsureFreshSession()))return false;
+  // 空に近い設定でクラウドの正しい設定を潰さない（保存前にクラウドと照合）
+  try{
+    const {data:cur}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
+    if(cur&&cur.data&&settingsLooksWiped(S,cur.data)){
+      console.warn('sbSaveSettingsSnapshot: 設定が空に近いためアップロードを中止し、クラウドから復元します');
+      sbRestoreWipedFrom(cur.data);
+      return;
+    }
+  }catch(e){ console.warn('sbSaveSettingsSnapshot guard error:',e); return; }
   const {error}=await sbClient.from('settings').upsert({user_id:sbUser.id, data:S});
   if(error)console.error('sbSaveSettingsSnapshot error:',error);
 }
@@ -3746,6 +3756,15 @@ function sbStartRealtime(){
     .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:`user_id=eq.${sbUser.id}`},
       payload=>{
         if(payload.eventType!=='DELETE'&&payload.new&&payload.new.data){
+          // 空に近い設定が届いた場合は取り込まず、この端末の正しい設定でクラウドを戻す
+          if(settingsLooksWiped(payload.new.data,S)){
+            console.warn('realtime: 空に近い設定を受信したため取り込みを拒否しました');
+            settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
+            clearTimeout(saveSettings._sbTimer);
+            saveSettings._sbTimer=setTimeout(()=>sbSaveSettingsSnapshot(),1000);
+            return;
+          }
+          settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
           Object.assign(S,payload.new.data);
           localStorage.setItem(SETTINGS_KEY,JSON.stringify(payload.new.data));
           if(payload.new.data.marketCfg){ try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(payload.new.data.marketCfg));}catch(_){} }
@@ -4701,6 +4720,53 @@ function calcBonusPt(t){
 // ============================================================
 // ストレージ（設定は共通、取引データは月別）
 // ============================================================
+// ===== 設定の「空上書き」防止ガード =====
+// 設定が空に近いスナップショット（初期化された端末・古い版など）が、クラウド/他端末の正しい設定を上書きするのを防ぐ。
+var SETTINGS_GUARD_KEYS=['cardSettings','customMethods','customShopBrands','shopLogos','methodLogos','brandLogos','methodBrands','methodColors','methodPointRates','methodPointType','pointLogos','jcbPartnerShops','storePointRules','rpayRates','chargePairs','customCats'];
+var SETTINGS_WIPE_ALSO=['pointSettings','presentPointRates'];
+var SETTINGS_BACKUP_KEY='finboo_settings_backup';
+function _sgFilled(v){ if(v==null) return false; if(Array.isArray(v)) return v.length>0; if(typeof v==='object') return Object.keys(v).length>0; return !!v; }
+function _sgScore(cfg){ if(!cfg||typeof cfg!=='object') return 0; return SETTINGS_GUARD_KEYS.filter(k=>_sgFilled(cfg[k])).length; }
+// target が source に比べて「空に近い」か: source にあった保護項目が2つ以上、かつ半数以上 target で空になっている
+function settingsLooksWiped(target,source){
+  if(!source||typeof source!=='object') return false;
+  const filled=SETTINGS_GUARD_KEYS.filter(k=>_sgFilled(source[k]));
+  const emptied=filled.filter(k=>!_sgFilled(target&&target[k]));
+  return emptied.length>=2 && emptied.length*2>=filled.length;
+}
+// source の保護項目(＋ポイント設定)を target に書き戻す（source側が空の項目は触らない）
+function settingsGuardCopy(target,source){
+  SETTINGS_GUARD_KEYS.concat(SETTINGS_WIPE_ALSO).forEach(k=>{ if(_sgFilled(source[k])) target[k]=source[k]; });
+}
+// 上書きされる前の設定を1世代だけ退避。より内容の多い方を残す（空に近い状態で退避を潰さない）
+function settingsBackupFrom(raw){
+  try{
+    if(!raw) return;
+    const cfg=JSON.parse(raw); const sc=_sgScore(cfg); if(sc<2) return;
+    let oldScore=0;
+    try{ const old=JSON.parse(localStorage.getItem(SETTINGS_BACKUP_KEY)||'null'); if(old&&old.raw) oldScore=_sgScore(JSON.parse(old.raw)); }catch(e){}
+    if(sc>=oldScore) localStorage.setItem(SETTINGS_BACKUP_KEY,JSON.stringify({t:new Date().toISOString(),raw}));
+  }catch(e){}
+}
+// 退避した設定から手動で復元（コンソール: restoreSettingsBackup()）
+function restoreSettingsBackup(){
+  let b=null; try{ b=JSON.parse(localStorage.getItem(SETTINGS_BACKUP_KEY)||'null'); }catch(e){}
+  if(!b||!b.raw){ toast('退避された設定がありません','error'); return; }
+  if(!confirm('退避済みの設定（'+b.t+'）で現在の設定を置き換えます。よろしいですか？')) return;
+  localStorage.setItem(SETTINGS_KEY,b.raw);
+  load(); buildSelectors(); renderAll(); saveSettings();
+  toast('退避した設定から復元しました','success');
+}
+window.restoreSettingsBackup=restoreSettingsBackup;
+// クラウド側に正しい設定があり、この端末が空に近いとき: クラウドから書き戻す
+function sbRestoreWipedFrom(remote){
+  settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
+  settingsGuardCopy(S,remote);
+  saveSettings({auto:true});
+  try{ renderAll(); }catch(e){}
+  toast('この端末の設定が空だったため、クラウドの設定を取り込みました','info');
+}
+
 const SETTINGS_KEY='finboo_settings';
 function txKey_monthly(y,m){return`finboo_tx_${y}_${String(m).padStart(2,'0')}`;}
 
@@ -10652,6 +10718,8 @@ async function gdriveDownload(opts){
         meta[g]=new Date(Math.max(lt,ct)).toISOString();
       });
       merged.settingsUpdatedAt=meta;
+      // 空に近い設定で上書きしない: ローカル/クラウドのうち内容の多い方から保護項目を書き戻す
+      [localCfg,cloudCfg].sort((a,b)=>_sgScore(a)-_sgScore(b)).forEach(src=>{ if(settingsLooksWiped(merged,src)) settingsGuardCopy(merged,src); });
       ['fixedCostAutoLog','fixedCostDeletedIds','budgetOverToastLog'].forEach(k=>{
         merged[k]=Object.assign({}, cloudCfg[k]||{}, localCfg[k]||{});
       });
@@ -10659,6 +10727,7 @@ async function gdriveDownload(opts){
         merged.fixedCostItems=merged.fixedCostItems.filter(f=>f&&!merged.fixedCostDeletedIds[f.id]);
       }
       if(stableStringify(merged)!==stableStringify(localCfg)) mergedSomething=true;
+      settingsBackupFrom(localStorage.getItem('finboo_settings'));
       localStorage.setItem('finboo_settings', JSON.stringify(merged));
     }
     // 再読み込み（静かな同期では、差分があったときだけ再描画する）
