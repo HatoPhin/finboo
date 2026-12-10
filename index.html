@@ -7161,7 +7161,7 @@ function calcAssetTotals(){
 function recordAssetSnapshot(){
   const t=calcAssetTotals(); if(!t.any) return;
   S.assetHistory=S.assetHistory||[];
-  const d=ymdKey(new Date()), e={d,bank:t.bank,broker:t.broker,cardDebit:t.cardDebit||0};
+  const d=ymdKey(new Date()), e={d,bank:t.bank,broker:t.broker};
   const i=S.assetHistory.findIndex(x=>x.d===d);
   if(i>=0) S.assetHistory[i]=e; else S.assetHistory.push(e);
   S.assetHistory.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
@@ -7331,7 +7331,7 @@ function renderAssetChart(t){
   if(_assetChart){ try{_assetChart.destroy();}catch(_){} _assetChart=null; }
   const today=ymdKey(new Date());
   let pts=(S.assetHistory||[]).filter(p=>p.d!==today);
-  if(t.any) pts.push({d:today,bank:t.bank,broker:t.broker,cardDebit:t.cardDebit||0});
+  if(t.any) pts.push({d:today,bank:t.bank,broker:t.broker});
   if(_assetUI.range!=='all'){
     const mo={'1m':1,'3m':3,'1y':12}[_assetUI.range]||3, c=new Date(); c.setMonth(c.getMonth()-mo);
     const ck=ymdKey(c); const inRange=pts.filter(p=>p.d>=ck);
@@ -7346,7 +7346,7 @@ function renderAssetChart(t){
   const labels=pts.map(p=>{ const m=p.d.split('-'); return (+m[1])+'/'+(+m[2]); });
   const ds=(label,data,color,w,fill)=>({label,data,borderColor:color,backgroundColor:color+'22',borderWidth:w,pointRadius:pts.length>40?0:2.5,pointHoverRadius:4,tension:.25,fill:!!fill});
   _assetChart=new Chart(cv,{type:'line',
-    data:{labels,datasets:[ds('総資産',pts.map(p=>p.bank+p.broker-(p.cardDebit||0)),primary,2.4,true),ds('銀行',pts.map(p=>p.bank),'#4fae7f',1.4),ds('証券',pts.map(p=>p.broker),'#5b7c99',1.4)]},
+    data:{labels,datasets:[ds('総資産（銀行＋証券）',pts.map(p=>p.bank+p.broker),primary,2.4,true),ds('銀行',pts.map(p=>p.bank),'#4fae7f',1.4),ds('証券',pts.map(p=>p.broker),'#5b7c99',1.4)]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{labels:{boxWidth:10,boxHeight:10,color:txt,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+' '+bankYen(c.parsed.y)}}},
       scales:{x:{grid:{display:false},ticks:{color:txt,font:{size:10},maxTicksLimit:6}},y:{grid:{color:grid},ticks:{color:txt,font:{size:10},callback:v=>fmtMan(v)}}}}});
@@ -13427,10 +13427,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     var t; try{ t=calcAssetTotals(); }catch(e){ t={any:false,bank:0,broker:0}; }
     var today=ymdKey(new Date()), c=new Date(); c.setMonth(c.getMonth()-3); var ck=ymdKey(c);
     var all=(S.assetHistory||[]).filter(function(p){return p.d!==today;});
-    if(t.any) all.push({d:today,bank:t.bank,broker:t.broker,cardDebit:t.cardDebit||0});
+    if(t.any) all.push({d:today,bank:t.bank,broker:t.broker});
     var pts=all.filter(function(p){return p.d>=ck;}); var bf=all.filter(function(p){return p.d<ck;}).slice(-1); pts=bf.concat(pts);
     if(pts.length<2){ box.innerHTML='<div class="hb-msg">残高や評価額を更新するたびに記録され、2日分以上たまると推移が表示されます。</div>'; return; }
-    var vals=pts.map(function(p){return p.bank+p.broker-(p.cardDebit||0);}), mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), rg=(mx-mn)||Math.max(1,mx*.1);
+    var vals=pts.map(function(p){return p.bank+p.broker;}), mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), rg=(mx-mn)||Math.max(1,mx*.1);
     var W=Math.max(280,Math.round(box.clientWidth||320)),H=W>520?170:130,L=8,R=8,T=26,B=24, iw=W-L-R, ih=H-T-B;
     var xy=vals.map(function(v,i){ return [L+iw*i/(vals.length-1), T+ih*(1-(v-mn)/rg)]; });
     var line=xy.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' ');
