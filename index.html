@@ -22,25 +22,70 @@
 </script>
 <script>
 // ===== 閲覧専用モード（AIエージェント等の誤操作対策）: 保存・外部書き込みの下層ガード =====
+// ?readonly=1 または #readonly で開いたタブはURL固定ロックとなり、ページ内から解除不可
 (function(){
   var RK='finboo_readonly';
-  function ro(){ try{ return localStorage.getItem(RK)==='1'; }catch(e){ return false; } }
-  window.finbooRO=ro;
-  var P=Storage.prototype, setI=P.setItem, remI=P.removeItem, clr=P.clear;
-  function blocked(k){ return ro()&&typeof k==='string'&&/^finboo/i.test(k)&&k!==RK&&!/notify/i.test(k); }
+  var URL_RO=/(?:[?&]readonly=(?:1|true|yes)\b|#(?:.*&)?readonly\b)/i.test(location.search+location.hash);
+  var allowToggle=false;
+  var P=Storage.prototype, setI=P.setItem, remI=P.removeItem, clr=P.clear, getI=P.getItem;
+  function ro(){
+    if(URL_RO) return true;
+    try{ return getI.call(window.localStorage,RK)==='1'; }catch(e){ return false; }
+  }
+  try{
+    Object.defineProperty(window,'finbooRO',{value:ro,writable:false,configurable:false});
+    Object.defineProperty(window,'finbooUrlRO',{value:function(){return URL_RO;},writable:false,configurable:false});
+    Object.defineProperty(window,'_finbooSetRO',{value:function(on){
+      if(URL_RO) return false;
+      allowToggle=true;
+      try{ setI.call(window.localStorage,RK,on?'1':'0'); return true; }catch(e){ return false; }
+      finally{ allowToggle=false; }
+    },writable:false,configurable:false});
+  }catch(e){
+    window.finbooRO=ro;
+    window.finbooUrlRO=function(){return URL_RO;};
+    window._finbooSetRO=function(on){ if(URL_RO) return false; allowToggle=true; try{ setI.call(window.localStorage,RK,on?'1':'0'); return true; }catch(_){ return false; } finally{ allowToggle=false; } };
+  }
+  function blocked(k){
+    if(!ro()) return false;
+    if(k===RK) return URL_RO||!allowToggle;
+    return typeof k==='string'&&/^finboo/i.test(k)&&!/notify/i.test(k);
+  }
   var warned=false;
   function warn(){ if(warned) return; warned=true; setTimeout(function(){ warned=false; },4000); try{ if(typeof toast==='function') toast('🔒 閲覧専用モード中のため、変更は保存されません','error'); }catch(e){} }
-  P.setItem=function(k,v){ if(this===window.localStorage&&blocked(k)){ warn(); return; } return setI.apply(this,arguments); };
-  P.removeItem=function(k){ if(this===window.localStorage&&blocked(k)){ warn(); return; } return remI.apply(this,arguments); };
-  P.clear=function(){ if(this===window.localStorage&&ro()){ warn(); return; } return clr.apply(this,arguments); };
+  var safeSet=function(k,v){ if(this===window.localStorage&&blocked(k)){ warn(); return; } return setI.apply(this,arguments); };
+  var safeRem=function(k){ if(this===window.localStorage&&blocked(k)){ warn(); return; } return remI.apply(this,arguments); };
+  var safeClr=function(){ if(this===window.localStorage&&ro()){ warn(); return; } return clr.apply(this,arguments); };
+  try{
+    Object.defineProperty(P,'setItem',{value:safeSet,writable:false,configurable:false});
+    Object.defineProperty(P,'removeItem',{value:safeRem,writable:false,configurable:false});
+    Object.defineProperty(P,'clear',{value:safeClr,writable:false,configurable:false});
+  }catch(e){ P.setItem=safeSet; P.removeItem=safeRem; P.clear=safeClr; }
+  // 外部への書き込み系通信（GET/HEAD以外）を一律遮断
   var f=window.fetch;
-  if(f) window.fetch=function(u,o){
-    var m=((o&&o.method)||(u&&u.method)||'GET').toUpperCase(), url=String((u&&u.url)||u);
-    if(ro()&&m!=='GET'&&m!=='HEAD'&&/supabase\.co\/(rest|functions)|googleapis\.com\/(upload|drive)/.test(url)){
-      return Promise.resolve(new Response('{"error":"read-only mode"}',{status:403}));
-    }
-    return f.apply(this,arguments);
-  };
+  if(f){
+    var safeFetch=function(u,o){
+      var m=((o&&o.method)||(u&&u.method)||'GET').toUpperCase();
+      if(ro()&&m!=='GET'&&m!=='HEAD'){
+        warn();
+        return Promise.resolve(new Response('{"error":"read-only mode"}',{status:403,headers:{'Content-Type':'application/json'}}));
+      }
+      return f.apply(this,arguments);
+    };
+    try{ Object.defineProperty(window,'fetch',{value:safeFetch,writable:false,configurable:false}); }catch(e){ window.fetch=safeFetch; }
+  }
+  if(window.XMLHttpRequest){
+    var xOpen=XMLHttpRequest.prototype.open, xSend=XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open=function(m){ this._roMethod=String(m||'GET').toUpperCase(); return xOpen.apply(this,arguments); };
+    XMLHttpRequest.prototype.send=function(){
+      if(ro()&&this._roMethod&&this._roMethod!=='GET'&&this._roMethod!=='HEAD'){ warn(); try{this.abort();}catch(_){} return; }
+      return xSend.apply(this,arguments);
+    };
+  }
+  if(navigator&&typeof navigator.sendBeacon==='function'){
+    var origBeacon=navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon=function(){ if(ro()){ warn(); return false; } return origBeacon.apply(null,arguments); };
+  }
 })();
 </script>
 <title>Finboo</title>
@@ -12966,23 +13011,47 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script>
 // ===== 閲覧専用モード: 変更系操作のブロック・ロックボタン =====
 (function(){
-  var RK='finboo_readonly';
   function ro(){ return window.finbooRO&&window.finbooRO(); }
-  var names=['openAddModal','openEditModal','saveTxModal','deleteTx','bulkDeleteTx','toggleRecovered','deleteSelectedDups','resolveDup','parseCsvAndApply','parseTotalCsv','doSync',
-   'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog',
-   'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
-   'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','saveBudgetModal','toggleSchoolDay',
-   'gdriveSync','gdriveUpload','gdriveLogin','sbUpsertTransaction','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData','sbLogin','sbLogout',
-   'addStorePointRule','toggleStorePointType','removeStorePointRule','addMinorCat','removeMinorCat','addCustomMethod','removeCustomMethod','addChargePair','removeChargePair',
-   'addJcbPartnerShop','addJcbPartnerRate','removeJcbPartnerRate','removeJcbPartnerShop','saveJcbCampaign','addCustomShopBrand','removeMethodLogo','removePointLogo','removeShopLogo','removeBrandLogo','removeCat','syncFixedCostTransactions'];
-  var silent={brokerAutoScan:1,syncFixedCostTransactions:1,gdriveUpload:1,sbUpsertTransaction:1,sbDeleteTransaction:1,sbSaveSettingsSnapshot:1};
+  function isUrlRo(){ return window.finbooUrlRO&&window.finbooUrlRO(); }
+  function roMsg(){ return isUrlRo()?'🔒 閲覧専用モード（URL固定）のため操作できません':'🔒 閲覧専用モード中のため操作できません（右上の鍵で解除）'; }
+
+  // 決済登録・銀行・証券・設定・同期・保存系の全関数を漏れなくブロック
+  var names=[
+    'save','saveSettings','saveTx','saveTxModal','saveSyncTime','setTheme','bankTouch','recordAssetSnapshot',
+    'openAddModal','openEditModal','openBalanceModal','openBankModal','openBrokerModal','openBudgetModal','openCardSettingModal','openDupCheckModal','openFixedCostModal','openMarketModal','openRpayCashModal','openTransferModal',
+    'deleteTx','bulkDeleteTx','toggleRecovered','deleteSelectedDups','resolveDup','parseCsvAndApply','parseTotalCsv','doSync',
+    'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addPurposeAccount','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog','quickUpdateBankBalance','updateBankBalance','toggleBankEdit',
+    'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
+    'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
+    'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay',
+    'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData','sbLogin','sbLogout',
+    'addStorePointRule','toggleStorePointType','removeStorePointRule','addMinorCat','removeMinorCat','addCustomMethod','removeCustomMethod','addChargePair','removeChargePair','addEntry','addBrand','addSmtbRate','removeSmtbRate',
+    'addJcbPartnerShop','addJcbPartnerRate','removeJcbPartnerRate','removeJcbPartnerShop','saveJcbCampaign','addCustomShopBrand','removeMethodLogo','removePointLogo','removeShopLogo','removeBrandLogo','removeCat','syncFixedCostTransactions'
+  ];
+  var silent={save:1,saveSettings:1,saveSyncTime:1,bankTouch:1,recordAssetSnapshot:1,brokerAutoScan:1,syncFixedCostTransactions:1,gdriveUpload:1,sbUpsertTransaction:1,sbDeleteTransaction:1,sbSaveSettingsSnapshot:1};
   names.forEach(function(n){
     var fn=window[n]; if(typeof fn!=='function') return;
     window[n]=function(){
-      if(ro()){ if(!silent[n]) toast('🔒 閲覧専用モード中のため操作できません（右上の鍵で解除）','error'); return (n.indexOf('sb')===0||n.indexOf('gdrive')===0)?Promise.resolve(false):undefined; }
+      if(ro()){ if(!silent[n]) toast(roMsg(),'error'); return (n.indexOf('sb')===0||n.indexOf('gdrive')===0)?Promise.resolve(false):undefined; }
       return fn.apply(this,arguments);
     };
   });
+
+  // 編集・設定モーダル自体のオープンを遮断（閲覧系モーダルは許可）
+  var blockedModals={
+    'settings-modal-overlay':1,'tx-modal-overlay':1,'bank-modal-overlay':1,'broker-modal-overlay':1,
+    'budget-modal-overlay':1,'card-setting-modal-overlay':1,'fixed-cost-modal-overlay':1,
+    'rpay-cash-modal-overlay':1,'transfer-modal-overlay':1,'dup-check-modal-overlay':1,
+    'market-modal-overlay':1,'balance-modal-overlay':1
+  };
+  if(typeof window.showModal==='function'){
+    var origShowModal=window.showModal;
+    window.showModal=function(id){
+      if(ro()&&blockedModals[id]){ toast(roMsg(),'error'); return; }
+      return origShowModal.apply(this,arguments);
+    };
+  }
+
   // 初期化ボタン：閲覧専用中は不可。解除中でも「初期化」と手入力しないと実行できない
   var rb=document.getElementById('btn-reset');
   if(rb) rb.addEventListener('click',function(e){
@@ -12990,25 +13059,71 @@ document.addEventListener('DOMContentLoaded',()=>{
     var v=prompt('全データを初期状態に戻します。続けるには「初期化」と入力してください');
     if(v!=='初期化'){ e.stopImmediatePropagation(); e.preventDefault(); if(v!==null) toast('入力が違うため初期化しませんでした','error'); }
   },true);
-  // 入力欄の変更（スライダー等）も閲覧専用中は元に戻す
+
+  // DOMレベルで編集・設定・証券・決済登録操作をcapture段階で遮断
+  function isBlockedTarget(t){
+    if(!t||!t.closest) return false;
+    if(t.closest('#btn-ro')||t.closest('#btn-dark')||t.closest('#hdr-month')||t.closest('#ro-ignore')) return false;
+    if(t.closest('#btn-settings')||t.closest('#settings-modal-overlay')) return true;
+    if(t.closest('#pane-sync')){
+      // 設定タブ内では閲覧用アコーディオンの開閉(summary)以外はすべてブロック
+      if(t.closest('summary')) return false;
+      if(t.closest('button,input,select,textarea,label,[onclick]')) return true;
+    }
+    if(t.closest('#home-hero .hh-btn')||t.closest('#asset-hero .ah-btn')) return true;
+    if(t.closest('#ledger-modal-overlay')){
+      if(t.closest('input,select,textarea')||t.closest('button[onclick*="addLedgerTx"],button[onclick*="removeLedgerTx"],#ledger-kind-in,#ledger-kind-out')) return true;
+    }
+    if(t.matches&&t.matches('input[type="file"]')) return true;
+    return false;
+  }
+  document.addEventListener('click',function(e){
+    if(!ro()) return;
+    if(isBlockedTarget(e.target)){ e.stopImmediatePropagation(); e.preventDefault(); toast(roMsg(),'error'); }
+  },true);
+  document.addEventListener('submit',function(e){
+    if(!ro()) return;
+    e.stopImmediatePropagation(); e.preventDefault(); toast(roMsg(),'error');
+  },true);
   document.addEventListener('change',function(e){
     if(!ro()) return; var t=e.target; if(!t||t.closest('#ro-ignore')) return;
-    if(t.id==='slider-vprog'||t.id==='slider-seven'){ e.stopImmediatePropagation(); toast('🔒 閲覧専用モード中は変更できません','error'); }
+    if(t.id==='slider-vprog'||t.id==='slider-seven'||isBlockedTarget(t)){ e.stopImmediatePropagation(); e.preventDefault(); toast(roMsg(),'error'); }
   },true);
   document.addEventListener('input',function(e){
-    if(!ro()) return; var t=e.target; if(t&&(t.id==='slider-vprog'||t.id==='slider-seven')){ e.stopImmediatePropagation(); }
+    if(!ro()) return; var t=e.target;
+    if(t&&(t.id==='slider-vprog'||t.id==='slider-seven'||isBlockedTarget(t))){ e.stopImmediatePropagation(); e.preventDefault(); }
   },true);
-  // ロックボタン
+
+  // ロックボタン＆バナー
   var dark=document.getElementById('btn-dark');
   var btn=document.createElement('button'); btn.id='btn-ro'; btn.className='btn btn-ghost'; btn.style.cssText='padding:6px 8px;font-size:14px;'; btn.type='button';
   if(dark&&dark.parentNode) dark.parentNode.insertBefore(btn,dark);
   var bn=document.createElement('div'); bn.id='ro-banner';
-  bn.style.cssText='display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:9000;background:var(--amber,#c08a35);color:#fff;font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none;';
-  bn.textContent='🔒 閲覧専用モード（変更はできません）'; document.body.appendChild(bn);
-  function paint(){ var on=ro(); btn.textContent=on?'🔒':'🔓'; btn.title=on?'閲覧専用モード中（タップで解除）':'タップで閲覧専用モードにする'; btn.style.background=on?'var(--amber,#c08a35)':''; document.body.classList.toggle('ro-on',on); bn.style.display=on?'block':'none'; }
+  bn.style.cssText='display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:9000;background:var(--amber,#c08a35);color:#fff;font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none;white-space:nowrap;';
+  document.body.appendChild(bn);
+  function paint(){
+    var on=ro(), urlOn=isUrlRo();
+    btn.textContent=on?'🔒':'🔓';
+    btn.title=urlOn?'閲覧専用モード（URL固定・解除不可）':(on?'閲覧専用モード中（タップで解除）':'タップで閲覧専用モードにする');
+    btn.style.background=on?'var(--amber,#c08a35)':'';
+    document.body.classList.toggle('ro-on',on);
+    document.body.classList.toggle('ro-url',urlOn);
+    bn.textContent=urlOn?'🔒 閲覧専用モード（URL固定・変更不可）':'🔒 閲覧専用モード（変更はできません）';
+    bn.style.display=on?'block':'none';
+  }
   btn.addEventListener('click',function(){
-    if(ro()){ if(!confirm('閲覧専用モードを解除しますか？（解除すると編集・削除・初期化ができるようになります）')) return; try{localStorage.setItem(RK,'0');}catch(e){} toast('閲覧専用モードを解除しました','success'); }
-    else{ try{localStorage.setItem(RK,'1');}catch(e){} toast('🔒 閲覧専用モードにしました','success'); }
+    if(isUrlRo()){
+      toast('🔒 URL閲覧専用モード（?readonly=1）のため、このタブからは解除できません','error');
+      return;
+    }
+    if(ro()){
+      if(!confirm('閲覧専用モードを解除しますか？（解除すると編集・削除・初期化ができるようになります）')) return;
+      if(window._finbooSetRO) window._finbooSetRO(false);
+      toast('閲覧専用モードを解除しました','success');
+    }else{
+      if(window._finbooSetRO) window._finbooSetRO(true);
+      toast('🔒 閲覧専用モードにしました（?readonly=1 付きのURLなら解除不可にできます）','success');
+    }
     paint();
   });
   paint();
@@ -14733,6 +14848,27 @@ body[data-theme="nothing"] .ab-debit{border:1px dashed var(--border);}
 body[data-theme="nothing"] .ab-debit-amt,body[data-theme="nothing"] .ab-debit-sum b{font-family:'DotGothic16','Space Mono',monospace;}
 body[data-theme="obsidian"] .ab-debit{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.10);}
 body[data-theme="nox"] .ab-debit{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
+
+/* ===== 閲覧専用モード時：設定・編集系UIの明確な無効化 ===== */
+body.ro-on #btn-settings{opacity:.35!important;}
+body.ro-on #home-hero .hh-btn,
+body.ro-on #asset-hero .ah-btn{opacity:.38!important;cursor:not-allowed!important;}
+body.ro-on #pane-sync button,
+body.ro-on #pane-sync input,
+body.ro-on #pane-sync select,
+body.ro-on #pane-sync textarea{opacity:.42!important;cursor:not-allowed!important;}
+body.ro-on #pane-sync::before{
+  content:'🔒 閲覧専用モード中のため、設定・同期・データの変更はできません';
+  display:block;padding:10px 14px;margin-bottom:12px;border-radius:14px;
+  background:var(--amber-light);color:var(--amber);font-size:12px;font-weight:700;
+  border:1px solid color-mix(in srgb,var(--amber) 35%,transparent);
+}
+body.ro-on #ledger-modal-overlay input,
+body.ro-on #ledger-modal-overlay select,
+body.ro-on #ledger-modal-overlay #ledger-kind-in,
+body.ro-on #ledger-modal-overlay #ledger-kind-out,
+body.ro-on #ledger-modal-overlay button[onclick*="addLedgerTx"],
+body.ro-on #ledger-modal-overlay button[onclick*="removeLedgerTx"]{opacity:.35!important;pointer-events:none!important;}
 </style>
 <script id="finboo-themes-script">
 (function(){
@@ -14784,6 +14920,10 @@ body[data-theme="nox"] .ab-debit{backdrop-filter:blur(12px);-webkit-backdrop-fil
   }
 
   function setTheme(id){
+    if(window.finbooRO&&window.finbooRO()){
+      if(typeof toast==='function') toast('🔒 閲覧専用モード中のためテーマを変更できません','error');
+      return;
+    }
     var tid=VALID.indexOf(id)>=0?id:'mono';
     if(typeof S!=='undefined') S.theme=tid;
     applyTheme(tid);
