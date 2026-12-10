@@ -7171,6 +7171,26 @@ let _assetChart=null;
 function setAssetRange(r){ _assetUI.range=r; renderAssets(); }
 function fmtMan(n){ const a=Math.abs(n); return (n<0?'−':'')+(a>=10000?(Math.round(a/1000)/10)+'万':a.toLocaleString()); }
 
+// 資産タブの銀行口座に「カード引き落とし予定」を表示（ホームの引き落とし判定と同じ calcBankForecast を使用）
+function assetBankDebitHtml(a){
+  try{
+    if(!a) return '';
+    const f=calcBankForecast(a);
+    const debits=(f.rows||[]).filter(e=>e.type==='debit');
+    if(!debits.length) return '';
+    const today=bankDateOnly(new Date());
+    const total=debits.reduce((s,e)=>s+e.amount,0);
+    const short=f.status==='short';
+    const tone=short?'var(--red)':'var(--green)';
+    const toneBg=short?'var(--red-light)':'var(--green-light)';
+    const rows=debits.slice(0,3).map(e=>{
+      const passed=e.date<today;
+      return `<div class="ab-debit-row"><span class="ab-debit-date">${bankFmtMD(e.date)}</span><span class="ab-debit-name">${bankEsc(e.label)}${e.partial?'<em>利用中</em>':''}${passed?'<em>日付経過</em>':''}</span><span class="ab-debit-amt">−${bankYen(e.amount).replace('−','')}</span></div><div class="ab-debit-after">${e.short?`<b style="color:var(--red);">⚠ ${bankYen(e.short)} 不足</b>`:`引き落とし後 残 ${bankYen(e.after)}`}</div>`;
+    }).join('');
+    const more=debits.length>3?`<div class="ab-debit-after">ほか${debits.length-3}件</div>`:'';
+    return `<div class="ab-debit"><div class="ab-debit-head"><span class="ab-debit-tag" style="color:${tone};background:${toneBg};">${short?'⚠ 残高不足の見込み':'✓ 引き落とせます'}</span><span class="ab-debit-sum">カード引き落とし予定 <b>−${bankYen(total).replace('−','')}</b></span></div>${rows}${more}</div>`;
+  }catch(e){ return ''; }
+}
 function renderAssets(){
   const box=document.getElementById('asset-summary'); if(!box) return;
   (S.brokerAccounts||[]).forEach(syncBrokerValue);
@@ -7222,10 +7242,10 @@ function renderAssets(){
   const accs=S.bankAccounts||[];
   const bl=document.getElementById('asset-bank-list');
   if(bl){
-    const bankRowHtml=a=>`<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:12px;">
+    const bankRowHtml=a=>`<div class="ab-card" style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;"><div style="display:flex;align-items:center;gap:8px;">
       <span class="pt-ico" style="width:40px;height:40px;border-radius:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg></span><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);">${bankEsc(a.name)}</div><div style="font-size:9.5px;color:var(--text3);">${a.balanceUpdatedAt?bankFmtMD(new Date(a.balanceUpdatedAt))+'時点':'残高未入力'}</div></div>
       <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);">${a.balance==null?'未入力':bankYen(a.balance)}</div>
-      <button type="button" class="btn btn-ghost" onclick="openLedger('${bankEsc(a.id)}')" style="font-size:10.5px;">明細</button></div>`;
+      <button type="button" class="btn btn-ghost" onclick="openLedger('${bankEsc(a.id)}')" style="font-size:10.5px;">明細</button></div>${assetBankDebitHtml(a)}</div>`;
     const grp=getSmtbGroupMeta(accs);
     if(!accs.length){
       bl.innerHTML='<div style="font-size:11px;color:var(--text3);padding:6px 0;">口座がありません。「口座・給料」から追加してください。</div>';
@@ -7269,6 +7289,7 @@ function renderAssets(){
           <div class="bank-grp-total" style="text-align:right;flex:none;">${grp.normalSumTxt}</div>
         </div>
         ${hybHtml}
+        ${assetBankDebitHtml(grp.normalAccs.find(a=>(S.cardSettings||[]).some(cs=>!isDebitMethod(cs.method)&&cs.bankAccountId===a.id))||grp.normalAccs[0]||grp.smtbAccs[0])}
         <details class="bank-grp-details">
           <summary>
             <span>口座別の残高を見る（${grp.orderedSubs.length}口座）</span>
@@ -14695,6 +14716,23 @@ body[data-theme]:not([data-theme="mono"]) #ai-chat-open-btn{
   background:var(--primary)!important;border-color:var(--primary)!important;color:var(--primary-text)!important;border-radius:999px!important;
 }
 body[data-theme="obsidian"] #ai-chat-open-btn{background:#ffffff!important;color:#0b0c0f!important;}
+
+/* ===== 資産タブ：銀行口座のカード引き落とし予定（全テーマ共通・テーマ変数に追従） ===== */
+.ab-debit{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--border2);display:flex;flex-direction:column;gap:2px;}
+.ab-debit-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;}
+.ab-debit-tag{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;}
+.ab-debit-sum{font-size:10.5px;color:var(--text3);}
+.ab-debit-sum b{font-family:'Figtree','Noto Sans JP',sans-serif;font-size:13px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;margin-left:2px;}
+.ab-debit-row{display:flex;align-items:center;gap:8px;font-size:11.5px;margin-top:4px;}
+.ab-debit-date{font-family:monospace;color:var(--text3);min-width:34px;}
+.ab-debit-name{flex:1;min-width:0;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ab-debit-name em{font-style:normal;font-size:9px;color:var(--text3);margin-left:5px;padding:1px 6px;border-radius:999px;background:var(--card2);}
+.ab-debit-amt{font-family:'Figtree','Noto Sans JP',sans-serif;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;}
+.ab-debit-after{font-size:10px;color:var(--text3);padding-left:42px;}
+body[data-theme="nothing"] .ab-debit{border:1px dashed var(--border);}
+body[data-theme="nothing"] .ab-debit-amt,body[data-theme="nothing"] .ab-debit-sum b{font-family:'DotGothic16','Space Mono',monospace;}
+body[data-theme="obsidian"] .ab-debit{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.10);}
+body[data-theme="nox"] .ab-debit{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 </style>
 <script id="finboo-themes-script">
 (function(){
