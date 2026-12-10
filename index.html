@@ -7179,12 +7179,31 @@ function renderAssets(){
   const showPendingBar=t.pending>0&&t.includePending;
   const gross=t.bank+t.broker+(showPendingBar?t.pending:0);
   const pct=v=>gross>0?Math.round(v/gross*100):0;
-  const tagBase=showPendingBar?'銀行＋証券＋反映待ち':'銀行＋証券';
-  const tagText=!t.any?'未入力':(t.cardDebit>0?tagBase+' − クレカ予定':tagBase);
+  const hasCardDebit=t.any&&t.cardDebit>0;
+  const chipText=hasCardDebit?'実質総資産':'総資産';
+  const tagText=!t.any?'未入力':(hasCardDebit?'クレカ引き落とし予定を控除済み':(showPendingBar?'銀行＋証券＋反映待ち':'銀行＋証券'));
+  const formulaHtml=hasCardDebit?`
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0 8px;font-size:11.5px;color:var(--text2);font-variant-numeric:tabular-nums;">
+      <span>保有合計 <b style="color:var(--text);font-family:monospace;">${bankYen(gross)}</b></span>
+      <span style="color:var(--text3);">−</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--red-light);color:var(--red);font-weight:700;">クレカ予定 <span style="font-family:monospace;">${bankYen(t.cardDebit)}</span></span>
+    </div>`:'';
+  const debitStripHtml=hasCardDebit?`
+    <div style="margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--red-light);border:1px solid color-mix(in srgb,var(--red) 28%,transparent);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--red);flex:none;"></span>
+        <div style="min-width:0;">
+          <div style="font-size:11.5px;font-weight:700;color:var(--text);line-height:1.3;">クレカ引き落とし予定（控除）</div>
+          <div style="font-size:10px;color:var(--text3);line-height:1.3;">残高更新後に引き落とされる未決済分</div>
+        </div>
+      </div>
+      <b style="font-family:'Figtree','Noto Sans JP',monospace;font-size:15px;font-weight:700;color:var(--red);white-space:nowrap;">−${bankYen(t.cardDebit).replace('−','')}</b>
+    </div>`:'';
   box.innerHTML=`
-    <div class="ah-top"><span class="ah-chip">総資産</span><span class="ah-tag">${tagText}</span></div>
+    <div class="ah-top"><span class="ah-chip">${chipText}</span><span class="ah-tag">${tagText}</span></div>
     <div class="ah-main">
       <div class="ah-num ah-total">${t.any?bankYen(t.total):'未入力'}</div>
+      ${formulaHtml}
       <div class="ah-bar"><i style="width:${pct(t.bank)}%;background:var(--accent);"></i><i style="width:${pct(t.broker)}%;background:rgba(255,255,255,.6);"></i>${showPendingBar?`<i class="ah-bar-pending" style="width:${pct(t.pending)}%;"></i>`:''}</div>
       <div class="ah-gain">証券の含み損益 ${gainHtml}</div>
     </div>
@@ -7192,8 +7211,8 @@ function renderAssets(){
       <div class="ah-tile"><span class="ah-dot" style="background:var(--accent);"></span><span class="ah-tl">銀行 ${pct(t.bank)}%</span><b>${bankYen(t.bank)}</b></div>
       <div class="ah-tile"><span class="ah-dot" style="background:rgba(255,255,255,.6);"></span><span class="ah-tl">証券 ${pct(t.broker)}%</span><b>${bankYen(t.broker)}</b></div>
       ${t.pending>0?`<div class="ah-tile"><span class="ah-dot ah-dot-pending"></span><span class="ah-tl">反映待ち ${t.includePending?(pct(t.pending)+'%'):'集計外'}</span><b>${bankYen(t.pending)}</b></div>`:''}
-      ${t.cardDebit>0?`<div class="ah-tile"><span class="ah-dot" style="background:var(--red);"></span><span class="ah-tl">クレカ予定</span><b style="color:var(--red);">−${bankYen(t.cardDebit).replace('−','')}</b></div>`:''}
-    </div>`;
+    </div>
+    ${debitStripHtml}`;
   renderAssetPending();
   if(box._lastTotal!==t.total){ box._lastTotal=t.total; fbCountUp(box.querySelector('.ah-total')); }
   const rb=document.getElementById('asset-range');
@@ -7330,8 +7349,9 @@ function renderAssetChart(t){
   const cv=document.getElementById('asset-chart'), msg=document.getElementById('asset-chart-msg'); if(!cv||!msg) return;
   if(_assetChart){ try{_assetChart.destroy();}catch(_){} _assetChart=null; }
   const today=ymdKey(new Date());
-  let pts=(S.assetHistory||[]).filter(p=>p.d!==today);
+  let pts=(S.assetHistory||[]).filter(p=>p&&p.d&&p.d!==today);
   if(t.any) pts.push({d:today,bank:t.bank,broker:t.broker});
+  pts.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   if(_assetUI.range!=='all'){
     const mo={'1m':1,'3m':3,'1y':12}[_assetUI.range]||3, c=new Date(); c.setMonth(c.getMonth()-mo);
     const ck=ymdKey(c); const inRange=pts.filter(p=>p.d>=ck);
@@ -13426,11 +13446,13 @@ document.addEventListener('DOMContentLoaded',()=>{
     var box=$('hb-asset-body'); if(!box)return;
     var t; try{ t=calcAssetTotals(); }catch(e){ t={any:false,bank:0,broker:0}; }
     var today=ymdKey(new Date()), c=new Date(); c.setMonth(c.getMonth()-3); var ck=ymdKey(c);
-    var all=(S.assetHistory||[]).filter(function(p){return p.d!==today;});
+    var all=(S.assetHistory||[]).filter(function(p){return p&&p.d&&p.d!==today;});
     if(t.any) all.push({d:today,bank:t.bank,broker:t.broker});
+    all.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0;});
     var pts=all.filter(function(p){return p.d>=ck;}); var bf=all.filter(function(p){return p.d<ck;}).slice(-1); pts=bf.concat(pts);
     if(pts.length<2){ box.innerHTML='<div class="hb-msg">残高や評価額を更新するたびに記録され、2日分以上たまると推移が表示されます。</div>'; return; }
-    var vals=pts.map(function(p){return p.bank+p.broker;}), mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), rg=(mx-mn)||Math.max(1,mx*.1);
+    var vals=pts.map(function(p){return (p.bank||0)+(p.broker||0);}), rawMn=Math.min.apply(null,vals), rawMx=Math.max.apply(null,vals);
+    var span=(rawMx-rawMn)||Math.max(1,rawMx*.1), pad=Math.max(span*.18,rawMx*.015), mn=Math.max(0,rawMn-pad), mx=rawMx+pad, rg=(mx-mn)||1;
     var W=Math.max(280,Math.round(box.clientWidth||320)),H=W>520?170:130,L=8,R=8,T=26,B=24, iw=W-L-R, ih=H-T-B;
     var xy=vals.map(function(v,i){ return [L+iw*i/(vals.length-1), T+ih*(1-(v-mn)/rg)]; });
     var line=xy.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' ');
@@ -13839,9 +13861,23 @@ body.dark .hb-d.has{background:var(--card2);}
    非Monoテーマ共通ベース（Monoの鋭角4px・黒細線リークを綺麗にリセット）
    ===================================================================== */
 body[data-theme]:not([data-theme="mono"]) header{
-  backdrop-filter:blur(18px) saturate(150%)!important;
-  -webkit-backdrop-filter:blur(18px) saturate(150%)!important;
   border-bottom:1px solid var(--border2)!important;
+}
+/* ※タブレット/PC幅ではロゴが position:fixed のため、header に backdrop-filter を付けると
+   fixed の基準が header になりロゴがズレる。スマホ幅のみ適用する */
+@media (max-width:767px){
+  body[data-theme]:not([data-theme="mono"]) header{
+    backdrop-filter:blur(18px) saturate(150%)!important;
+    -webkit-backdrop-filter:blur(18px) saturate(150%)!important;
+  }
+}
+@media (min-width:768px){
+  body[data-theme]:not([data-theme="mono"]) header{
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+    transform:none!important;
+    filter:none!important;
+  }
 }
 body[data-theme]:not([data-theme="mono"]) #hdr-month > div{
   border-radius:999px!important;
@@ -14442,8 +14478,10 @@ body[data-theme="nox"] #hb-arc-v{stroke:var(--primary)!important;}
 /* =====================================================================
    テーマ別レイアウト・ウィジェット配置の差別化
    ===================================================================== */
-body[data-theme]:not([data-theme="mono"]) #pane-dashboard.active{
-  display:flex;flex-direction:column;gap:16px;
+@media (max-width:899px){
+  body[data-theme]:not([data-theme="mono"]) #pane-dashboard.active{
+    display:flex;flex-direction:column;gap:16px;
+  }
 }
 body[data-theme]:not([data-theme="mono"]) #pane-dashboard.active > * + *{
   margin-top:0!important;
@@ -14611,6 +14649,52 @@ body[data-theme="nox"] #hb-cal .hb-tip b{color:#ffffff!important;}
 .fx-nox{position:relative;background:rgba(20,24,32,.84);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:26px;padding:18px 26px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 18px 44px rgba(0,0,0,.38);}
 .fx-nox-ring{position:relative;width:48px;height:48px;border-radius:50%;background:#e86a33;display:flex;align-items:center;justify-content:center;}
 .fx-nox-ring::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid #e86a33;animation:fxRipple .75s ease-out forwards;}
+
+/* =====================================================================
+   Mono由来の角ばり(2px/4px/0)・白チップが非Monoテーマに漏れる問題の一括リセット
+   ===================================================================== */
+body[data-theme]:not([data-theme="mono"]).dark{
+  --red-light:rgba(239,68,68,.16); --green-light:rgba(34,197,94,.16); --amber-light:rgba(245,158,11,.16);
+}
+body[data-theme="obsidian"]{--red-light:rgba(251,113,133,.16); --green-light:rgba(74,222,128,.14);}
+body[data-theme]:not([data-theme="mono"]) #home-hero .hh-month,
+body[data-theme]:not([data-theme="mono"]) #home-hero .hh-tag,
+body[data-theme]:not([data-theme="mono"]) #pt-hero .ph-chip,
+body[data-theme]:not([data-theme="mono"]) #pt-hero .ph-tag,
+body[data-theme]:not([data-theme="mono"]) #asset-hero .ah-chip,
+body[data-theme]:not([data-theme="mono"]) #asset-hero .ah-tag,
+body[data-theme]:not([data-theme="mono"]) .hb-more,
+body[data-theme]:not([data-theme="mono"]) .hb-more.hb-more-t,
+body[data-theme]:not([data-theme="mono"]) #btn-pdf-cal,
+body[data-theme]:not([data-theme="mono"]) #tx-type-expense,
+body[data-theme]:not([data-theme="mono"]) #tx-type-income,
+body[data-theme]:not([data-theme="mono"]) #ledger-kind-in,
+body[data-theme]:not([data-theme="mono"]) #ledger-kind-out{
+  border-radius:999px!important;
+}
+body[data-theme]:not([data-theme="mono"]) #pt-hero .ph-tile,
+body[data-theme]:not([data-theme="mono"]) #asset-hero .ah-tile,
+body[data-theme]:not([data-theme="mono"]) .hb-tip{
+  border-radius:14px!important;
+}
+body[data-theme]:not([data-theme="mono"]) .hb-d{border-radius:50%!important;}
+body[data-theme]:not([data-theme="mono"]) #asset-hero .ah-dot{border-radius:50%!important;}
+body[data-theme]:not([data-theme="mono"]) #pt-hero .ph-chip,
+body[data-theme]:not([data-theme="mono"]) #asset-hero .ah-chip,
+body[data-theme]:not([data-theme="mono"]) #asset-hero .ah-tag{
+  background:var(--primary-light)!important;color:var(--primary)!important;
+  border:1px solid var(--primary-border)!important;
+}
+body[data-theme="obsidian"] #pt-hero .ph-chip,
+body[data-theme="obsidian"] #asset-hero .ah-chip,
+body[data-theme="obsidian"] #asset-hero .ah-tag{color:#f6f7fa!important;background:rgba(255,255,255,.12)!important;border-color:rgba(255,255,255,.16)!important;}
+body[data-theme="nothing"] #pt-hero .ph-chip,
+body[data-theme="nothing"] #asset-hero .ah-chip{background:var(--primary)!important;color:#fff!important;}
+body[data-theme]:not([data-theme="mono"]) #pane-assets > div:not(#asset-hero){border-radius:24px!important;}
+body[data-theme]:not([data-theme="mono"]) #ai-chat-open-btn{
+  background:var(--primary)!important;border-color:var(--primary)!important;color:var(--primary-text)!important;border-radius:999px!important;
+}
+body[data-theme="obsidian"] #ai-chat-open-btn{background:#ffffff!important;color:#0b0c0f!important;}
 </style>
 <script id="finboo-themes-script">
 (function(){
