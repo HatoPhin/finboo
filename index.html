@@ -7433,14 +7433,14 @@ function renderAssets(){
     const dispVal=(b.value==null&&!spJpy)?null:((b.value||0)+spJpy);
     const hyRow=hy?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">購入余力（円貨）</div><div style="font-size:9.5px;color:var(--text3);">SBIハイブリッド預金（残高は銀行側で計上済み・評価額には含めません）</div></span><span style="font-family:monospace;font-weight:700;">${hy.balance==null?'未入力':bankYen(hy.balance)}</span></div>`:'';
     const usdRow=(usdAmt!=null||isSbi)?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">米ドル預り金（外貨建購入余力）</div><div style="font-size:9.5px;color:var(--text3);">評価額・総資産に含む（${rateLabel}）</div></span><span style="font-family:monospace;text-align:right;">${usdAmt==null?'<span style="color:var(--text3);">未入力</span>':`<div style="font-weight:700;color:var(--text);">${bankUsd(usdAmt)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(usdToJpy(usdAmt))}</div>`}</span></div>`:'';
-    const spRow=spList.length?`<div style="padding:7px 9px;margin-top:7px;border-radius:10px;background:var(--card);border:1px dashed var(--amber,var(--border));display:flex;flex-direction:column;gap:6px;">
+    const spRow=spList.length?`<div class="bk-sell-pend">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
         <span style="font-size:10.5px;font-weight:700;color:var(--amber,var(--text));">預り金（米国株売却・買付余力反映待ち）</span>
         <span style="font-size:9.5px;color:var(--text3);">総資産に計上済</span>
       </div>
       ${spList.map(p=>{
-        const amtHtml=p.currency==='USD'?`<div style="font-weight:700;color:var(--text);">${bankUsd(p.amount)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(usdToJpy(p.amount))}</div>`:`<div style="font-weight:700;color:var(--text);">${bankYen(p.amount)}</div>`;
-        return `<div style="display:flex;align-items:center;gap:6px;font-size:10px;padding-top:5px;border-top:1px solid var(--border2);">
+        const amtHtml=p.currency==='USD'?`<div class="bk-sp-amt">${bankUsd(p.amount)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(usdToJpy(p.amount))}</div>`:`<div class="bk-sp-amt">${bankYen(p.amount)}</div>`;
+        return `<div class="bk-sell-pend-row">
           <div style="flex:1;min-width:0;">
             <div style="font-weight:600;color:var(--text);">${bankEsc(p.label||'米国株式')}</div>
             <div style="color:var(--text3);">売却 ${bankEsc(p.sellDate)} → 余力反映 ${bankEsc(p.reflectDate)}</div>
@@ -13857,11 +13857,11 @@ function openBankAutoModal(){
     const accTxt=r.kind==='transfer'?`${bankEsc(nm(r.accountId))} → ${bankEsc(nm(r.toAccountId))}`:bankEsc(nm(r.accountId));
     const dayTxt=r.day>=31?'月末':`${r.day}日`;
     const on=r.enabled!==false;
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:12px;background:var(--card2);border:1px solid var(--border);opacity:${on?1:.55};">
+    return `<div class="ba-rule-card" style="opacity:${on?1:.55};">
       <div style="flex:1;min-width:0;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--card);color:${kindColor[r.kind]||'var(--text)'};border:1px solid var(--border);">${kindLabel[r.kind]||r.kind}</span>
-          <span style="font-size:11.5px;font-weight:700;color:var(--text);">毎月${dayTxt}　${bankYen(r.amount)}</span>
+          <span class="ba-rule-tag" style="color:${kindColor[r.kind]||'var(--text)'};">${kindLabel[r.kind]||r.kind}</span>
+          <span class="ba-rule-amt">毎月${dayTxt}　${bankYen(r.amount)}</span>
         </div>
         <div style="font-size:10.5px;color:var(--text2);margin-top:3px;">${accTxt}${r.memo?'　'+bankEsc(r.memo):''}</div>
         <div style="font-size:9.5px;color:var(--text3);margin-top:1px;">開始日: ${bankEsc(r.startDate)}</div>
@@ -15180,6 +15180,20 @@ body[data-theme="nothing"] .ab-debit{border:1px dashed var(--border);}
 body[data-theme="nothing"] .ab-debit-amt,body[data-theme="nothing"] .ab-debit-sum b{font-family:'DotGothic16','Space Mono',monospace;}
 body[data-theme="obsidian"] .ab-debit{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.10);}
 body[data-theme="nox"] .ab-debit{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
+
+/* ===== 米国株売却・預り金 ＆ 定額自動入出金ルール（全テーマ変数に追従） ===== */
+.bk-sell-pend{margin-top:8px;padding:8px 10px;border-radius:14px;background:var(--card);border:1px dashed var(--amber,var(--border));display:flex;flex-direction:column;gap:6px;}
+.bk-sell-pend-row{display:flex;align-items:center;gap:6px;font-size:10px;padding-top:6px;border-top:1px solid var(--border2);}
+.bk-sp-amt{font-weight:700;color:var(--text);}
+.ba-rule-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--border);}
+.ba-rule-tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--card);border:1px solid var(--border);}
+.ba-rule-amt{font-size:11.5px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;}
+body[data-theme="mono"] .bk-sell-pend,body[data-theme="mono"] .ba-rule-card{border-radius:4px;}
+body[data-theme="mono"] .ba-rule-tag{border-radius:2px;}
+body[data-theme="nothing"] .bk-sell-pend,body[data-theme="nothing"] .ba-rule-card{border:1px dashed var(--border);border-radius:16px;}
+body[data-theme="nothing"] .bk-sp-amt,body[data-theme="nothing"] .ba-rule-amt{font-family:'DotGothic16','Space Mono',monospace;}
+body[data-theme="obsidian"] .bk-sell-pend,body[data-theme="obsidian"] .ba-rule-card{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12);}
+body[data-theme="nox"] .bk-sell-pend,body[data-theme="nox"] .ba-rule-card{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 
 /* ===== 閲覧専用モード時：設定・編集系UIの明確な無効化 ===== */
 body.ro-on #btn-settings{opacity:.35!important;}
