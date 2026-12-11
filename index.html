@@ -2197,31 +2197,59 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
 <!-- ======= Gemini ======= -->
 <div id="pane-ai" class="tab-pane space-y-6">
-  <div class="card p-5 sm:p-8" style="background:var(--primary-light);">
-    <div class="max-w-3xl space-y-4">
-      <div class="mn-tab-hero mn-tab-hero-inline">
-        <div class="mn-tab-hero-text">
-          <div style="font-size:10px;font-weight:700;color:var(--primary);letter-spacing:.06em;text-transform:uppercase;">Gemini AI Integration</div>
-          <div style="font-size:20px;font-weight:700;color:var(--text);margin-top:4px;">Gemini財政・ポイント最適化コンサル</div>
-          <div style="font-size:11px;color:var(--text2);margin-top:4px;line-height:1.6;">U25特約シミュレーション結果を反映した特製分析プロンプトを自動生成しました。</div>
+  <div class="card ai-studio">
+    <div class="ai-studio-inner">
+      <div class="ai-studio-hero">
+        <div class="ai-studio-hero-body">
+          <span class="ai-kicker">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+            GEMINI AI ANALYST
+          </span>
+          <h2 class="ai-studio-title">AI家計・ポイント最適化コンサル</h2>
+          <p class="ai-studio-desc">毎月の収支・カテゴリ構成・ポイント還元データをもとに、AIが家計の改善ポイントを分析します。チャットで直接相談するか、自動生成プロンプトをGeminiへ貼り付けて使えます。</p>
+          <div class="ai-studio-acts">
+            <button type="button" class="btn btn-primary ai-act-main" onclick="openAiChatModal()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="margin-right:5px;vertical-align:-2px;"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>AIチャットで直接相談
+            </button>
+            <button id="btn-copy-prompt" type="button" class="btn btn-ghost ai-act-sub">プロンプトをコピー</button>
+          </div>
         </div>
-        <div class="mn-tab-hero-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <div class="mn-tab-hero-illu ai-studio-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M8 98H172"/>
-          <!-- チャット吹き出し -->
           <path d="M24 26h74a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H54l-14 12v-12H24a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4z"/>
           <path d="M36 42h44M36 54h30"/>
-          <!-- スパークル（AI） -->
           <path d="M138 22c0 16 4 20 20 20-16 0-20 4-20 20 0-16-4-20-20-20 16 0 20-4 20-20z"/>
-          <!-- ルーペ -->
           <circle cx="134" cy="78" r="12"/>
           <path d="M143 87l10 10"/>
         </svg></div>
       </div>
-      <div class="space-y-4">
-        <div class="card p-4">
-          <textarea id="gemini-prompt" readonly rows="10" style="width:100%;font-size:10px;font-family:monospace;color:var(--text2);background:transparent;border:none;resize:none;line-height:1.6;"></textarea>
+
+      <div class="ai-section-lbl">ワンタップ家計分析（AIチャットへ送信）</div>
+      <div class="ai-presets">
+        <button type="button" class="ai-preset-btn" onclick="quickAskAi('今月の支出を分析して、ムダ遣いや見直せるポイントを3つ教えてください')">
+          <span class="ai-preset-ttl">ムダ遣いチェック</span>
+          <span class="ai-preset-sub">今月の支出から改善点3つ</span>
+        </button>
+        <button type="button" class="ai-preset-btn" onclick="quickAskAi('今月の食費の内訳（外食・コンビニ・大学昼食など）を分析して節約のコツを教えてください')">
+          <span class="ai-preset-ttl">食費の傾向分析</span>
+          <span class="ai-preset-sub">内訳とムリのない節約案</span>
+        </button>
+        <button type="button" class="ai-preset-btn" onclick="quickAskAi('現在の決済手段の使い分けを見て、ポイント還元率をさらに上げる具体的な提案をしてください')">
+          <span class="ai-preset-ttl">ポイント還元最適化</span>
+          <span class="ai-preset-sub">カードの使い分け見直し</span>
+        </button>
+        <button type="button" class="ai-preset-btn" onclick="quickAskAi('今月の収支ペースを踏まえて、来月のカテゴリ別予算のおすすめ配分を提案してください')">
+          <span class="ai-preset-ttl">来月の予算アドバイス</span>
+          <span class="ai-preset-sub">実績ベースの最適配分</span>
+        </button>
+      </div>
+
+      <div class="ai-prompt-card">
+        <div class="ai-prompt-head">
+          <span class="ai-prompt-title">自動生成プロンプト（U25特約・収支データ反映）</span>
+          <span class="ai-prompt-badge">READ ONLY</span>
         </div>
-        <button id="btn-copy-prompt" style="padding:10px 20px;background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:600;border:none;border-radius:12px;cursor:pointer;">プロンプトをコピー</button>
+        <textarea id="gemini-prompt" readonly rows="10" class="ai-prompt-ta"></textarea>
       </div>
     </div>
   </div>
@@ -3087,30 +3115,43 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
 <!-- ==================== AI家計分析チャット モーダル ==================== -->
 <div id="ai-chat-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8300;align-items:center;justify-content:center;padding:16px;">
-  <div style="background:var(--card);border-radius:20px;width:min(520px,100%);height:min(680px,90vh);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden;">
-    <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-      <div style="font-size:14px;font-weight:700;color:var(--text);"> AIに家計相談</div>
+  <div class="ai-chat-box" style="background:var(--card);border-radius:20px;width:min(540px,100%);height:min(700px,90vh);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden;">
+    <div class="ai-chat-head">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <span class="ai-modal-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg></span>
+        <div style="min-width:0;">
+          <div style="font-size:14px;font-weight:700;color:var(--text);line-height:1.2;">AI家計アナリスト</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:2px;">収支・ポイントデータをもとに分析します</div>
+        </div>
+      </div>
       <button onclick="hideModal('ai-chat-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
-    <div style="padding:10px 20px;border-bottom:1px solid var(--border);flex-shrink:0;">
-      <select id="ai-chat-range" onchange="onAiChatRangeChange()" style="width:100%;font-size:12px;padding:6px 8px;">
-        <option value="thisMonth">今月の取引</option>
-        <option value="lastMonth">先月の取引</option>
-        <option value="3m">直近3ヶ月</option>
-        <option value="6m">直近6ヶ月</option>
-        <option value="all">全期間</option>
-        <option value="custom">期間を指定...</option>
-      </select>
+    <div class="ai-chat-scope">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:10.5px;font-weight:700;color:var(--text3);white-space:nowrap;">分析範囲</span>
+        <select id="ai-chat-range" onchange="onAiChatRangeChange()" style="flex:1;font-size:12px;padding:6px 10px;">
+          <option value="thisMonth">今月の取引</option>
+          <option value="lastMonth">先月の取引</option>
+          <option value="3m">直近3ヶ月</option>
+          <option value="6m">直近6ヶ月</option>
+          <option value="all">全期間</option>
+          <option value="custom">期間を指定...</option>
+        </select>
+      </div>
       <div id="ai-chat-custom-range" style="display:none;gap:6px;margin-top:6px;">
         <input id="ai-chat-from" type="date" style="flex:1;font-size:11px;padding:6px 8px;">
         <input id="ai-chat-to" type="date" style="flex:1;font-size:11px;padding:6px 8px;">
       </div>
-      <div style="font-size:10px;color:var(--text3);margin-top:4px;">この範囲の取引データがAIに送信されます。</div>
     </div>
-    <div id="ai-chat-messages" style="flex:1;overflow-y:auto;padding:14px 20px;display:flex;flex-direction:column;gap:10px;"></div>
-    <div style="padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0;">
-      <input id="ai-chat-input" type="text" placeholder="例: 今月の食費は多い？" style="flex:1;font-size:13px;padding:9px 12px;" onkeydown="if(event.key==='Enter')aiChatSend();">
-      <button id="ai-chat-send-btn" onclick="aiChatSend()" class="btn btn-primary" style="font-size:12px;padding:9px 16px;">送信</button>
+    <div id="ai-chat-messages" style="flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px;"></div>
+    <div class="ai-chat-chips">
+      <button type="button" class="ai-chip-btn" onclick="quickAskAi('今月の食費は多い？')">今月の食費は多い？</button>
+      <button type="button" class="ai-chip-btn" onclick="quickAskAi('先月と比べて支出はどう変わった？')">先月と比較</button>
+      <button type="button" class="ai-chip-btn" onclick="quickAskAi('ポイント還元率を上げるコツは？')">ポイント改善</button>
+    </div>
+    <div class="ai-chat-foot">
+      <input id="ai-chat-input" type="text" placeholder="例: 今月の食費は多い？" style="flex:1;font-size:13px;padding:10px 14px;" onkeydown="if(event.key==='Enter')aiChatSend();">
+      <button id="ai-chat-send-btn" onclick="aiChatSend()" class="btn btn-primary" style="font-size:12px;padding:10px 18px;">送信</button>
     </div>
   </div>
 </div>
@@ -3965,11 +4006,18 @@ function openAiChatModal(){
 
 let _aiChatAbort=null;
 
+function quickAskAi(q){
+  openAiChatModal();
+  const inp=$('ai-chat-input');
+  if(inp){ inp.value=q; }
+  if(typeof aiChatSend==='function'&&typeof sbUser!=='undefined'&&sbUser){ aiChatSend(); }
+  else if(inp){ inp.focus(); }
+}
 function aiChatRenderMessage(role,text){
   const el=$('ai-chat-messages'); if(!el)return;
-  const bubble=document.createElement('div');
   const isUser=role==='user';
-  bubble.style.cssText=`align-self:${isUser?'flex-end':'flex-start'};max-width:86%;padding:10px 13px;border-radius:4px;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;background:${isUser?'var(--primary)':'var(--card2)'};color:${isUser?'var(--primary-text)':'var(--text)'};border:${isUser?'none':'1px solid var(--border2)'};`;
+  const bubble=document.createElement('div');
+  bubble.className='ai-msg '+(isUser?'ai-msg-user':'ai-msg-ai');
   bubble.textContent=text;
   el.appendChild(bubble);
   el.scrollTop=el.scrollHeight;
@@ -7612,15 +7660,31 @@ function renderAssetChart(t){
   if(pts.length<2||typeof Chart==='undefined'){ cv.style.display='none'; msg.style.display='block'; return; }
   cv.style.display='block'; msg.style.display='none';
   const css=getComputedStyle(document.documentElement);
+  const spec=(typeof getThemeChartSpec==='function')?getThemeChartSpec():{font:"'Figtree','Noto Sans JP',sans-serif",tension:.25,lineW:2.4,pointR:2.5,pointStyle:'circle',bankColor:'#4fae7f',brokerColor:'#5b7c99',tooltipBg:'#111',tooltipTxt:'#fff',tooltipRadius:8,gridDash:[]};
   const primary=(css.getPropertyValue('--primary')||'').trim()||'#2f8a5f';
   const grid=(css.getPropertyValue('--border')||'').trim()||'#ddd', txt=(css.getPropertyValue('--text3')||'').trim()||'#888';
   const labels=pts.map(p=>{ const m=p.d.split('-'); return (+m[1])+'/'+(+m[2]); });
-  const ds=(label,data,color,w,fill)=>({label,data,borderColor:color,backgroundColor:color+'22',borderWidth:w,pointRadius:pts.length>40?0:2.5,pointHoverRadius:4,tension:.25,fill:!!fill});
+  const ctx2d=cv.getContext('2d');
+  const makeFill=(col)=>{
+    try{
+      const g=ctx2d.createLinearGradient(0,0,0,220);
+      g.addColorStop(0,col+(col.length===7?'38':''));
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      return g;
+    }catch(_){ return col+'22'; }
+  };
+  const ds=(label,data,color,w,fill)=>({label,data,borderColor:color,backgroundColor:fill?makeFill(color):color+'22',borderWidth:w,pointRadius:pts.length>40?0:spec.pointR,pointHoverRadius:spec.pointR+2,pointStyle:spec.pointStyle,tension:spec.tension,fill:!!fill});
   _assetChart=new Chart(cv,{type:'line',
-    data:{labels,datasets:[ds('総資産（銀行＋証券）',pts.map(p=>p.bank+p.broker),primary,2.4,true),ds('銀行',pts.map(p=>p.bank),'#4fae7f',1.4),ds('証券',pts.map(p=>p.broker),'#5b7c99',1.4)]},
+    data:{labels,datasets:[ds('総資産（銀行＋証券）',pts.map(p=>p.bank+p.broker),primary,spec.lineW,true),ds('銀行',pts.map(p=>p.bank),spec.bankColor,1.5),ds('証券',pts.map(p=>p.broker),spec.brokerColor,1.5)]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{labels:{boxWidth:10,boxHeight:10,color:txt,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+' '+bankYen(c.parsed.y)}}},
-      scales:{x:{grid:{display:false},ticks:{color:txt,font:{size:10},maxTicksLimit:6}},y:{grid:{color:grid},ticks:{color:txt,font:{size:10},callback:v=>fmtMan(v)}}}}});
+      plugins:{
+        legend:{labels:{boxWidth:10,boxHeight:10,usePointStyle:spec.pointStyle!=='circle',color:txt,font:{family:spec.font,size:10}}},
+        tooltip:{backgroundColor:spec.tooltipBg,titleColor:spec.tooltipTxt,bodyColor:spec.tooltipTxt,cornerRadius:spec.tooltipRadius,padding:10,titleFont:{family:spec.font,size:11},bodyFont:{family:spec.font,size:11},callbacks:{label:c=>c.dataset.label+' '+bankYen(c.parsed.y)}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:txt,font:{family:spec.font,size:10},maxTicksLimit:6}},
+        y:{border:{dash:spec.gridDash},grid:{color:grid,tickBorderDash:spec.gridDash},ticks:{color:txt,font:{family:spec.font,size:10},callback:v=>fmtMan(v)}}
+      }}});
 }
 
 
@@ -8064,6 +8128,7 @@ function renderMarketCard(){
   const cv = document.getElementById('mkt-chart');
   if (_mktChart) { try { _mktChart.destroy(); } catch(_){} _mktChart = null; }
   const css = getComputedStyle(document.documentElement);
+  const spec = (typeof getThemeChartSpec === 'function') ? getThemeChartSpec() : { font: "'Figtree','Noto Sans JP',sans-serif", tension: 0.22, lineW: 2.2, tooltipBg: '#111', tooltipTxt: '#fff', tooltipRadius: 8, gridDash: [] };
   const primary = (css.getPropertyValue('--primary') || '').trim() || '#1f4a44';
   const grid = (css.getPropertyValue('--border') || '').trim() || '#e4e9e2';
   const txt = (css.getPropertyValue('--text3') || '').trim() || '#8a958f';
@@ -8076,11 +8141,11 @@ function renderMarketCard(){
         label: activeMeta.label || activeMeta.ticker,
         data: pts.map(p => p.c),
         borderColor: primary,
-        backgroundColor: primary + '1f',
-        borderWidth: 2.2,
+        backgroundColor: primary + '20',
+        borderWidth: spec.lineW || 2.2,
         pointRadius: 0,
         pointHoverRadius: 4,
-        tension: 0.22,
+        tension: spec.tension,
         fill: true
       }]
     },
@@ -8090,11 +8155,11 @@ function renderMarketCard(){
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: c => ' ' + mktFmtPrice(c.parsed.y, item.currency, activeMeta.ticker) } }
+        tooltip: { backgroundColor: spec.tooltipBg, titleColor: spec.tooltipTxt, bodyColor: spec.tooltipTxt, cornerRadius: spec.tooltipRadius, titleFont: { family: spec.font }, bodyFont: { family: spec.font }, callbacks: { label: c => ' ' + mktFmtPrice(c.parsed.y, item.currency, activeMeta.ticker) } }
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: txt, font: { size: 10 }, maxTicksLimit: 6 } },
-        y: { grid: { color: grid }, ticks: { color: txt, font: { size: 10 }, maxTicksLimit: 5 } }
+        x: { grid: { display: false }, ticks: { color: txt, font: { family: spec.font, size: 10 }, maxTicksLimit: 6 } },
+        y: { border: { dash: spec.gridDash }, grid: { color: grid }, ticks: { color: txt, font: { family: spec.font, size: 10 }, maxTicksLimit: 5 } }
       }
     }
   });
@@ -10325,11 +10390,13 @@ function renderPayChart(){
   if(payChart)payChart.destroy();
   const keys=Object.keys(S.paymentMethods).filter(k=>(S.paymentMethods[k]||0)>0);
   const vals=keys.map(k=>S.paymentMethods[k]);
-  const{colors}=chartColors();
+  const cc=chartColors();
+  const spec=(typeof getThemeChartSpec==='function')?getThemeChartSpec():{font:"'Figtree','Noto Sans JP',sans-serif",cutout:'65%',doughnutRadius:0,barRadius:6,tooltipBg:'#111',tooltipTxt:'#fff',tooltipRadius:8,gridDash:[]};
+  const cardBg=getComputedStyle(document.body).getPropertyValue('--card').trim()||'#fff';
   if(payChartType==='doughnut'){
-    payChart=new Chart(ctx,{type:'doughnut',data:{labels:keys.length?keys:['データなし'],datasets:[{data:vals.length?vals:[0],backgroundColor:getMethodChartColors(keys.length?keys:['データなし']),borderWidth:2,borderColor:getComputedStyle(document.body).getPropertyValue('--card')}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:10,color:chartColors().textColor}}},cutout:'65%'}});
+    payChart=new Chart(ctx,{type:'doughnut',data:{labels:keys.length?keys:['データなし'],datasets:[{data:vals.length?vals:[0],backgroundColor:getMethodChartColors(keys.length?keys:['データなし']),borderWidth:spec.doughnutBorder||2,borderColor:cardBg,borderRadius:spec.doughnutRadius,spacing:spec.doughnutSpacing||0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:spec.font,size:10},boxWidth:10,usePointStyle:true,color:cc.textColor}},tooltip:{backgroundColor:spec.tooltipBg,titleColor:spec.tooltipTxt,bodyColor:spec.tooltipTxt,cornerRadius:spec.tooltipRadius,titleFont:{family:spec.font},bodyFont:{family:spec.font}}},cutout:spec.cutout}});
   }else{
-    payChart=new Chart(ctx,{type:'bar',data:{labels:keys.length?keys:['データなし'],datasets:[{data:vals.length?vals:[0],backgroundColor:chartColors().primary,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:chartColors().textColor,font:{size:9}}},y:{grid:{color:chartColors().gridColor},ticks:{color:chartColors().textColor,font:{size:9}}}}}});
+    payChart=new Chart(ctx,{type:'bar',data:{labels:keys.length?keys:['データなし'],datasets:[{data:vals.length?vals:[0],backgroundColor:cc.primary,borderRadius:spec.barRadius}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:spec.tooltipBg,titleColor:spec.tooltipTxt,bodyColor:spec.tooltipTxt,cornerRadius:spec.tooltipRadius,titleFont:{family:spec.font},bodyFont:{family:spec.font}}},scales:{x:{grid:{display:false},ticks:{color:cc.textColor,font:{family:spec.font,size:9}}},y:{border:{dash:spec.gridDash},grid:{color:cc.gridColor},ticks:{color:cc.textColor,font:{family:spec.font,size:9}}}}}});
   }
 }
 
@@ -10337,18 +10404,20 @@ function renderCatChart(){
   const ctx=$('chart-cat');if(!ctx)return;
   if(catChart)catChart.destroy();
   const{colors,textColor,gridColor}=chartColors();
+  const spec=(typeof getThemeChartSpec==='function')?getThemeChartSpec():{font:"'Figtree','Noto Sans JP',sans-serif",cutout:'65%',doughnutRadius:0,barRadius:4,tooltipBg:'#111',tooltipTxt:'#fff',tooltipRadius:8,gridDash:[]};
+  const cardBg=getComputedStyle(document.body).getPropertyValue('--card').trim()||'#fff';
   if(catChartType==='stacked'){
     const others=CATS.filter(c=>c!=='食費'&&(S.categories[c]||0)>0);
     const labels=['食費',...others];
     catChart=new Chart(ctx,{type:'bar',data:{labels,datasets:[
-      {label:'昼食（大学）',data:[S.foodBreakdown['昼食（大学）']||0,...others.map(()=>0)],backgroundColor:getCatColor('食費')},
-      {label:'夕食',data:[S.foodBreakdown['夕食']||0,...others.map(()=>0)],backgroundColor:getCatColor('食費')+'cc'},
-      {label:'その他食費',data:[S.foodBreakdown['その他食費']||0,...others.map(()=>0)],backgroundColor:getCatColor('食費')+'88'},
-      {label:'その他カテゴリ',data:[0,...others.map(c=>S.categories[c]||0)],backgroundColor:others.map(c=>getCatColor(c))}
-    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:9},boxWidth:10,color:textColor}}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:textColor,font:{size:10}}},y:{stacked:true,grid:{color:gridColor},ticks:{color:textColor,font:{size:9}}}}}});
+      {label:'昼食（大学）',data:[S.foodBreakdown['昼食（大学）']||0,...others.map(()=>0)],backgroundColor:getCatColor('食費'),borderRadius:spec.barRadius},
+      {label:'夕食',data:[S.foodBreakdown['夕食']||0,...others.map(()=>0)],backgroundColor:getCatColor('食費')+'cc',borderRadius:spec.barRadius},
+      {label:'その他食費',data:[S.foodBreakdown['その他食費']||0,...others.map(()=>0)],backgroundColor:getCatColor('食費')+'88',borderRadius:spec.barRadius},
+      {label:'その他カテゴリ',data:[0,...others.map(c=>S.categories[c]||0)],backgroundColor:others.map(c=>getCatColor(c)),borderRadius:spec.barRadius}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:spec.font,size:9},boxWidth:10,usePointStyle:true,color:textColor}},tooltip:{backgroundColor:spec.tooltipBg,titleColor:spec.tooltipTxt,bodyColor:spec.tooltipTxt,cornerRadius:spec.tooltipRadius,titleFont:{family:spec.font},bodyFont:{family:spec.font}}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:textColor,font:{family:spec.font,size:10}}},y:{stacked:true,border:{dash:spec.gridDash},grid:{color:gridColor},ticks:{color:textColor,font:{family:spec.font,size:9}}}}}});
   }else{
     const acs=CATS.filter(c=>(S.categories[c]||0)>0);
-    catChart=new Chart(ctx,{type:'doughnut',data:{labels:acs.length?acs:['データなし'],datasets:[{data:acs.length?acs.map(c=>S.categories[c]):[0],backgroundColor:getCatChartColors(acs.length?acs:['データなし']),borderWidth:2,borderColor:getComputedStyle(document.body).getPropertyValue('--card')}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:10,color:textColor}}},cutout:'65%'}});
+    catChart=new Chart(ctx,{type:'doughnut',data:{labels:acs.length?acs:['データなし'],datasets:[{data:acs.length?acs.map(c=>S.categories[c]):[0],backgroundColor:getCatChartColors(acs.length?acs:['データなし']),borderWidth:spec.doughnutBorder||2,borderColor:cardBg,borderRadius:spec.doughnutRadius,spacing:spec.doughnutSpacing||0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:spec.font,size:10},boxWidth:10,usePointStyle:true,color:textColor}},tooltip:{backgroundColor:spec.tooltipBg,titleColor:spec.tooltipTxt,bodyColor:spec.tooltipTxt,cornerRadius:spec.tooltipRadius,titleFont:{family:spec.font},bodyFont:{family:spec.font}}},cutout:spec.cutout}});
   }
 }
 
@@ -14468,7 +14537,71 @@ body.dark .hb-d.has{background:var(--card2);}
 })();
 </script>
 <style id="finboo-themes-pack">
-@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap');
+
+/* ===== テーマ別タイポグラフィ・文字の雰囲気 ===== */
+body[data-theme="nothing"]{
+  font-family:'Space Mono','Noto Sans JP',monospace;
+  letter-spacing:.01em;
+}
+body[data-theme="nothing"] h1,
+body[data-theme="nothing"] h2,
+body[data-theme="nothing"] h3,
+body[data-theme="nothing"] .pt-title{
+  font-family:'DotGothic16','Space Mono','Noto Sans JP',monospace!important;
+  letter-spacing:.03em!important;
+}
+body[data-theme="obsidian"]{
+  font-family:'Plus Jakarta Sans','Noto Sans JP',sans-serif;
+  letter-spacing:-.015em;
+}
+body[data-theme="obsidian"] h1,
+body[data-theme="obsidian"] h2,
+body[data-theme="obsidian"] h3,
+body[data-theme="obsidian"] .pt-title,
+body[data-theme="obsidian"] .stat-value{
+  font-family:'Plus Jakarta Sans','Noto Sans JP',sans-serif;
+  letter-spacing:-.03em;
+}
+body[data-theme="clay"]{
+  font-family:'Plus Jakarta Sans','Zen Maru Gothic','Noto Sans JP',sans-serif;
+  letter-spacing:0;
+}
+body[data-theme="clay"] h1,
+body[data-theme="clay"] h2,
+body[data-theme="clay"] h3,
+body[data-theme="clay"] .pt-title,
+body[data-theme="clay"] .hb-title{
+  font-family:'Zen Maru Gothic','Plus Jakarta Sans','Noto Sans JP',sans-serif!important;
+  font-weight:700!important;
+  letter-spacing:.01em;
+}
+body[data-theme="swiss"]{
+  font-family:'Inter','Noto Sans JP',sans-serif;
+  letter-spacing:-.015em;
+}
+body[data-theme="swiss"] h1,
+body[data-theme="swiss"] h2,
+body[data-theme="swiss"] h3,
+body[data-theme="swiss"] .pt-title,
+body[data-theme="swiss"] .stat-value{
+  font-family:'Inter','Noto Sans JP',sans-serif;
+  letter-spacing:-.025em;
+}
+body[data-theme="nox"]{
+  font-family:'Space Grotesk','Noto Sans JP',sans-serif;
+  letter-spacing:-.01em;
+}
+body[data-theme="nox"] h1,
+body[data-theme="nox"] h2,
+body[data-theme="nox"] h3,
+body[data-theme="nox"] .pt-title,
+body[data-theme="nox"] #home-hero #hh-balance,
+body[data-theme="nox"] #asset-hero .ah-num,
+body[data-theme="nox"] #pt-hero .ph-num{
+  font-family:'Space Grotesk','Noto Sans JP',sans-serif!important;
+  letter-spacing:-.03em!important;
+}
 
 /* ===== テーマピッカーUI（設定モーダル内） ===== */
 .theme-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
@@ -15354,6 +15487,63 @@ body[data-theme="nothing"] .bk-sp-amt,body[data-theme="nothing"] .ba-rule-amt{fo
 body[data-theme="obsidian"] .bk-sell-pend,body[data-theme="obsidian"] .ba-rule-card{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12);}
 body[data-theme="nox"] .bk-sell-pend,body[data-theme="nox"] .ba-rule-card{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 
+/* ===== AI家計分析スタジオ（#pane-ai）＆ AIチャット（#ai-chat-overlay）全テーマ最適化 ===== */
+.ai-studio{padding:22px!important;background:var(--card)!important;}
+.ai-studio-inner{max-width:780px;display:flex;flex-direction:column;gap:18px;}
+.ai-studio-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-radius:18px;background:var(--card2);border:1px solid var(--border2);}
+.ai-studio-hero-body{flex:1;min-width:0;}
+.ai-kicker{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.08em;background:var(--primary-light);color:var(--primary);border:1px solid var(--primary-border);}
+.ai-studio-title{font-size:20px;font-weight:800;color:var(--text);margin:10px 0 6px;line-height:1.3;}
+.ai-studio-desc{font-size:12px;color:var(--text2);line-height:1.65;margin:0;}
+.ai-studio-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.ai-act-main,.ai-act-sub{font-size:12px!important;padding:9px 16px!important;}
+.ai-studio-illu{flex:none;width:130px;opacity:.85;}
+@media (max-width:639px){.ai-studio-illu{display:none!important;}}
+.ai-section-lbl{font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin-bottom:-8px;}
+.ai-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+@media (max-width:480px){.ai-presets{grid-template-columns:1fr;}}
+.ai-preset-btn{
+  display:flex;flex-direction:column;gap:3px;padding:12px 14px;text-align:left;cursor:pointer;
+  background:var(--card2);border:1px solid var(--border2);border-radius:14px;
+  transition:border-color .16s,transform .16s,background .16s;
+}
+.ai-preset-btn:hover{border-color:var(--primary);transform:translateY(-1px);}
+.ai-preset-ttl{font-size:12.5px;font-weight:700;color:var(--text);}
+.ai-preset-sub{font-size:10.5px;color:var(--text3);}
+.ai-prompt-card{border-radius:16px;background:var(--card2);border:1px solid var(--border2);overflow:hidden;}
+.ai-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border2);background:var(--card);}
+.ai-prompt-title{font-size:11px;font-weight:700;color:var(--text2);}
+.ai-prompt-badge{font-size:9px;font-weight:700;letter-spacing:.08em;padding:2px 7px;border-radius:999px;background:var(--card2);color:var(--text3);border:1px solid var(--border2);}
+.ai-prompt-ta{width:100%;padding:12px 14px;font-size:11px;font-family:'Space Mono',ui-monospace,monospace;color:var(--text2);background:transparent;border:none!important;resize:none;line-height:1.65;outline:none;box-shadow:none!important;}
+
+/* AIチャットモーダル */
+.ai-chat-head{padding:15px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.ai-modal-ico{width:34px;height:34px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:var(--primary-light);color:var(--primary);border:1px solid var(--primary-border);flex:none;}
+.ai-chat-scope{padding:10px 18px;border-bottom:1px solid var(--border);background:var(--card2);flex-shrink:0;}
+.ai-chat-chips{padding:8px 16px 0;display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;}
+.ai-chip-btn{font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--card2);color:var(--text2);border:1px solid var(--border);cursor:pointer;transition:border-color .15s,color .15s;}
+.ai-chip-btn:hover{border-color:var(--primary);color:var(--primary);}
+.ai-chat-foot{padding:10px 16px 14px;display:flex;gap:8px;flex-shrink:0;}
+.ai-msg{max-width:86%;padding:11px 14px;border-radius:16px;font-size:12.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word;}
+.ai-msg-user{align-self:flex-end;background:var(--primary);color:var(--primary-text);border-bottom-right-radius:5px;}
+.ai-msg-ai{align-self:flex-start;background:var(--card2);color:var(--text);border:1px solid var(--border2);border-bottom-left-radius:5px;}
+
+/* テーマ別のAI分析スタイル微調整 */
+body[data-theme="mono"] .ai-studio-hero,body[data-theme="mono"] .ai-preset-btn,body[data-theme="mono"] .ai-prompt-card{border-radius:4px;}
+body[data-theme="mono"] .ai-msg{border-radius:4px;}
+body[data-theme="nothing"] .ai-studio-hero,body[data-theme="nothing"] .ai-prompt-card{border:1.5px dashed var(--border)!important;border-radius:20px;}
+body[data-theme="nothing"] .ai-preset-btn{border:1px dashed var(--border2);border-radius:16px;}
+body[data-theme="nothing"] .ai-kicker{background:var(--primary);color:#fff;font-family:'Space Mono',monospace;}
+body[data-theme="nothing"] .ai-msg-ai{border:1px dashed var(--border);border-radius:16px;}
+body[data-theme="obsidian"] .ai-studio-hero{background:radial-gradient(80% 80% at 100% 0%,rgba(59,130,246,.18),transparent 70%),rgba(255,255,255,.04);border-color:rgba(255,255,255,.11);}
+body[data-theme="obsidian"] .ai-kicker,body[data-theme="obsidian"] .ai-modal-ico{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.18);}
+body[data-theme="obsidian"] .ai-preset-btn,body[data-theme="obsidian"] .ai-prompt-card{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.10);}
+body[data-theme="obsidian"] .ai-msg-ai{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);}
+body[data-theme="clay"] .ai-studio-hero{background:linear-gradient(180deg,var(--card2) 0%,var(--card) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.8);}
+body[data-theme="clay"] .ai-preset-btn{box-shadow:0 2px 6px rgba(72,56,34,.05),inset 0 1px 0 rgba(255,255,255,.7);}
+body[data-theme="swiss"] .ai-studio-hero{background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 6%,var(--card)) 0%,var(--card) 100%);border-color:var(--border2);}
+body[data-theme="nox"] .ai-studio-hero,body[data-theme="nox"] .ai-preset-btn,body[data-theme="nox"] .ai-prompt-card{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+
 /* ===== 閲覧専用モード時：設定・編集系UIの明確な無効化 ===== */
 body.ro-on #btn-settings{opacity:.35!important;}
 body.ro-on #home-hero .hh-btn,
@@ -15420,6 +15610,7 @@ body.ro-on #ledger-modal-overlay button[onclick*="removeLedgerTx"]{opacity:.35!i
         if(typeof renderPayChart==='function') renderPayChart();
         if(typeof renderCatChart==='function') renderCatChart();
         if(typeof renderAssets==='function' && document.getElementById('pane-assets') && document.getElementById('pane-assets').classList.contains('active')) renderAssets();
+        if(typeof renderMarketCard==='function' && document.getElementById('pane-assets') && document.getElementById('pane-assets').classList.contains('active')) renderMarketCard();
       }catch(e){}
     },40);
   }
@@ -15440,6 +15631,19 @@ body.ro-on #ledger-modal-overlay button[onclick*="removeLedgerTx"]{opacity:.35!i
   window.FINBOO_THEMES=FINBOO_THEMES;
   window.applyTheme=applyTheme;
   window.setTheme=setTheme;
+  window.getThemeChartSpec=function(){
+    var tid=(document.body&&document.body.getAttribute('data-theme'))||((typeof S!=='undefined'&&S.theme)||'mono');
+    var dark=!!(document.body&&document.body.classList.contains('dark'));
+    var specs={
+      mono:{font:"'Figtree','Noto Sans JP',sans-serif",tension:.2,lineW:2.2,pointR:2.5,pointStyle:'circle',cutout:'65%',doughnutRadius:0,doughnutBorder:2,doughnutSpacing:0,barRadius:2,gridDash:[],bankColor:'#4fae7f',brokerColor:'#5b7c99',tooltipBg:dark?'#f5f5f5':'#111111',tooltipTxt:dark?'#111111':'#ffffff',tooltipRadius:4},
+      nothing:{font:"'Space Mono','DotGothic16',monospace",tension:0,lineW:2.2,pointR:3.2,pointStyle:'rect',cutout:'72%',doughnutRadius:0,doughnutBorder:2,doughnutSpacing:2,barRadius:0,gridDash:[3,4],bankColor:dark?'#f5f5f3':'#141414',brokerColor:'#84848a',tooltipBg:'#0d0d0f',tooltipTxt:'#f5f5f3',tooltipRadius:6},
+      obsidian:{font:"'Plus Jakarta Sans','Noto Sans JP',sans-serif",tension:.42,lineW:2.8,pointR:3,pointStyle:'circle',cutout:'70%',doughnutRadius:8,doughnutBorder:2,doughnutSpacing:3,barRadius:10,gridDash:[],bankColor:'#60a5fa',brokerColor:'#a78bfa',tooltipBg:'rgba(16,18,26,.94)',tooltipTxt:'#f6f7fa',tooltipRadius:14},
+      clay:{font:"'Plus Jakarta Sans','Zen Maru Gothic','Noto Sans JP',sans-serif",tension:.36,lineW:2.8,pointR:3.2,pointStyle:'circle',cutout:'62%',doughnutRadius:10,doughnutBorder:2,doughnutSpacing:2,barRadius:10,gridDash:[],bankColor:'#3f7d58',brokerColor:'#7a6f62',tooltipBg:dark?'#2c2822':'#231f1a',tooltipTxt:'#faf7f1',tooltipRadius:14},
+      swiss:{font:"'Inter','Noto Sans JP',sans-serif",tension:.18,lineW:2.2,pointR:2.5,pointStyle:'circle',cutout:'68%',doughnutRadius:4,doughnutBorder:2,doughnutSpacing:1,barRadius:6,gridDash:[],bankColor:'#16a34a',brokerColor:'#64748b',tooltipBg:dark?'#1c2436':'#0f172a',tooltipTxt:'#f8fafc',tooltipRadius:10},
+      nox:{font:"'Space Grotesk','Noto Sans JP',sans-serif",tension:.34,lineW:2.6,pointR:3,pointStyle:'circle',cutout:'66%',doughnutRadius:8,doughnutBorder:2,doughnutSpacing:2,barRadius:8,gridDash:[2,3],bankColor:'#38bdf8',brokerColor:'#818cf8',tooltipBg:'rgba(18,22,32,.92)',tooltipTxt:'#f3f5f8',tooltipRadius:14}
+    };
+    return specs[tid]||specs.mono;
+  };
 
   function playTxCompleteAnim(amount, isIncome, shop, method){
     if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
