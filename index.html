@@ -26,15 +26,20 @@
 (function(){
   var RK='finboo_readonly';
   var URL_RO=/(?:[?&]readonly=(?:1|true|yes)\b|#(?:.*&)?readonly\b)/i.test(location.search+location.hash);
-  var allowToggle=false;
+  var allowToggle=false, allowSyncDown=0;
   var P=Storage.prototype, setI=P.setItem, remI=P.removeItem, clr=P.clear, getI=P.getItem;
   function ro(){
     if(URL_RO) return true;
     try{ return getI.call(window.localStorage,RK)==='1'; }catch(e){ return false; }
   }
+  function withSyncDown(fn){
+    allowSyncDown++;
+    try{ return fn(); } finally{ allowSyncDown--; }
+  }
   try{
     Object.defineProperty(window,'finbooRO',{value:ro,writable:false,configurable:false});
     Object.defineProperty(window,'finbooUrlRO',{value:function(){return URL_RO;},writable:false,configurable:false});
+    Object.defineProperty(window,'_finbooSyncDownWrite',{value:withSyncDown,writable:false,configurable:false});
     Object.defineProperty(window,'_finbooSetRO',{value:function(on){
       if(URL_RO) return false;
       allowToggle=true;
@@ -44,29 +49,33 @@
   }catch(e){
     window.finbooRO=ro;
     window.finbooUrlRO=function(){return URL_RO;};
+    window._finbooSyncDownWrite=withSyncDown;
     window._finbooSetRO=function(on){ if(URL_RO) return false; allowToggle=true; try{ setI.call(window.localStorage,RK,on?'1':'0'); return true; }catch(_){ return false; } finally{ allowToggle=false; } };
   }
-  function blocked(k){
+  function blocked(k, isSet){
     if(!ro()) return false;
     if(k===RK) return URL_RO||!allowToggle;
+    if(isSet&&allowSyncDown>0&&typeof k==='string'&&/^finboo_(tx_|settings|market_cfg)/i.test(k)) return false;
     return typeof k==='string'&&/^finboo/i.test(k)&&!/notify/i.test(k);
   }
   var warned=false;
   function warn(){ if(warned) return; warned=true; setTimeout(function(){ warned=false; },4000); try{ if(typeof toast==='function') toast('🔒 閲覧専用モード中のため、変更は保存されません','error'); }catch(e){} }
-  var safeSet=function(k,v){ if(this===window.localStorage&&blocked(k)){ warn(); return; } return setI.apply(this,arguments); };
-  var safeRem=function(k){ if(this===window.localStorage&&blocked(k)){ warn(); return; } return remI.apply(this,arguments); };
+  var safeSet=function(k,v){ if(this===window.localStorage&&blocked(k,true)){ warn(); return; } return setI.apply(this,arguments); };
+  var safeRem=function(k){ if(this===window.localStorage&&blocked(k,false)){ warn(); return; } return remI.apply(this,arguments); };
   var safeClr=function(){ if(this===window.localStorage&&ro()){ warn(); return; } return clr.apply(this,arguments); };
   try{
     Object.defineProperty(P,'setItem',{value:safeSet,writable:false,configurable:false});
     Object.defineProperty(P,'removeItem',{value:safeRem,writable:false,configurable:false});
     Object.defineProperty(P,'clear',{value:safeClr,writable:false,configurable:false});
   }catch(e){ P.setItem=safeSet; P.removeItem=safeRem; P.clear=safeClr; }
-  // 外部への書き込み系通信（GET/HEAD以外）を一律遮断
+  // 外部への書き込み系通信（GET/HEAD以外）を遮断（Supabaseのセッション更新 POST /auth/v1/token のみ許可）
   var f=window.fetch;
   if(f){
     var safeFetch=function(u,o){
       var m=((o&&o.method)||(u&&u.method)||'GET').toUpperCase();
-      if(ro()&&m!=='GET'&&m!=='HEAD'){
+      var url=String((u&&u.url)||u);
+      var isAuthRefresh=(m==='POST'&&/supabase\.co\/auth\/v1\/token\b/i.test(url));
+      if(ro()&&m!=='GET'&&m!=='HEAD'&&!isAuthRefresh){
         warn();
         return Promise.resolve(new Response('{"error":"read-only mode"}',{status:403,headers:{'Content-Type':'application/json'}}));
       }
@@ -1805,7 +1814,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     <div id="asset-chart-msg" style="display:none;font-size:11px;color:var(--text3);line-height:1.7;padding:24px 8px;text-align:center;">推移は、残高や評価額を更新するたびに日付つきで記録され、ここに溜まっていきます。2日分以上の記録がそろうとグラフが表示されます（過去の分はさかのぼれません）。</div>
   </div>
   <div class="card" style="padding:16px;">
-    <div class="pt-title" style="margin-bottom:10px;"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg></span>銀行口座</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+      <div class="pt-title"><span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg></span>銀行口座</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost" onclick="openTransferModal()" style="font-size:11px;padding:5px 10px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>口座振替</button>
+        <button type="button" class="btn btn-ghost" onclick="openBankAutoModal()" style="font-size:11px;padding:5px 10px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>定額自動入出金</button>
+      </div>
+    </div>
     <div id="asset-bank-list" style="display:flex;flex-direction:column;gap:8px;"></div>
   </div>
   <div id="asset-rpay-card" class="card" style="padding:16px;">
@@ -2542,7 +2557,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px;">口座と預金残高</div>
         <div style="font-size:10px;color:var(--text3);line-height:1.6;margin-bottom:8px;">残高は手入力です。いつでも更新できます。<b>残高を更新した日より後</b>の給料・引き落としだけを計算に入れます（更新した日の分は、残高に反映済みとして扱います）。</div>
         <div id="bank-acc-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-        <button type="button" class="btn" onclick="openTransferModal()" style="font-size:11.5px;margin-top:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>口座振替</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" class="btn" onclick="openTransferModal()" style="font-size:11.5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>口座振替</button>
+          <button type="button" class="btn" onclick="openBankAutoModal()" style="font-size:11.5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>定額自動入出金</button>
+        </div>
         <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
           <input id="bank-new-name" type="text" placeholder="口座名（例: 三井住友銀行）" style="flex:2;min-width:140px;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);">
           <input id="bank-new-balance" type="number" inputmode="numeric" placeholder="残高" style="flex:1;min-width:90px;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);">
@@ -3542,9 +3560,12 @@ const INIT={
   bankAccounts:[],       // 銀行口座 [{id,name,balance(数値|null),balanceUpdatedAt(ISO)}]。残高は手入力のみ。カード設定の引き落とし口座(bankAccountId)から参照
   fxTrades:[],
   bankTx:[],             // 口座の入出金明細（下の「資産」ブロック参照）
+  bankAutoRules:[],      // 定額自動入金・出金・振替ルール [{id,kind:'in'|'out'|'transfer',accountId,toAccountId,day,amount,memo,startDate,enabled}]
+  bankAutoLog:{},        // 定額自動入出金の適用済みログ {ruleId_YYYY_MM:true}
   brokerAutoRules:[],    // 積立ルール [{id,brokerId,keyword,startDate,reflectMonthOffset,reflectDay,allocations:[{acct,cls,amount}]}]
   brokerAutoLog:{},      // 積立ルール適用済み {ruleId_txId:true, spot_txId:true}
   brokerPending:[],      // 証券反映待ちの積立 [{id,key,ruleId,txId,txDate,brokerId,keyword,allocations,amount,reflectDate}]
+  brokerSellPending:[],  // 米国株売却の受渡待ち預り金 [{id,brokerId,label,sellDate,reflectDate,pay,currency,amount,fxRate}]
   brokerPendingCountInTotal:true, // 反映待ちを総資産に含めるか
   brokerSpots:[],        // スポット買付の記録 [{id,date,brokerId,holdingId,label,amount,pay,txId}]
   marketCfg:null,        // 株価・指数推移の設定 {gasUrl,tickers,overrides}
@@ -3658,7 +3679,7 @@ async function sbSyncDownAll(){
       const cur=map.get(t.id);
       if(!cur||new Date(t.updatedAt||0)>=new Date(cur.updatedAt||0))map.set(t.id,t);
     });
-    localStorage.setItem(key,JSON.stringify(Array.from(map.values())));
+    (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem(key,JSON.stringify(Array.from(map.values()))));
   });
   S.transactions=loadTx(S.viewYear,S.viewMonth);
   // Supabaseのsettingsから株価設定(marketCfg)を安全に取り込む（他設定は上書きしない）
@@ -3783,7 +3804,7 @@ function sbApplyRemoteTx(txObj, isDelete, txId){
         try{
           const arr=JSON.parse(localStorage.getItem(k)||'[]');
           const idx=arr.findIndex(t=>t.id===txId);
-          if(idx>=0){arr.splice(idx,1); localStorage.setItem(k,JSON.stringify(arr)); break;}
+          if(idx>=0){arr.splice(idx,1); (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem(k,JSON.stringify(arr))); break;}
         }catch(e){}
       }
     }
@@ -3799,7 +3820,7 @@ function sbApplyRemoteTx(txObj, isDelete, txId){
     try{arr=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
     const idx=arr.findIndex(x=>x.id===t.id);
     if(idx>=0)arr[idx]=t; else arr.push(t);
-    localStorage.setItem(key,JSON.stringify(arr));
+    (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem(key,JSON.stringify(arr)));
     if(y===S.viewYear&&m===S.viewMonth){
       const midx=S.transactions.findIndex(x=>x.id===t.id);
       if(midx>=0)S.transactions[midx]=t; else S.transactions.push(t);
@@ -3830,8 +3851,10 @@ function sbStartRealtime(){
           }
           settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
           Object.assign(S,payload.new.data);
-          localStorage.setItem(SETTINGS_KEY,JSON.stringify(payload.new.data));
-          if(payload.new.data.marketCfg){ try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(payload.new.data.marketCfg));}catch(_){} }
+          (window._finbooSyncDownWrite||function(fn){return fn();})(()=>{
+            localStorage.setItem(SETTINGS_KEY,JSON.stringify(payload.new.data));
+            if(payload.new.data.marketCfg){ try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(payload.new.data.marketCfg));}catch(_){} }
+          });
           renderAll();
           if(typeof renderAssets==='function') renderAssets();
         }
@@ -4911,7 +4934,7 @@ function renderAllCardRates(){
 // ===== 設定の「空上書き」防止ガード =====
 // 設定が空に近いスナップショット（初期化された端末・古い版など）が、クラウド/他端末の正しい設定を上書きするのを防ぐ。
 var SETTINGS_GUARD_KEYS=['cardSettings','customMethods','customShopBrands','shopLogos','methodLogos','brandLogos','methodBrands','methodColors','methodPointRates','methodPointType','pointLogos','jcbPartnerShops','storePointRules','rpayRates','chargePairs','customCats'];
-var SETTINGS_WIPE_ALSO=['pointSettings','presentPointRates'];
+var SETTINGS_WIPE_ALSO=['pointSettings','presentPointRates','catMinors'];
 var SETTINGS_BACKUP_KEY='finboo_settings_backup';
 function _sgFilled(v){ if(v==null) return false; if(Array.isArray(v)) return v.length>0; if(typeof v==='object') return Object.keys(v).length>0; return !!v; }
 function _sgScore(cfg){ if(!cfg||typeof cfg!=='object') return 0; return SETTINGS_GUARD_KEYS.filter(k=>_sgFilled(cfg[k])).length; }
@@ -5000,11 +5023,14 @@ function saveSettings(opts){
       bankAccounts:S.bankAccounts||[],
       salaryEntries:S.salaryEntries||[],
       bankTx:S.bankTx||[],
+      bankAutoRules:S.bankAutoRules||[],
+      bankAutoLog:S.bankAutoLog||{},
       fxTrades:S.fxTrades||[],
       brokerAccounts:S.brokerAccounts||[],
       brokerAutoRules:S.brokerAutoRules||[],
       brokerAutoLog:S.brokerAutoLog||{},
       brokerPending:S.brokerPending||[],
+      brokerSellPending:S.brokerSellPending||[],
       brokerPendingCountInTotal:S.brokerPendingCountInTotal!==false,
       brokerSpots:S.brokerSpots||[],
       marketCfg:S.marketCfg||null,
@@ -5124,11 +5150,14 @@ function load(){
       if(cfg.bankAccounts) S.bankAccounts = cfg.bankAccounts;
       if(cfg.salaryEntries) S.salaryEntries = cfg.salaryEntries;
       if(cfg.bankTx) S.bankTx = cfg.bankTx;
+      if(cfg.bankAutoRules) S.bankAutoRules = cfg.bankAutoRules;
+      if(cfg.bankAutoLog) S.bankAutoLog = cfg.bankAutoLog;
       if(cfg.fxTrades) S.fxTrades = cfg.fxTrades;
       if(cfg.brokerAccounts) S.brokerAccounts = cfg.brokerAccounts;
       if(cfg.brokerAutoRules) S.brokerAutoRules = cfg.brokerAutoRules;
       if(cfg.brokerAutoLog) S.brokerAutoLog = cfg.brokerAutoLog;
       if(cfg.brokerPending) S.brokerPending = cfg.brokerPending;
+      if(cfg.brokerSellPending) S.brokerSellPending = cfg.brokerSellPending;
       if(cfg.brokerPendingCountInTotal!==undefined) S.brokerPendingCountInTotal = cfg.brokerPendingCountInTotal!==false;
       if(cfg.brokerSpots) S.brokerSpots = cfg.brokerSpots;
       if(cfg.marketCfg&&typeof cfg.marketCfg==='object') S.marketCfg = cfg.marketCfg;
@@ -7174,6 +7203,20 @@ function calcPendingCardDebits(){
   }catch(_){}
   return sum;
 }
+function calcUsSellReflectDate(sellDateStr){
+  const s=String(sellDateStr||'').replace(/-/g,'/');
+  const m=/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(s);
+  const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date();
+  d.setDate(d.getDate()+3);
+  return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+}
+function brokerSellPendingJpy(brokerId){
+  return (S.brokerSellPending||[]).reduce((sum,p)=>{
+    if(!p||!(p.amount>0)) return sum;
+    if(brokerId&&p.brokerId!==brokerId) return sum;
+    return sum+(p.currency==='USD'?usdToJpy(p.amount):Math.round(p.amount));
+  },0);
+}
 function calcAssetTotals(){
   let bank=0,broker=0,principal=0,pv=0,nP=0,any=false;
   (S.bankAccounts||[]).forEach(a=>{ if(a.balance!=null){ bank+=a.balance; any=true; } });
@@ -7196,12 +7239,14 @@ function calcAssetTotals(){
     }
     if(usdAmt!=null){ broker+=usdToJpy(usdAmt); any=true; }
   });
+  const sellPendingJpy=brokerSellPendingJpy();
+  if(sellPendingJpy>0){ broker+=sellPendingJpy; any=true; }
   const pending=(S.brokerPending||[]).reduce((s,p)=>s+(p&&p.amount?p.amount:0),0);
   const includePending=S.brokerPendingCountInTotal!==false;
   if(pending>0&&includePending) any=true;
   const cardDebit=calcPendingCardDebits();
   const total=bank+broker+(includePending?pending:0)-cardDebit;
-  return {bank,broker,pending,includePending,cardDebit,total,gain:pv-principal,principal,nP,any};
+  return {bank,broker,sellPendingJpy,pending,includePending,cardDebit,total,gain:pv-principal,principal,nP,any};
 }
 function recordAssetSnapshot(){
   const t=calcAssetTotals(); if(!t.any) return;
@@ -7383,11 +7428,32 @@ function renderAssets(){
     const isSbi=/SBI証券/.test(b.name||'');
     const hy=isSbi?(S.bankAccounts||[]).find(a=>a.id==='ba_sbihybrid'||a.name==='SBIハイブリッド預金'):null;
     const usdAmt=brokerUsdCashAmt(b);
+    const spList=(S.brokerSellPending||[]).filter(p=>p&&p.brokerId===b.id);
+    const spJpy=brokerSellPendingJpy(b.id);
+    const dispVal=(b.value==null&&!spJpy)?null:((b.value||0)+spJpy);
     const hyRow=hy?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">購入余力（円貨）</div><div style="font-size:9.5px;color:var(--text3);">SBIハイブリッド預金（残高は銀行側で計上済み・評価額には含めません）</div></span><span style="font-family:monospace;font-weight:700;">${hy.balance==null?'未入力':bankYen(hy.balance)}</span></div>`:'';
     const usdRow=(usdAmt!=null||isSbi)?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">米ドル預り金（外貨建購入余力）</div><div style="font-size:9.5px;color:var(--text3);">評価額・総資産に含む（${rateLabel}）</div></span><span style="font-family:monospace;text-align:right;">${usdAmt==null?'<span style="color:var(--text3);">未入力</span>':`<div style="font-weight:700;color:var(--text);">${bankUsd(usdAmt)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(usdToJpy(usdAmt))}</div>`}</span></div>`:'';
+    const spRow=spList.length?`<div style="padding:7px 9px;margin-top:7px;border-radius:10px;background:var(--card);border:1px dashed var(--amber,var(--border));display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="font-size:10.5px;font-weight:700;color:var(--amber,var(--text));">預り金（米国株売却・買付余力反映待ち）</span>
+        <span style="font-size:9.5px;color:var(--text3);">総資産に計上済</span>
+      </div>
+      ${spList.map(p=>{
+        const amtHtml=p.currency==='USD'?`<div style="font-weight:700;color:var(--text);">${bankUsd(p.amount)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(usdToJpy(p.amount))}</div>`:`<div style="font-weight:700;color:var(--text);">${bankYen(p.amount)}</div>`;
+        return `<div style="display:flex;align-items:center;gap:6px;font-size:10px;padding-top:5px;border-top:1px solid var(--border2);">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:600;color:var(--text);">${bankEsc(p.label||'米国株式')}</div>
+            <div style="color:var(--text3);">売却 ${bankEsc(p.sellDate)} → 余力反映 ${bankEsc(p.reflectDate)}</div>
+          </div>
+          <div style="font-family:monospace;text-align:right;">${amtHtml}</div>
+          <button type="button" class="btn btn-ghost" onclick="applySellPendingNow('${bankEsc(p.id)}')" style="font-size:9.5px;padding:3px 7px;">反映</button>
+          <button type="button" onclick="removeSellPending('${bankEsc(p.id)}')" style="background:none;border:none;color:var(--text3);font-size:10px;cursor:pointer;">取消</button>
+        </div>`;
+      }).join('')}
+    </div>`:'';
     return `<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
       <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);">📈 ${bankEsc(b.name)}</div><div style="font-size:9.5px;color:var(--text3);">${b.valueUpdatedAt?bankFmtMD(new Date(b.valueUpdatedAt))+'時点':''}</div></div>
-        <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);">${b.value==null?'未入力':bankYen(b.value)}</div></div>
+        <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);">${dispVal==null?'未入力':bankYen(dispVal)}</div></div>
       <div style="display:flex;justify-content:flex-end;margin-top:4px;">${(()=>{const m=bkGainSummary(hs);return bkGainPill(m.gain,m.pct);})()}</div>
       ${bkGroupHoldings(b,x=>{
         const usd=isUsdHolding(x);
@@ -7395,7 +7461,7 @@ function renderAssets(){
         const valHtml=x.value==null?'-':(usd?`<div style="text-align:right;"><div>${bankUsd(x.value)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(holdingJpyValue(x))}</div></div>`:bankYen(x.value));
         return `<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:4px 0 0;margin-top:4px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;">${x.name?`<div style="font-weight:600;color:var(--text);word-break:break-word;">${bankEsc(x.name)}${curBdg}</div><div style="font-size:9.5px;color:var(--text3);">${bankEsc(BK_ACCT[x.acct]||'')}・${bankEsc(BK_CLS[x.cls]||'')}</div>`:`${bankEsc(BK_ACCT[x.acct]||'')}・${bankEsc(BK_CLS[x.cls]||'')}${curBdg}`}</span><span style="font-family:monospace;">${valHtml}</span><span style="font-family:monospace;min-width:62px;text-align:right;">${gainTxt(x)}</span></div>`;
       })}
-      ${hyRow}${usdRow}
+      ${hyRow}${usdRow}${spRow}
     </div>`;
   }).join(''):'<div style="font-size:11px;color:var(--text3);padding:6px 0;">証券口座がありません。右上の「管理」から追加してください。</div>';
   // 証券の内訳（資産クラス別・口座の種類別）
@@ -7406,6 +7472,8 @@ function renderAssets(){
       (b.holdings||[]).forEach(x=>{ const jv=holdingJpyValue(x); if(jv==null) return; totC+=jv; totA+=jv; byC[x.cls]=(byC[x.cls]||0)+jv; byA[x.acct]=(byA[x.acct]||0)+jv; });
       const usdAmt=brokerUsdCashAmt(b);
       if(usdAmt!=null&&usdAmt>0){ const jv=usdToJpy(usdAmt); totC+=jv; byC['cash']=(byC['cash']||0)+jv; }
+      const spJpy=brokerSellPendingJpy(b.id);
+      if(spJpy>0){ totC+=spJpy; byC['cash']=(byC['cash']||0)+spJpy; }
     });
     const bars=(m,L,denom)=>Object.keys(m).sort((a,b)=>m[b]-m[a]).map(k=>{ const pc=denom>0?m[k]/denom*100:0; return `<div style="margin-bottom:7px;"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2);"><span>${bankEsc(L[k]||k)}</span><span style="font-family:monospace;">${bankYen(m[k])} <span style="color:var(--text3);">${Math.round(pc)}%</span></span></div><div style="height:6px;border-radius:99px;background:var(--border);overflow:hidden;margin-top:3px;"><div style="width:${pc}%;height:100%;background:var(--primary);"></div></div></div>`; }).join('');
     bk.innerHTML=totC>0?`<div style="font-size:10.5px;font-weight:700;color:var(--text3);margin-bottom:6px;">資産クラス別</div>${bars(byC,BK_CLS,totC)}${totA>0?`<div style="font-size:10.5px;font-weight:700;color:var(--text3);margin:12px 0 6px;">口座の種類別</div>${bars(byA,BK_ACCT,totA)}`:''}`:'<div style="font-size:11px;color:var(--text3);">証券口座に保有区分を追加すると、内訳が表示されます。</div>';
@@ -8430,7 +8498,10 @@ function renderBrokerSpot(){
         </select>
         <div id="sp-sell-preview" style="font-size:10px;color:var(--text2);background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:8px 10px;line-height:1.5;"></div>
       </div>
-      <div style="display:flex;gap:6px;"><input id="sp-amt" type="number" inputmode="numeric" placeholder="金額（円）" oninput="onBrokerSpotCalcFx();updateBrokerSpotSellPreview()" style="flex:1;${inp}"><input id="sp-date" type="date" value="${ymd}" style="flex:1;${inp}"></div>
+      <div style="display:flex;gap:6px;align-items:flex-end;">
+        <div style="flex:1;"><input id="sp-amt" type="number" inputmode="numeric" placeholder="金額（円）" oninput="onBrokerSpotCalcFx();updateBrokerSpotSellPreview()" style="width:100%;${inp}"></div>
+        <div style="flex:1;"><div id="sp-date-lbl" style="font-size:9.5px;color:var(--text3);margin-bottom:2px;">購入日</div><input id="sp-date" type="date" value="${ymd}" onchange="updateBrokerSpotSellPreview()" style="width:100%;${inp}"></div>
+      </div>
       <select id="sp-pay" onchange="onBrokerSpotPayChange()" style="${inp}"></select>
       <details id="sp-adv" ${bkDetailsAttr('sp_adv')} style="display:none;"><summary style="${BK_SUM}">詳細設定</summary>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
@@ -8496,7 +8567,9 @@ function updateBrokerSpotSellPreview(){
     rg=isUsd?roundUsd(amt-soldPri):Math.round(amt-soldPri);
   }
   const rgHtml=rg!=null?`<b style="color:${rg>=0?'var(--green)':'var(--red)'};">${rg>=0?'+':'−'}${fmt(Math.abs(rg))}</b>`:'<span style="color:var(--text3);">元本未入力のため算出なし</span>';
-  prevEl.innerHTML=`${line1}<br>売却後評価額: <b>${fmt(nextVal)}</b>${nextPri!=null?` ／ 残元本: <b>${fmt(nextPri)}</b>`:''}<br>実現損益（見込み）: ${rgHtml}`;
+  const sellDateVal=(document.getElementById('sp-date')||{}).value||'';
+  const settleNote=isUsd?`<br><span style="color:var(--amber,var(--text2));">受渡・買付余力反映予定: <b>${calcUsSellReflectDate(sellDateVal)}</b>（売却日から3日後・反映までは預り金として資産計上）</span>`:'';
+  prevEl.innerHTML=`${line1}<br>売却後評価額: <b>${fmt(nextVal)}</b>${nextPri!=null?` ／ 残元本: <b>${fmt(nextPri)}</b>`:''}<br>実現損益（見込み）: ${rgHtml}${settleNote}`;
 }
 function onBrokerSpotHoldingChange(){
   const sel=document.getElementById('sp-h'); if(!sel) return;
@@ -8508,6 +8581,8 @@ function onBrokerSpotHoldingChange(){
   renderBrokerSpotSideBtns();
   const sellWrap=document.getElementById('sp-sell-wrap');
   if(sellWrap) sellWrap.style.display=isSell?'flex':'none';
+  const dLbl=document.getElementById('sp-date-lbl');
+  if(dLbl) dLbl.textContent=isSell?'売却日':'購入日';
   const amtEl=document.getElementById('sp-amt');
   if(amtEl){
     amtEl.step=isUsd?'0.01':'1';
@@ -8642,7 +8717,26 @@ function saveBrokerSpot(){
   h.updatedAt=now;
 
   let settleMsg='';
-  if(pay==='usd_cash'){
+  const nowDt=new Date();
+  const todayStr=`${nowDt.getFullYear()}/${String(nowDt.getMonth()+1).padStart(2,'0')}/${String(nowDt.getDate()).padStart(2,'0')}`;
+  const sellDateUse=dateStr||todayStr;
+  const reflectDate=(isSell&&isUsd)?calcUsSellReflectDate(sellDateUse):null;
+  const deferUsSell=!!(isSell&&isUsd&&(pay==='usd_cash'||pay==='jpy_hybrid')&&reflectDate&&todayStr<reflectDate);
+  if(deferUsSell){
+    S.brokerSellPending=S.brokerSellPending||[];
+    S.brokerSellPending.push({
+      id:'bsp_'+uid(),
+      brokerId:bid,
+      label:h.name||bkHoldLabel(h),
+      sellDate:sellDateUse,
+      reflectDate,
+      pay,
+      currency:settleCur,
+      amount:settleAmt,
+      fxRate:fxRate||null
+    });
+    settleMsg=`（${reflectDate}まで預り金として表示・資産計上し、3日後に買付余力へ反映）`;
+  }else if(pay==='usd_cash'){
     const usdAmt=brokerUsdCashAmt(b);
     if(usdAmt!=null){
       b.usdCash.amount=roundUsd(usdAmt+(isSell?settleAmt:-settleAmt));
@@ -8664,7 +8758,7 @@ function saveBrokerSpot(){
       S.bankTx.push({
         id:'btx_'+uid(),
         accountId:hy.id,
-        date:dateStr||ymdKey(new Date()).replace(/-/g,'/'),
+        date:sellDateUse,
         kind:isSell?'in':'out',
         delta,
         memo:(h.name||bkHoldLabel(h))+(isSell?' 売却（円貨決済）':' 購入（円貨決済）')+(fxRate?` @${fxRate.toFixed(2)}円`:'')
@@ -8805,14 +8899,72 @@ function removePendingBroker(pid){
   bankTouch(); renderAssets();
   toast('反映待ちを取り消しました','success');
 }
+function applySellPendingItem(p){
+  const now=new Date().toISOString();
+  const b=(S.brokerAccounts||[]).find(x=>x.id===p.brokerId);
+  if(p.pay==='usd_cash'){
+    if(!b) return false;
+    const usdAmt=brokerUsdCashAmt(b);
+    b.usdCash={amount:roundUsd((usdAmt||0)+(p.amount||0)),updatedAt:now};
+    syncBrokerValue(b);
+    return true;
+  }
+  if(p.pay==='jpy_hybrid'){
+    const hy=getSbiHybridAccount();
+    if(!hy||hy.balance==null) return false;
+    const amt=Math.round(p.amount||0);
+    hy.balance+=amt; hy.balanceUpdatedAt=now;
+    S.bankTx=S.bankTx||[];
+    S.bankTx.push({
+      id:'btx_'+uid(),
+      accountId:hy.id,
+      date:p.reflectDate||ymdKey(new Date()).replace(/-/g,'/'),
+      kind:'in',
+      delta:amt,
+      memo:(p.label||'米国株式')+' 売却受渡（円貨決済）'+(p.fxRate?` @${Number(p.fxRate).toFixed(2)}円`:'')
+    });
+    return true;
+  }
+  return false;
+}
+function applySellPendingNow(id){
+  const list=S.brokerSellPending||[];
+  const p=list.find(x=>x&&x.id===id); if(!p) return;
+  if(!applySellPendingItem(p)){ toast('反映先の口座残高が未入力のため反映できません','error'); return; }
+  S.brokerSellPending=list.filter(x=>x&&x.id!==id);
+  bankTouch(); renderAssets();
+  toast(`${p.label||'米国株式'} の預り金を買付余力に反映しました`,'success');
+}
+function removeSellPending(id){
+  const list=S.brokerSellPending||[];
+  const p=list.find(x=>x&&x.id===id); if(!p) return;
+  if(!confirm(`「${p.label||'米国株式'}」の預り金表示を取り消しますか？（買付余力には加算されません）`)) return;
+  S.brokerSellPending=list.filter(x=>x&&x.id!==id);
+  bankTouch(); renderAssets();
+  toast('預り金の反映待ちを取り消しました','success');
+}
 window.addEventListener('load',()=>setTimeout(()=>brokerAutoScan(),1500));
 function brokerAutoScan(){
   try{
+    if(window.finbooRO&&window.finbooRO()) return;
     S.brokerAutoLog=S.brokerAutoLog||{};
     S.brokerPending=S.brokerPending||[];
+    S.brokerSellPending=S.brokerSellPending||[];
     const now=new Date();
     const todayStr=`${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
-    let applied=0, pendingAdded=0;
+    let applied=0, pendingAdded=0, sellApplied=0;
+
+    // 0. 米国株売却の預り金のうち、反映予定日（売却から3日後）を迎えたものを買付余力へ自動反映
+    const remainSell=[];
+    S.brokerSellPending.forEach(p=>{
+      if(!p) return;
+      if(todayStr>=(p.reflectDate||'')&&applySellPendingItem(p)){
+        sellApplied++;
+        return;
+      }
+      remainSell.push(p);
+    });
+    if(remainSell.length!==S.brokerSellPending.length) S.brokerSellPending=remainSell;
 
     // 1. 既存の反映待ちのうち、反映予定日(reflectDate)を迎えたものを証券残高へ自動移行
     const remain=[];
@@ -8868,10 +9020,11 @@ function brokerAutoScan(){
         if(++m>12){ m=1; y++; }
       }
     }
-    if(applied||pendingAdded){
+    if(applied||pendingAdded||sellApplied){
       bankTouch();
       if(applied) toast(`積立ルールにより${applied}件を証券の評価額に反映しました`,'success');
       if(pendingAdded) toast(`積立決済${pendingAdded}件を「証券反映待ち」に登録しました`,'success');
+      if(sellApplied) toast(`米国株売却の預り金${sellApplied}件を買付余力に反映しました`,'success');
     }
   }catch(e){ console.warn('brokerAutoScan',e); }
 }
@@ -10958,7 +11111,7 @@ async function gdriveDownload(opts){
       const before=mergedByMonth[mk];
       const after=before.filter(t=>{ const b=bestById.get(t.id); return b&&b.mk===mk&&b.tx===t; });
       if(after.length!==before.length) mergedSomething=true;
-      localStorage.setItem('finboo_tx_'+mk, JSON.stringify(after));
+      (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem('finboo_tx_'+mk, JSON.stringify(after)));
     });
 
     // 設定のマージ:
@@ -10978,7 +11131,8 @@ async function gdriveDownload(opts){
         budget:['budgetLimit','budgetMode','catBudgets','monthlyBudgets','pinnedCats'],
         school:['schoolDays'],
         fixedCost:['fixedCostItems','fixedCostIgnoredCandidates'],
-        bank:['bankAccounts','salaryEntries','bankTx','fxTrades','brokerAccounts','assetHistory','brokerAutoRules','brokerAutoLog','brokerPending','brokerPendingCountInTotal','brokerSpots','marketCfg','rpayCash','usdJpyRate']
+        bank:['bankAccounts','salaryEntries','bankTx','bankAutoRules','bankAutoLog','fxTrades','brokerAccounts','assetHistory','brokerAutoRules','brokerAutoLog','brokerPending','brokerSellPending','brokerPendingCountInTotal','brokerSpots','marketCfg','rpayCash','usdJpyRate'],
+        cats:['customCats','catMinors','catColors']
       };
       const meta=Object.assign({}, cMeta);
       Object.keys(groups).forEach(g=>{
@@ -10999,7 +11153,7 @@ async function gdriveDownload(opts){
       }
       if(stableStringify(merged)!==stableStringify(localCfg)) mergedSomething=true;
       settingsBackupFrom(localStorage.getItem('finboo_settings'));
-      localStorage.setItem('finboo_settings', JSON.stringify(merged));
+      (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem('finboo_settings', JSON.stringify(merged)));
     }
     // 再読み込み（静かな同期では、差分があったときだけ再描画する）
     if(!silent||mergedSomething){
@@ -12029,6 +12183,7 @@ function addMinorCat(){
   if(!S.catMinors[major])S.catMinors[major]=[];
   if(S.catMinors[major].includes(name)){toast('すでに登録されています','error');return;}
   S.catMinors[major].push(name);
+  (S.settingsUpdatedAt=S.settingsUpdatedAt||{}).cats=new Date().toISOString();
   input.value='';
   save(); renderMinorCatList();
   toast(`「${name}」を追加しました`,'success');
@@ -12037,6 +12192,7 @@ function addMinorCat(){
 function removeMinorCat(major,name){
   if(!S.catMinors||!S.catMinors[major])return;
   S.catMinors[major]=S.catMinors[major].filter(m=>m!==name);
+  (S.settingsUpdatedAt=S.settingsUpdatedAt||{}).cats=new Date().toISOString();
   save(); renderMinorCatList();
   toast('削除しました','success');
 }
@@ -13021,7 +13177,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     'openAddModal','openEditModal','openBalanceModal','openBankModal','openBrokerModal','openBudgetModal','openCardSettingModal','openDupCheckModal','openFixedCostModal','openMarketModal','openRpayCashModal','openTransferModal',
     'deleteTx','bulkDeleteTx','toggleRecovered','deleteSelectedDups','resolveDup','parseCsvAndApply','parseTotalCsv','doSync',
     'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addPurposeAccount','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog','quickUpdateBankBalance','updateBankBalance','toggleBankEdit',
-    'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
+    'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
     'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay',
     'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData','sbLogin','sbLogout',
@@ -13041,7 +13197,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   var blockedModals={
     'settings-modal-overlay':1,'tx-modal-overlay':1,'bank-modal-overlay':1,'broker-modal-overlay':1,
     'budget-modal-overlay':1,'card-setting-modal-overlay':1,'fixed-cost-modal-overlay':1,
-    'rpay-cash-modal-overlay':1,'transfer-modal-overlay':1,'dup-check-modal-overlay':1,
+    'rpay-cash-modal-overlay':1,'transfer-modal-overlay':1,'xfer-modal-overlay':1,'bank-auto-modal-overlay':1,'dup-check-modal-overlay':1,
     'market-modal-overlay':1,'balance-modal-overlay':1
   };
   if(typeof window.showModal==='function'){
@@ -13617,6 +13773,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 function _xfToday(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); }
 function _xfInp(){ return 'padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);min-width:0;width:100%;box-sizing:border-box;'; }
 function openTransferModal(){
+  if(window.finbooRO&&window.finbooRO()){ toast('🔒 閲覧専用モード中のため操作できません','error'); return; }
   let ov=document.getElementById('xfer-modal-overlay');
   if(!ov){ ov=document.createElement('div'); ov.id='xfer-modal-overlay'; ov.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8300;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);'; document.body.appendChild(ov); }
   const accs=(S.bankAccounts||[]);
@@ -13633,6 +13790,9 @@ function openTransferModal(){
     <div style="padding:16px 18px;display:flex;flex-direction:column;gap:8px;">
       <div style="font-size:10px;color:var(--text3);line-height:1.6;">振替元の残高を減らし、振替先の残高を増やします（両口座の入出金明細に記録）。</div>
       <label style="font-size:11px;color:var(--text2);">振替元<select id="xf-from" style="${inp}">${opts}</select></label>
+      <div style="display:flex;justify-content:center;margin:-2px 0;">
+        <button type="button" class="btn btn-ghost" onclick="swapTransferAccounts()" style="font-size:10.5px;padding:3px 12px;">⇅ 振替元・振替先を入れ替え</button>
+      </div>
       <label style="font-size:11px;color:var(--text2);">振替先<select id="xf-to" style="${inp}">${opts}</select></label>
       <label style="font-size:11px;color:var(--text2);">日付<input id="xf-date" type="date" value="${_xfToday()}" style="${inp}"></label>
       <label style="font-size:11px;color:var(--text2);">金額（円）<input id="xf-amt" type="number" inputmode="numeric" style="${inp}"></label>
@@ -13667,8 +13827,180 @@ function removeTransfer(tid){
   S.bankTx=S.bankTx.filter(t=>t.transferId!==tid);
   bankTouch(); if(document.getElementById('xfer-modal-overlay')&&document.getElementById('xfer-modal-overlay').style.display!=='none') openTransferModal();
 }
+function swapTransferAccounts(){
+  const f=document.getElementById('xf-from'), t=document.getElementById('xf-to');
+  if(!f||!t) return;
+  const tmp=f.value; f.value=t.value; t.value=tmp;
+}
 // 振替明細を個別削除しても対の明細ごと戻す
 (function(){ const _o=removeLedgerTx; removeLedgerTx=function(id){ const x=(S.bankTx||[]).find(e=>e.id===id); if(x&&x.transferId) return removeTransfer(x.transferId); if(x&&x.fxId) return removeFxTrade(x.fxId); return _o(id); }; })();
+
+// ── 定額自動入金・出金・振替 ──
+function openBankAutoModal(){
+  if(window.finbooRO&&window.finbooRO()){ toast('🔒 閲覧専用モード中のため操作できません','error'); return; }
+  let ov=document.getElementById('bank-auto-modal-overlay');
+  if(!ov){
+    ov=document.createElement('div'); ov.id='bank-auto-modal-overlay';
+    ov.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8310;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);';
+    document.body.appendChild(ov);
+  }
+  const accs=S.bankAccounts||[];
+  if(!accs.length){ toast('先に「口座・給料」から銀行口座を登録してください','error'); return; }
+  const opts=accs.map(a=>`<option value="${bankEsc(a.id)}">${bankEsc(a.name)}（${a.balance==null?'残高未入力':bankYen(a.balance)}）</option>`).join('');
+  const dayOpts=Array.from({length:28},(_,i)=>`<option value="${i+1}">毎月 ${i+1}日</option>`).join('')+'<option value="31">毎月 月末</option>';
+  const inp=_xfInp();
+  const rules=S.bankAutoRules||[];
+  const nm=id=>{ const a=accs.find(x=>x.id===id); return a?a.name:'(削除済)'; };
+  const kindLabel={in:'定額自動入金',out:'定額自動出金',transfer:'定額自動振替'};
+  const kindColor={in:'var(--green)',out:'var(--red)',transfer:'var(--primary)'};
+  const rulesHtml=rules.length?rules.map(r=>{
+    const accTxt=r.kind==='transfer'?`${bankEsc(nm(r.accountId))} → ${bankEsc(nm(r.toAccountId))}`:bankEsc(nm(r.accountId));
+    const dayTxt=r.day>=31?'月末':`${r.day}日`;
+    const on=r.enabled!==false;
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:12px;background:var(--card2);border:1px solid var(--border);opacity:${on?1:.55};">
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--card);color:${kindColor[r.kind]||'var(--text)'};border:1px solid var(--border);">${kindLabel[r.kind]||r.kind}</span>
+          <span style="font-size:11.5px;font-weight:700;color:var(--text);">毎月${dayTxt}　${bankYen(r.amount)}</span>
+        </div>
+        <div style="font-size:10.5px;color:var(--text2);margin-top:3px;">${accTxt}${r.memo?'　'+bankEsc(r.memo):''}</div>
+        <div style="font-size:9.5px;color:var(--text3);margin-top:1px;">開始日: ${bankEsc(r.startDate)}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex:none;">
+        <button type="button" class="btn btn-ghost" onclick="toggleBankAutoRule('${bankEsc(r.id)}')" style="font-size:10px;padding:4px 8px;">${on?'停止':'再開'}</button>
+        <button type="button" onclick="removeBankAutoRule('${bankEsc(r.id)}')" style="background:none;border:none;color:var(--text3);font-size:11px;cursor:pointer;">削除</button>
+      </div>
+    </div>`;
+  }).join(''):'<div style="font-size:11px;color:var(--text3);padding:6px 0;">登録された定額自動ルールはありません。</div>';
+
+  ov.innerHTML=`<div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(450px,100%);max-height:90vh;overflow-y:auto;">
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--card);z-index:1;">
+      <span style="font-size:14px;font-weight:700;color:var(--text);">定額自動入金・出金・振替</span>
+      <button onclick="hideModal('bank-auto-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);">×</button>
+    </div>
+    <div style="padding:16px 18px;display:flex;flex-direction:column;gap:10px;">
+      <div style="font-size:10px;color:var(--text3);line-height:1.6;">毎月の指定日に口座残高へ自動で入出金・口座間振替を反映します（アプリを開いたときに未反映分を自動記録・重複なし）。</div>
+      <div style="display:flex;gap:6px;">
+        <select id="ba-kind" onchange="onBankAutoKindChange()" style="${inp}">
+          <option value="in">定額自動入金（残高＋）</option>
+          <option value="out">定額自動出金（残高−）</option>
+          <option value="transfer">定額自動振替（口座間）</option>
+        </select>
+        <select id="ba-day" style="${inp}">${dayOpts}</select>
+      </div>
+      <label style="font-size:11px;color:var(--text2);"><span id="ba-acc-lbl">対象口座</span><select id="ba-acc" style="${inp}">${opts}</select></label>
+      <label id="ba-to-wrap" style="display:none;font-size:11px;color:var(--text2);">振替先口座<select id="ba-to" style="${inp}">${opts}</select></label>
+      <div style="display:flex;gap:6px;">
+        <label style="flex:1;font-size:11px;color:var(--text2);">金額（円）<input id="ba-amt" type="number" inputmode="numeric" placeholder="30000" style="${inp}"></label>
+        <label style="flex:1;font-size:11px;color:var(--text2);">開始日<input id="ba-start" type="date" value="${_xfToday()}" style="${inp}"></label>
+      </div>
+      <label style="font-size:11px;color:var(--text2);">メモ（任意）<input id="ba-memo" type="text" placeholder="例: 定額自動入金 / 家賃 / 貯蓄振替" style="${inp}"></label>
+      <button type="button" class="btn btn-primary" onclick="addBankAutoRule()">ルールを追加</button>
+      <div style="border-top:1px solid var(--border);padding-top:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text2);margin-bottom:6px;">登録済みルール（${rules.length}件）</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">${rulesHtml}</div>
+      </div>
+    </div>
+  </div>`;
+  const toSel=document.getElementById('ba-to'); if(toSel&&toSel.options.length>1) toSel.selectedIndex=1;
+  onBankAutoKindChange();
+  showModal('bank-auto-modal-overlay');
+}
+function onBankAutoKindChange(){
+  const k=(document.getElementById('ba-kind')||{}).value||'in';
+  const lbl=document.getElementById('ba-acc-lbl');
+  const toW=document.getElementById('ba-to-wrap');
+  if(lbl) lbl.textContent=k==='transfer'?'振替元口座':'対象口座';
+  if(toW) toW.style.display=k==='transfer'?'block':'none';
+}
+function addBankAutoRule(){
+  const kind=(document.getElementById('ba-kind')||{}).value||'in';
+  const accountId=(document.getElementById('ba-acc')||{}).value||'';
+  const toAccountId=kind==='transfer'?((document.getElementById('ba-to')||{}).value||''):null;
+  const day=parseInt((document.getElementById('ba-day')||{}).value||'1',10);
+  const amount=Math.round(parseFloat((document.getElementById('ba-amt')||{}).value));
+  const startRaw=(document.getElementById('ba-start')||{}).value||_xfToday();
+  const memo=((document.getElementById('ba-memo')||{}).value||'').trim();
+  if(!accountId){ toast('口座を選択してください','error'); return; }
+  if(kind==='transfer'&&(!toAccountId||toAccountId===accountId)){ toast('振替元と振替先は別の口座を選んでください','error'); return; }
+  if(!(amount>0)){ toast('金額（1円以上）を入力してください','error'); return; }
+  S.bankAutoRules=S.bankAutoRules||[];
+  S.bankAutoRules.push({
+    id:'ba_auto_'+uid(), kind, accountId, toAccountId, day, amount, memo,
+    startDate:startRaw.replace(/-/g,'/'), enabled:true
+  });
+  bankTouch();
+  bankAutoScan();
+  openBankAutoModal();
+  toast('定額自動ルールを追加しました','success');
+}
+function toggleBankAutoRule(id){
+  const r=(S.bankAutoRules||[]).find(x=>x.id===id); if(!r) return;
+  r.enabled=(r.enabled===false);
+  bankTouch();
+  if(r.enabled) bankAutoScan();
+  openBankAutoModal();
+}
+function removeBankAutoRule(id){
+  if(!confirm('この定額自動ルールを削除しますか？（すでに反映済みの明細・残高はそのまま残ります）')) return;
+  S.bankAutoRules=(S.bankAutoRules||[]).filter(x=>x.id!==id);
+  bankTouch();
+  openBankAutoModal();
+  toast('定額自動ルールを削除しました','success');
+}
+function bankAutoScan(){
+  try{
+    if(window.finbooRO&&window.finbooRO()) return;
+    const rules=(S.bankAutoRules||[]).filter(r=>r&&r.enabled!==false&&r.amount>0&&r.startDate);
+    if(!rules.length) return;
+    S.bankAutoLog=S.bankAutoLog||{};
+    S.bankTx=S.bankTx||[];
+    const accs=S.bankAccounts||[];
+    const now=new Date(), nowIso=now.toISOString();
+    const todayY=now.getFullYear(), todayM=now.getMonth()+1;
+    const todayStr=`${todayY}/${String(todayM).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
+    let applied=0;
+    rules.forEach(r=>{
+      let y=parseInt(r.startDate.slice(0,4),10), m=parseInt(r.startDate.slice(5,7),10);
+      if(!y||!m) return;
+      while(y<todayY||(y===todayY&&m<=todayM)){
+        const ymKey=`${r.id}_${y}_${String(m).padStart(2,'0')}`;
+        if(!S.bankAutoLog[ymKey]){
+          const lastD=new Date(y,m,0).getDate();
+          const execD=Math.min(r.day||1, lastD);
+          const execDate=`${y}/${String(m).padStart(2,'0')}/${String(execD).padStart(2,'0')}`;
+          if(execDate>=r.startDate&&execDate<=todayStr){
+            if(r.kind==='transfer'){
+              const from=accs.find(a=>a.id===r.accountId), to=accs.find(a=>a.id===r.toAccountId);
+              if(from&&to&&from.balance!=null&&to.balance!=null){
+                const tid='xf_'+uid();
+                S.bankTx.push({id:'btx_'+uid(),accountId:from.id,date:execDate,kind:'out',delta:-r.amount,memo:'[定額自動] 振替→'+to.name+(r.memo?'：'+r.memo:''),transferId:tid,autoRuleId:r.id});
+                S.bankTx.push({id:'btx_'+uid(),accountId:to.id,date:execDate,kind:'in',delta:r.amount,memo:'[定額自動] 振替←'+from.name+(r.memo?'：'+r.memo:''),transferId:tid,autoRuleId:r.id});
+                from.balance-=r.amount; from.balanceUpdatedAt=nowIso;
+                to.balance+=r.amount; to.balanceUpdatedAt=nowIso;
+                S.bankAutoLog[ymKey]=true; applied++;
+              }
+            }else{
+              const acc=accs.find(a=>a.id===r.accountId);
+              if(acc&&acc.balance!=null){
+                const isIn=r.kind==='in', delta=isIn?r.amount:-r.amount;
+                S.bankTx.push({id:'btx_'+uid(),accountId:acc.id,date:execDate,kind:isIn?'in':'out',delta,memo:'[定額自動] '+(r.memo||(isIn?'自動入金':'自動出金')),autoRuleId:r.id});
+                acc.balance+=delta; acc.balanceUpdatedAt=nowIso;
+                S.bankAutoLog[ymKey]=true; applied++;
+              }
+            }
+          }
+        }
+        if(++m>12){ m=1; y++; }
+      }
+    });
+    if(applied>0){
+      bankTouch();
+      toast(`定額自動入出金を${applied}件反映しました`,'success');
+    }
+  }catch(e){ console.warn('bankAutoScan',e); }
+}
+window.addEventListener('load',()=>setTimeout(()=>bankAutoScan(),1700));
 
 // 為替取引（SBIハイブリッド預金 ⇄ SBI証券 米ドル預り金）
 function _fxBroker(){ const brs=S.brokerAccounts||[]; return brs.filter(b=>b.usdCash||/SBI/i.test(b.name||'')); }
