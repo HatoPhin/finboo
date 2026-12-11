@@ -3205,7 +3205,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div class="ai-chat-credit-bar">
         <span id="ai-chat-credit-pill" class="ai-credit-pill">今月クレジット目安: $0.00 / $10.00</span>
         <label style="font-size:10.5px;color:var(--text2);display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
-          <input id="ai-chat-visual-chk" type="checkbox" checked onchange="onAiVisualModeChange()"> 図・グラフを積極生成
+          <input id="ai-chat-visual-chk" type="checkbox" checked onchange="onAiVisualModeChange()"> 必要時に図・グラフを活用
         </label>
       </div>
       <div id="ai-chat-custom-model-wrap" style="display:none;margin-top:6px;">
@@ -4883,7 +4883,8 @@ async function aiChatSend(retryText){
     );
     const reply=res.reply||'';
     const rendered=renderAiReplyRich(loadingBubble, reply, res);
-    if(visualMode && !rendered.hasChart){
+    const wantsVisual=/グラフ|チャート|図解|可視化|ドーナツ|折れ線|棒グラフ/.test(message);
+    if(visualMode && wantsVisual && !rendered.hasChart){
       aiChatAttachVisual(message,reply,from,to);
     }
     aiChatHistory.push({role:'user',text:message});
