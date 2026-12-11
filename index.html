@@ -2400,7 +2400,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <button onclick="hideModal('ledger-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
-      <div style="text-align:center;"><div style="font-size:10.5px;color:var(--text3);">現在の残高</div><div id="ledger-bal" style="font-size:24px;font-weight:800;font-family:monospace;color:var(--text);"></div></div>
+      <div style="text-align:center;">
+        <div style="font-size:10.5px;color:var(--text3);">現在の残高</div>
+        <div id="ledger-bal" style="font-size:24px;font-weight:800;font-family:monospace;color:var(--text);"></div>
+        <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:5px 12px;border-radius:999px;background:var(--card2);border:1px solid var(--border);font-size:11px;color:var(--text2);cursor:pointer;">
+          <input type="checkbox" id="ledger-exclude" class="sw" onchange="toggleBankExcludeFromAssets(_ledger.acc,this.checked)">
+          <span>総資産に含めない（奨学金など別管理）</span>
+        </label>
+      </div>
       <div style="display:flex;flex-direction:column;gap:6px;">
         <div style="display:flex;gap:6px;"><button type="button" id="ledger-kind-in" onclick="setLedgerKind('in')">入金</button><button type="button" id="ledger-kind-out" onclick="setLedgerKind('out')">出金</button></div>
         <div style="display:flex;gap:6px;"><input id="ledger-date" type="date" style="flex:1;min-width:0;width:100%;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);"><input id="ledger-amount" type="number" inputmode="numeric" placeholder="金額" style="flex:1;min-width:0;width:100%;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);"></div>
@@ -3043,6 +3050,16 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
           <span id="tx-pointoffset-label" style="font-size:12px;font-weight:700;color:var(--text2);">ポイント充当（Vポイントで支払い済み）</span>
         </label>
         <div id="tx-pointoffset-note" style="font-size:9.5px;color:var(--text3);margin-top:5px;margin-left:24px;line-height:1.5;">支出・予算・カテゴリ別予算・Vポイントの付与にはこれまで通り含め、カードの請求額（引き落とし予定）からだけ除きます。後から編集でも切り替えられます。</div>
+      </div>
+
+      <!-- 楽天カード スマホのタッチ決済キャンペーン（2026/11/2〜12/31・1回200円以上で+200pt・上限10回/2,000pt） -->
+      <div id="tx-rk-touch-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input id="tx-rk-touch" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);flex-shrink:0;">
+          <span style="font-size:12px;font-weight:700;color:var(--text2);">スマホのタッチ決済（200円以上で＋200pt）</span>
+        </label>
+        <div id="tx-rk-touch-status" style="font-size:10px;font-weight:700;color:var(--primary);margin-top:5px;margin-left:24px;"></div>
+        <div style="font-size:9.5px;color:var(--text3);margin-top:3px;margin-left:24px;line-height:1.5;">対象期間：2026/11/2〜2026/12/31（Visa/MastercardのGoogle Payタッチ決済・要エントリー）。上限10回（2,000pt）、2027年2月末頃に期間限定ポイントで進呈。ONにした取引のみ加算されます。</div>
       </div>
 
       <!-- ポイントカード提示（登録した店のときだけ表示） -->
@@ -4569,14 +4586,28 @@ function calcPt(t){
     const rate=hasOverride?parseFloat(t.pointRateOverride):rpayRateOfTx(t);
     return{pt:Math.floor(t.amount*rate/100),rule:hasOverride?`都度(独自還元率${rate}%)`:`楽天ペイ(${rate}%)`};
   }
-  // 楽天カード（通常・ポイント充当ともに基本100円毎1pt=1.0%）
+  // 楽天カード（通常・ポイント充当ともに基本100円毎1pt=1.0%。スマホのタッチ決済CP: 2026/11/2〜12/31・200円以上で+200pt・上限10回/2,000pt）
   if(t.method==='楽天カード'||t.method==='楽天カード（ポイント払い）'){
+    let basePt=0, baseRule='100円未満対象外';
     if(hasOverride){
       const rate=parseFloat(t.pointRateOverride);
-      return{pt:Math.floor(t.amount*rate/100),rule:`都度(独自還元率${rate}%)`};
+      basePt=Math.floor(t.amount*rate/100);
+      baseRule=`都度(独自還元率${rate}%)`;
+    }else if(t.amount>=100){
+      basePt=Math.floor(t.amount/100)*1;
+      baseRule='都度(100円毎1pt)';
     }
-    if(t.amount<100)return{pt:0,rule:'100円未満対象外'};
-    return{pt:Math.floor(t.amount/100)*1,rule:'都度(100円毎1pt)'};
+    let touchBonus=0, touchRule='';
+    if(t.rkTouchPay&&t.amount>=RK_TOUCH_CP.minAmt&&isInRkTouchPeriod(t.date)){
+      const st=collectRkTouchCampaignStats();
+      if(!t.id||st.eligibleIds.has(t.id)){
+        touchBonus=RK_TOUCH_CP.ptPerTx;
+        touchRule=`＋タッチ決済CP(+${RK_TOUCH_CP.ptPerTx}pt)`;
+      }else{
+        touchRule=`（タッチ決済CP上限${RK_TOUCH_CP.maxCount}回到達）`;
+      }
+    }
+    return{pt:basePt+touchBonus,rule:baseRule+touchRule};
   }
   // SMTB Debit（基本還元率: 既定0.8%。Point+への切替などは S.smtbRates の「適用開始日」ごとの履歴で管理）
   if(t.method==='SMTB Debit'){
@@ -4616,6 +4647,40 @@ function pcRate(type){
 function pcCalc(t){
   if(!t||!t.pointCard||t.type==='income'||!PC_TYPES[t.pointCard]) return 0;
   return Math.max(0,Math.floor((t.amount||0)*pcRate(t.pointCard)/100));
+}
+// ===== 楽天カード Google Pay タッチ決済キャンペーン（2026/11/2〜12/31・200円以上で+200pt・上限10回/2,000pt・2027年2月末頃進呈） =====
+const RK_TOUCH_CP={start:'2026/11/02',end:'2026/12/31',minAmt:200,ptPerTx:200,maxCount:10,maxPt:2000,grantLabel:'2027年2月末頃（期間限定ポイント）'};
+function isInRkTouchPeriod(dateStr){
+  if(!dateStr) return false;
+  const cd=cleanDate(String(dateStr).replace(/-/g,'/'));
+  return !!(cd&&cd>=RK_TOUCH_CP.start&&cd<=RK_TOUCH_CP.end);
+}
+function collectRkTouchCampaignStats(){
+  const list=[];
+  [11,12].forEach(m=>{
+    const txs=(S.viewYear===2026&&S.viewMonth===m)?(S.transactions||[]):(loadTx(2026,m)||[]);
+    txs.forEach(t=>{
+      if(!t||t.type==='income'||!t.rkTouchPay) return;
+      if(t.method!=='楽天カード'&&t.method!=='楽天カード（ポイント払い）') return;
+      if((t.amount||0)<RK_TOUCH_CP.minAmt||!isInRkTouchPeriod(t.date)) return;
+      list.push(t);
+    });
+  });
+  list.sort((a,b)=>{
+    const da=cleanDate(a.date)||'', db=cleanDate(b.date)||'';
+    if(da!==db) return da<db?-1:1;
+    return String(a.id||'').localeCompare(String(b.id||''));
+  });
+  const eligibleIds=new Set(list.slice(0,RK_TOUCH_CP.maxCount).map(t=>t.id));
+  const eligibleCount=Math.min(list.length,RK_TOUCH_CP.maxCount);
+  return {
+    totalCount:list.length,
+    eligibleCount,
+    remainingCount:Math.max(0,RK_TOUCH_CP.maxCount-eligibleCount),
+    totalPt:eligibleCount*RK_TOUCH_CP.ptPerTx,
+    maxPt:RK_TOUCH_CP.maxPt,
+    eligibleIds
+  };
 }
 function calcAllPts(){
   let oTr=0,oT=0,oM=0,oP=0,oN=0,oS=0,oOrder=0,oLounge=0,oDT=0,oDN=0,pp=0,rk=0,sbi=0,ov=0,vCouponPts=0,oJ=0,jcbBonus=0;
@@ -6993,6 +7058,10 @@ function renderBankModal(){
           <input id="bank-bal-${bankEsc(a.id)}" type="number" inputmode="numeric" placeholder="新しい残高" style="flex:1;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card);border:1px solid var(--border);color:var(--text);">
           <button type="button" class="btn" onclick="updateBankBalance('${bankEsc(a.id)}')" style="font-size:11.5px;">残高を更新</button>
         </div>
+        <label style="display:inline-flex;align-items:center;gap:7px;margin-top:7px;font-size:10.5px;color:var(--text2);cursor:pointer;">
+          <input type="checkbox" class="sw" ${a.excludeFromAssets?'checked':''} onchange="toggleBankExcludeFromAssets('${bankEsc(a.id)}',this.checked)">
+          <span>総資産に含めない（奨学金など別管理）</span>
+        </label>
       </div>`).join(''):'<div style="font-size:11px;color:var(--text3);padding:6px 0;">まだ口座がありません。下から追加してください。</div>';
   }
   const sel=document.getElementById('bank-sal-acc');
@@ -7217,9 +7286,52 @@ function brokerSellPendingJpy(brokerId){
     return sum+(p.currency==='USD'?usdToJpy(p.amount):Math.round(p.amount));
   },0);
 }
+function toggleBankExcludeFromAssets(id, checked){
+  if(window.finbooRO&&window.finbooRO()){ toast('🔒 閲覧専用モード中のため変更できません','error'); renderLedger(); renderBankModal(); return; }
+  const acc=(S.bankAccounts||[]).find(a=>a.id===id); if(!acc) return;
+  const next=!!checked;
+  if(!!acc.excludeFromAssets===next) return;
+  acc.excludeFromAssets=next;
+  // 資産推移グラフに急落・急増が出ないよう、過去スナップショットの銀行残高を可逆的に調整
+  const today=ymdKey(new Date());
+  const hist=S.assetHistory||[];
+  if(next){
+    if(acc.balance!=null){
+      const txs=(S.bankTx||[]).filter(x=>x&&x.accountId===acc.id&&x.date);
+      hist.forEach(p=>{
+        if(!p||!p.d||p.d>=today) return;
+        p._excl=p._excl||{};
+        if(p._excl[acc.id]!=null) return;
+        let balAt=acc.balance;
+        txs.forEach(tx=>{
+          const td=String(tx.date).replace(/\//g,'-');
+          if(td>p.d) balAt-=(tx.delta||0);
+        });
+        const deduct=Math.max(0,Math.min(p.bank||0,Math.round(balAt)));
+        p._excl[acc.id]=deduct;
+        p.bank=Math.max(0,(p.bank||0)-deduct);
+      });
+    }
+  }else{
+    hist.forEach(p=>{
+      if(!p||!p._excl||p._excl[acc.id]==null) return;
+      p.bank=(p.bank||0)+p._excl[acc.id];
+      delete p._excl[acc.id];
+      if(!Object.keys(p._excl).length) delete p._excl;
+    });
+  }
+  bankTouch();
+  if(typeof renderLedger==='function'&&document.getElementById('ledger-modal-overlay')&&document.getElementById('ledger-modal-overlay').style.display!=='none') renderLedger();
+  toast(next?`「${acc.name}」を総資産から除外（別管理）にしました`:`「${acc.name}」を総資産に含めるように戻しました`,'success');
+}
 function calcAssetTotals(){
-  let bank=0,broker=0,principal=0,pv=0,nP=0,any=false;
-  (S.bankAccounts||[]).forEach(a=>{ if(a.balance!=null){ bank+=a.balance; any=true; } });
+  let bank=0,excludedBank=0,broker=0,principal=0,pv=0,nP=0,any=false;
+  (S.bankAccounts||[]).forEach(a=>{
+    if(a.balance!=null){
+      if(a.excludeFromAssets){ excludedBank+=a.balance; }
+      else{ bank+=a.balance; any=true; }
+    }
+  });
   if(S.rpayCash&&S.rpayCash.balance!=null){ bank+=S.rpayCash.balance; any=true; }
   (S.brokerAccounts||[]).forEach(b=>{
     const hs=b.holdings||[];
@@ -7246,7 +7358,7 @@ function calcAssetTotals(){
   if(pending>0&&includePending) any=true;
   const cardDebit=calcPendingCardDebits();
   const total=bank+broker+(includePending?pending:0)-cardDebit;
-  return {bank,broker,sellPendingJpy,pending,includePending,cardDebit,total,gain:pv-principal,principal,nP,any};
+  return {bank,excludedBank,broker,sellPendingJpy,pending,includePending,cardDebit,total,gain:pv-principal,principal,nP,any};
 }
 function recordAssetSnapshot(){
   const t=calcAssetTotals(); if(!t.any) return;
@@ -7322,7 +7434,8 @@ function renderAssets(){
       <div class="ah-tile"><span class="ah-dot" style="background:rgba(255,255,255,.6);"></span><span class="ah-tl">証券 ${pct(t.broker)}%</span><b>${bankYen(t.broker)}</b></div>
       ${t.pending>0?`<div class="ah-tile"><span class="ah-dot ah-dot-pending"></span><span class="ah-tl">反映待ち ${t.includePending?(pct(t.pending)+'%'):'集計外'}</span><b>${bankYen(t.pending)}</b></div>`:''}
     </div>
-    ${debitStripHtml}`;
+    ${debitStripHtml}
+    ${t.excludedBank>0?`<div style="margin-top:8px;font-size:10px;color:var(--text3);display:flex;justify-content:space-between;align-items:center;padding:0 2px;"><span>資産外の口座（別管理）</span><span style="font-family:monospace;font-weight:700;">${bankYen(t.excludedBank)}</span></div>`:''}`;
   renderAssetPending();
   if(box._lastTotal!==t.total){ box._lastTotal=t.total; fbCountUp(box.querySelector('.ah-total')); }
   const rb=document.getElementById('asset-range');
@@ -7332,9 +7445,10 @@ function renderAssets(){
   const accs=S.bankAccounts||[];
   const bl=document.getElementById('asset-bank-list');
   if(bl){
+    const exclBdg=a=>a.excludeFromAssets?'<span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--text3);margin-left:5px;flex:none;">資産外</span>':'';
     const bankRowHtml=a=>`<div class="ab-card" style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;"><div style="display:flex;align-items:center;gap:8px;">
-      <span class="pt-ico" style="width:40px;height:40px;border-radius:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg></span><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);">${bankEsc(a.name)}</div><div style="font-size:9.5px;color:var(--text3);">${a.balanceUpdatedAt?bankFmtMD(new Date(a.balanceUpdatedAt))+'時点':'残高未入力'}</div></div>
-      <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);">${a.balance==null?'未入力':bankYen(a.balance)}</div>
+      <span class="pt-ico" style="width:40px;height:40px;border-radius:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6"/></svg></span><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);display:flex;align-items:center;flex-wrap:wrap;"><span>${bankEsc(a.name)}</span>${exclBdg(a)}</div><div style="font-size:9.5px;color:var(--text3);">${a.balanceUpdatedAt?bankFmtMD(new Date(a.balanceUpdatedAt))+'時点':'残高未入力'}</div></div>
+      <div style="font-size:14px;font-weight:800;font-family:monospace;color:${a.excludeFromAssets?'var(--text2)':'var(--text)'};">${a.balance==null?'未入力':bankYen(a.balance)}</div>
       <button type="button" class="btn btn-ghost" onclick="openLedger('${bankEsc(a.id)}')" style="font-size:10.5px;">明細</button></div>${assetBankDebitHtml(a)}</div>`;
     const grp=getSmtbGroupMeta(accs);
     if(!accs.length){
@@ -7356,10 +7470,10 @@ function renderAssets(){
         const dispName = a.group==='smtb' ? `目的別・${a.name}` : (a.id==='ba_smtb' && a.name==='ドコモSMTBネット銀行' ? '代表口座（普通預金）' : a.name);
         return `<div class="bank-grp-sub">
           <div style="flex:1;min-width:0;">
-            <div style="font-size:12px;font-weight:700;color:var(--text);display:flex;align-items:center;"><span style="width:6px;height:6px;border-radius:50%;background:var(--primary);margin-right:7px;flex:none;"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bankEsc(dispName)}</span></div>
+            <div style="font-size:12px;font-weight:700;color:var(--text);display:flex;align-items:center;"><span style="width:6px;height:6px;border-radius:50%;background:${a.excludeFromAssets?'var(--text3)':'var(--primary)'};margin-right:7px;flex:none;"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bankEsc(dispName)}</span>${exclBdg(a)}</div>
             <div style="font-size:9.5px;color:var(--text3);padding-left:13px;">${a.balanceUpdatedAt?bankFmtMD(new Date(a.balanceUpdatedAt))+'時点':'残高未入力'}</div>
           </div>
-          <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);flex:none;">${a.balance==null?'未入力':bankYen(a.balance)}</div>
+          <div style="font-size:14px;font-weight:800;font-family:monospace;color:${a.excludeFromAssets?'var(--text2)':'var(--text)'};flex:none;">${a.balance==null?'未入力':bankYen(a.balance)}</div>
           <button type="button" class="btn btn-ghost" onclick="openLedger('${bankEsc(a.id)}')" style="font-size:10.5px;flex:none;">明細</button>
         </div>`;
       }).join('');
@@ -7373,10 +7487,13 @@ function renderAssets(){
                 <span style="font-size:12.5px;font-weight:700;color:var(--text);">ドコモSMTBネット銀行</span>
                 <span class="fb-bdg fb-bdg-sm fb-bdg-pt">${grp.smtbAccs.length}口座</span>
               </div>
-              <div style="font-size:9.5px;color:var(--text3);margin-top:2px;">普通預金・目的別口座の合計</div>
+              <div style="font-size:9.5px;color:var(--text3);margin-top:2px;">${grp.excludedCount>0?'普通預金・目的別（資産外を除く）':'普通預金・目的別口座の合計'}</div>
             </div>
           </div>
-          <div class="bank-grp-total" style="text-align:right;flex:none;">${grp.normalSumTxt}</div>
+          <div style="text-align:right;flex:none;">
+            <div class="bank-grp-total">${grp.normalSumTxt}</div>
+            ${grp.excludedSum>0?`<div style="font-size:9.5px;color:var(--text3);margin-top:2px;font-family:monospace;">別管理 ${bankYen(grp.excludedSum)}</div>`:''}
+          </div>
         </div>
         ${hybHtml}
         ${assetBankDebitHtml(grp.normalAccs.find(a=>(S.cardSettings||[]).some(cs=>!isDebitMethod(cs.method)&&cs.bankAccountId===a.id))||grp.normalAccs[0]||grp.smtbAccs[0])}
@@ -8014,6 +8131,7 @@ function renderLedger(){
   const acc=(S.bankAccounts||[]).find(a=>a.id===_ledger.acc); if(!acc) return;
   const t=document.getElementById('ledger-title'); if(t) t.textContent='🏦 '+acc.name;
   const bl=document.getElementById('ledger-bal'); if(bl) bl.textContent=acc.balance==null?'残高未入力':bankYen(acc.balance);
+  const ex=document.getElementById('ledger-exclude'); if(ex) ex.checked=!!acc.excludeFromAssets;
   const ml=document.getElementById('ledger-month'); if(ml) ml.textContent=_ledger.month.replace('/','年')+'月';
   const items=(S.bankTx||[]).filter(x=>x.accountId===acc.id&&(x.date||'').startsWith(_ledger.month+'/')).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
   let inn=0,out=0; items.forEach(x=>{ if(x.kind==='in') inn+=x.delta; else if(x.kind==='out') out+=-x.delta; });
@@ -9099,11 +9217,16 @@ function getSmtbGroupMeta(accs){
     const bMain=(b.id==='ba_smtb'||(!b.group&&/ドコモSMTBネット銀行|普通/.test(b.name||'')))?0:1;
     return aMain-bMain;
   });
-  const normalValid=normalAccs.map(a=>a.balance).filter(v=>v!=null&&!isNaN(v));
+  const includedNormal=normalAccs.filter(a=>!a.excludeFromAssets);
+  const excludedNormal=normalAccs.filter(a=>a.excludeFromAssets);
+  const normalValid=includedNormal.map(a=>a.balance).filter(v=>v!=null&&!isNaN(v));
   const normalSum=normalValid.reduce((s,v)=>s+v,0);
+  const excludedValid=excludedNormal.map(a=>a.balance).filter(v=>v!=null&&!isNaN(v));
+  const excludedSum=excludedValid.reduce((s,v)=>s+v,0);
+  const excludedCount=excludedNormal.length;
   const normalSumTxt=normalValid.length?bankYen(normalSum):'<span style="font-size:14px;color:var(--text3);">未入力</span>';
   const orderedSubs=[...normalAccs,...hybAccs];
-  return {smtbAccs,hybAccs,normalAccs,normalValid,normalSum,normalSumTxt,orderedSubs};
+  return {smtbAccs,hybAccs,normalAccs,normalValid,normalSum,normalSumTxt,excludedSum,excludedCount,orderedSubs};
 }
 function renderBankJudge(){
   const box=document.getElementById('bank-judge'); if(!box) return;
@@ -9541,6 +9664,24 @@ function openCardDetailModal(csId){
     ? `<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:4px 14px 12px;">
         <div style="font-size:11.5px;font-weight:700;color:var(--text2);padding-top:10px;">${METRO_ICON}東京メトロ・都営 30%還元</div>
         ${metroCpRowHtml(metroCpGroupOf(cs.method))}${METRO_CP_NOTE()}</div>` : '';
+  let rkTouchCampaignHtml='';
+  if(cs.method==='楽天カード'){
+    const st=collectRkTouchCampaignStats();
+    const todayStr=ymdKey(new Date()).replace(/-/g,'/');
+    if(st.totalCount>0||todayStr<='2027/02/28'){
+      const pct=Math.min(100,(st.eligibleCount/RK_TOUCH_CP.maxCount)*100);
+      rkTouchCampaignHtml=`
+      <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text2);margin-bottom:6px;">📱 Google Pay タッチ決済CP（200円以上で＋200pt）</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;">
+          <span style="font-size:11px;color:var(--text2);">${st.eligibleCount} / ${RK_TOUCH_CP.maxCount}回${st.remainingCount>0?`（残り${st.remainingCount}回）`:'（上限到達）'}</span>
+          <span style="font-size:14px;font-weight:800;font-family:monospace;color:var(--primary);">${st.totalPt.toLocaleString()} <span style="font-size:10px;font-weight:600;color:var(--text3);">/ ${st.maxPt.toLocaleString()} pt</span></span>
+        </div>
+        <div style="height:6px;border-radius:999px;background:var(--border);overflow:hidden;margin-bottom:6px;"><div style="width:${pct}%;height:100%;background:var(--primary);border-radius:999px;"></div></div>
+        <div style="font-size:9.5px;color:var(--text3);line-height:1.5;">期間：2026/11/2〜2026/12/31 ／ 進呈予定：${RK_TOUCH_CP.grantLabel}</div>
+      </div>`;
+    }
+  }
   let jcbCampaignHtml='';
   if(cs.method==='JCBカードW'&&S.jcbCampaign&&S.jcbCampaign.joinDate){
     const range=jcbCampaignRange(S.jcbCampaign.joinDate);
@@ -9610,6 +9751,7 @@ function openCardDetailModal(csId){
       </div>`:''}
     </div>
     ${jcbCampaignHtml}
+    ${rkTouchCampaignHtml}
     ${metroCampaignHtml}
     <div>
       <div style="font-size:11.5px;font-weight:700;color:var(--text2);margin-bottom:8px;">決済手段ごとの獲得ポイント</div>
@@ -11345,6 +11487,8 @@ function openAddModal(){
   if(bdElA) bdElA.value='0';
   const poElA=document.getElementById('tx-pointoffset');
   if(poElA) poElA.checked=false;
+  const rktElA=document.getElementById('tx-rk-touch');
+  if(rktElA) rktElA.checked=false;
   buildCatSelect();
   onMethodChange();
   updatePointCardUi(''); // 決済手段に応じた注記・入力欄を、空に戻した状態で作り直す（前の取引の注記が残らないように）
@@ -11384,6 +11528,8 @@ function openEditModal(key){
   if(bdElE) bdElE.value=String(parseInt(t.billDelay,10)||0);
   const poElE=document.getElementById('tx-pointoffset');
   if(poElE) poElE.checked=!!t.pointOffset;
+  const rktElE=document.getElementById('tx-rk-touch');
+  if(rktElE) rktElE.checked=!!t.rkTouchPay;
   onMethodChange();
   updatePointCardUi(t.pointCard||'none');
   const rateInputE=document.getElementById('tx-rate-override');
@@ -11518,6 +11664,17 @@ function onMethodChange(){
     if(poN){
       if(!poN.dataset.oliveText) poN.dataset.oliveText=poN.textContent;
       poN.textContent=isRk?'支出・予算・カテゴリ別予算・楽天ポイントの付与にはこれまで通り含めます。カードの請求額（引き落とし予定）からは、仮確定日に処理したあと、カード明細の「処理済み」にチェックした分だけ差し引きます（チェックするまでは請求額に含みます）。':poN.dataset.oliveText;
+    }
+    const rktW=document.getElementById('tx-rk-touch-wrap'), rktC=document.getElementById('tx-rk-touch'), rktS=document.getElementById('tx-rk-touch-status');
+    const inRkPeriod=isInRkTouchPeriod(dateVal||'');
+    const showRkt=txCurrentType!=='income'&&isRk&&inRkPeriod;
+    if(rktW) rktW.style.display=showRkt?'block':'none';
+    if(rktC&&!showRkt) rktC.checked=false;
+    if(rktS&&showRkt){
+      const st=collectRkTouchCampaignStats();
+      rktS.textContent=st.remainingCount>0
+        ? `現在の進捗：${st.eligibleCount} / ${RK_TOUCH_CP.maxCount}回（${st.totalPt.toLocaleString()} / ${st.maxPt.toLocaleString()}pt・残り${st.remainingCount}回）`
+        : `上限到達済み（${RK_TOUCH_CP.maxCount} / ${RK_TOUCH_CP.maxCount}回・${st.maxPt.toLocaleString()}pt）※これ以上は加算されません`;
     }
     const rpW=document.getElementById('tx-rpay-wrap');
     if(rpW) rpW.style.display=(txCurrentType!=='income'&&method==='楽天ペイ')?'block':'none'; updateRpaySplitUi(); }
@@ -11704,6 +11861,8 @@ function saveTxModal(){
   if(pointCard) newTx.pointCard=pointCard;
   const poWrapS=document.getElementById('tx-pointoffset-wrap'), poElS=document.getElementById('tx-pointoffset');
   if(type==='expense'&&(method==='三井住友カード(Olive)'||method==='楽天カード')&&poWrapS&&poWrapS.style.display!=='none'&&poElS&&poElS.checked) newTx.pointOffset=true;
+  const rktWrapS=document.getElementById('tx-rk-touch-wrap'), rktElS=document.getElementById('tx-rk-touch');
+  if(type==='expense'&&method==='楽天カード'&&rktWrapS&&rktWrapS.style.display!=='none'&&rktElS&&rktElS.checked) newTx.rkTouchPay=true;
   const rpSrcEl=document.getElementById('tx-rpay-source');
   if(type==='expense'&&method==='楽天ペイ'){
     const _v=(rpSrcEl&&rpSrcEl.value)||'charge';
@@ -13176,7 +13335,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     'save','saveSettings','saveTx','saveTxModal','saveSyncTime','setTheme','bankTouch','recordAssetSnapshot',
     'openAddModal','openEditModal','openBalanceModal','openBankModal','openBrokerModal','openBudgetModal','openCardSettingModal','openDupCheckModal','openFixedCostModal','openMarketModal','openRpayCashModal','openTransferModal',
     'deleteTx','bulkDeleteTx','toggleRecovered','deleteSelectedDups','resolveDup','parseCsvAndApply','parseTotalCsv','doSync',
-    'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addPurposeAccount','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog','quickUpdateBankBalance','updateBankBalance','toggleBankEdit',
+    'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addPurposeAccount','toggleBankExcludeFromAssets','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog','quickUpdateBankBalance','updateBankBalance','toggleBankEdit',
     'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
     'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay',
@@ -13453,7 +13612,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
   sync();
   // B: 設定系のチェックボックスをスイッチ表示に
-  ['budget-month-only','tx-is-point','tx-jcb-smartpay','tx-mobile-order','tx-chargepair-check','tx-exclude','tx-fixedcost','tx-pointoffset','new-store-point-rakuten','new-store-point-d','new-store-point-v'].forEach(function(id){
+  ['budget-month-only','tx-is-point','tx-jcb-smartpay','tx-mobile-order','tx-chargepair-check','tx-exclude','tx-fixedcost','tx-pointoffset','tx-rk-touch','new-store-point-rakuten','new-store-point-d','new-store-point-v'].forEach(function(id){
     var e=$(id); if(e) e.classList.add('sw');
   });
 })();
