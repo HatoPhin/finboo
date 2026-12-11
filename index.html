@@ -2224,6 +2224,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         </svg></div>
       </div>
 
+      <div id="ai-insights-grid" class="ai-insights-grid"></div>
+
       <div class="ai-section-lbl">ワンタップ家計分析（AIチャットへ送信）</div>
       <div class="ai-presets">
         <button type="button" class="ai-preset-btn" onclick="quickAskAi('今月の支出を分析して、ムダ遣いや見直せるポイントを3つ教えてください')">
@@ -3127,16 +3129,41 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <button onclick="hideModal('ai-chat-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
     </div>
     <div class="ai-chat-scope">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:10.5px;font-weight:700;color:var(--text3);white-space:nowrap;">分析範囲</span>
-        <select id="ai-chat-range" onchange="onAiChatRangeChange()" style="flex:1;font-size:12px;padding:6px 10px;">
-          <option value="thisMonth">今月の取引</option>
-          <option value="lastMonth">先月の取引</option>
-          <option value="3m">直近3ヶ月</option>
-          <option value="6m">直近6ヶ月</option>
-          <option value="all">全期間</option>
-          <option value="custom">期間を指定...</option>
-        </select>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:165px;">
+          <span style="font-size:10.5px;font-weight:700;color:var(--text3);white-space:nowrap;">分析範囲</span>
+          <select id="ai-chat-range" onchange="onAiChatRangeChange()" style="flex:1;font-size:12px;padding:6px 10px;">
+            <option value="thisMonth">今月の取引</option>
+            <option value="lastMonth">先月の取引</option>
+            <option value="3m">直近3ヶ月</option>
+            <option value="6m">直近6ヶ月</option>
+            <option value="all">全期間</option>
+            <option value="custom">期間を指定...</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:175px;">
+          <span style="font-size:10.5px;font-weight:700;color:var(--text3);white-space:nowrap;">モデル</span>
+          <select id="ai-chat-model" onchange="onAiChatModelChange()" style="flex:1;font-size:12px;padding:6px 10px;">
+            <optgroup label="Gemini 4（最新）">
+              <option value="gemini-4-neon">Gemini 4 Neon（標準・高速高精度）</option>
+              <option value="gemini-4-carbon">Gemini 4 Carbon（最強推論）</option>
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（日常・軽快）</option>
+            </optgroup>
+            <optgroup label="Gemini 3（クレジット節約）">
+              <option value="gemini-3.8-flash">Gemini 3.8 Flash（省エネ）</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite（最小消費）</option>
+            </optgroup>
+            <optgroup label="他社モデル（Vertex AI Model Garden / API）">
+              <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+              <option value="claude-opus-4-6">Claude Opus 4.6</option>
+              <option value="gpt-5.4">OpenAI GPT-5.4</option>
+            </optgroup>
+            <option value="custom">カスタムモデルIDを指定...</option>
+          </select>
+        </div>
+      </div>
+      <div id="ai-chat-custom-model-wrap" style="display:none;margin-top:6px;">
+        <input id="ai-chat-custom-model" type="text" placeholder="モデルID（例: gemini-4-neon / claude-sonnet-5-5）" onchange="onAiChatModelChange()" style="width:100%;font-size:11.5px;padding:6px 10px;">
       </div>
       <div id="ai-chat-custom-range" style="display:none;gap:6px;margin-top:6px;">
         <input id="ai-chat-from" type="date" style="flex:1;font-size:11px;padding:6px 8px;">
@@ -3996,8 +4023,47 @@ function aiChatGetRange(){
   return {from:null,to:null}; // 全期間
 }
 
+const AI_MODEL_KEY='finboo_ai_model';
+const AI_CUSTOM_MODEL_KEY='finboo_ai_custom_model';
+const AI_PRESET_MODELS=['gemini-4-neon','gemini-4-carbon','gemini-4-hydrogen','gemini-3.8-flash','gemini-3.5-flash-lite','claude-sonnet-5-5','claude-opus-4-6','gpt-5.4'];
+function getAiChatModel(){
+  const sel=$('ai-chat-model');
+  const cust=$('ai-chat-custom-model');
+  if(sel){
+    if(sel.value==='custom'){
+      const cv=(cust&&cust.value||'').trim();
+      return cv||'gemini-4-neon';
+    }
+    if(AI_PRESET_MODELS.includes(sel.value)) return sel.value;
+  }
+  try{
+    const saved=localStorage.getItem(AI_MODEL_KEY);
+    if(saved==='custom') return (localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'').trim()||'gemini-4-neon';
+    if(AI_PRESET_MODELS.includes(saved)) return saved;
+  }catch(_){}
+  return 'gemini-4-neon';
+}
+function onAiChatModelChange(){
+  const sel=$('ai-chat-model'), cw=$('ai-chat-custom-model-wrap'), cust=$('ai-chat-custom-model');
+  const isCust=!!(sel&&sel.value==='custom');
+  if(cw) cw.style.display=isCust?'block':'none';
+  try{
+    if(sel) localStorage.setItem(AI_MODEL_KEY,sel.value);
+    if(cust&&isCust) localStorage.setItem(AI_CUSTOM_MODEL_KEY,(cust.value||'').trim());
+  }catch(_){}
+}
 function openAiChatModal(){
   if(!sbUser){toast('先にSupabaseへログインしてください','error');return;}
+  const sel=$('ai-chat-model'), cw=$('ai-chat-custom-model-wrap'), cust=$('ai-chat-custom-model');
+  if(sel){
+    try{
+      const saved=localStorage.getItem(AI_MODEL_KEY);
+      if(saved==='custom'||AI_PRESET_MODELS.includes(saved)) sel.value=saved;
+      else sel.value='gemini-4-neon';
+      if(cust) cust.value=localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'';
+      if(cw) cw.style.display=sel.value==='custom'?'block':'none';
+    }catch(_){}
+  }
   showModal('ai-chat-overlay');
   if(aiChatHistory.length===0){
     aiChatRenderMessage('model','こんにちは！家計データについて何でも聞いてください。上のプルダウンで、AIに渡すデータの期間を選べます（デフォルトは今月分）。');
@@ -4099,6 +4165,151 @@ async function callGeminiEdgeFunction(payload, opts){
   throw lastErr||{code:'UNKNOWN',message:'応答を取得できませんでした。'};
 }
 
+// AI回答テキストの安全な軽量リッチフォーマット（太字・見出し・箇条書き）
+function formatAiReplyHtml(txt){
+  const esc=bankEsc(String(txt||''));
+  return esc
+    .replace(/\*\*(.+?)\*\*/g,'<strong style="color:var(--text);font-weight:700;">$1</strong>')
+    .replace(/^###\s*(.+)$/gm,'<div style="font-size:13px;font-weight:800;color:var(--text);margin:8px 0 3px;">$1</div>')
+    .replace(/^##\s*(.+)$/gm,'<div style="font-size:13.5px;font-weight:800;color:var(--primary);margin:10px 0 4px;">$1</div>')
+    .replace(/^[・\-\*]\s+(.+)$/gm,'<div style="padding-left:12px;text-indent:-10px;margin:2px 0;">• $1</div>');
+}
+
+// 対象範囲の取引を収集してAIインフォグラフィック用の集計を返す
+function collectAiVisualData(from,to){
+  const txs=[];
+  const now=new Date();
+  const fY=from?parseInt(from.slice(0,4),10):S.viewYear;
+  const fM=from?parseInt(from.slice(5,7),10):S.viewMonth;
+  const tY=to?parseInt(to.slice(0,4),10):now.getFullYear();
+  const tM=to?parseInt(to.slice(5,7),10):(now.getMonth()+1);
+  const fSlash=from?from.replace(/-/g,'/'):null, tSlash=to?to.replace(/-/g,'/'):null;
+  let y=fY, m=fM, guard=0;
+  while((y<tY||(y===tY&&m<=tM))&&guard++<36){
+    const list=(y===S.viewYear&&m===S.viewMonth)?S.transactions:(loadTx(y,m)||[]);
+    list.forEach(t=>{
+      if(!t||!t.date) return;
+      if(fSlash&&t.date<fSlash) return;
+      if(tSlash&&t.date>tSlash) return;
+      txs.push(t);
+    });
+    if(++m>12){m=1;y++;}
+  }
+  let inc=0, exp=0, foodTot=0;
+  const cats={}, pays={}, foodSub={'昼食（大学）':0,'夕食':0,'カフェ':0,'その他食費':0};
+  txs.forEach(t=>{
+    if(isExcludedFromAggregate(t)) return;
+    if(t.type==='income'){ inc+=t.amount||0; return; }
+    if(isKaetate(t)||isPointPayment(t)) return;
+    const amt=t.amount||0;
+    exp+=amt;
+    const c=t.categoryMajor||'その他'; cats[c]=(cats[c]||0)+amt;
+    const p=t.method||'その他'; pays[p]=(pays[p]||0)+amt;
+    if(c==='食費'){
+      foodTot+=amt;
+      const mn=t.categoryMinor||'その他食費';
+      if(foodSub[mn]!=null) foodSub[mn]+=amt; else foodSub['その他食費']+=amt;
+    }
+  });
+  return {txs,inc,exp,cats,pays,foodTot,foodSub};
+}
+
+// 質問・回答の内容に応じて、関連するグラフ・インフォグラフィックカードをチャット内に自動添付
+function aiChatAttachVisual(message,reply,from,to){
+  const el=$('ai-chat-messages'); if(!el) return;
+  const q=String(message||'')+' '+String(reply||'');
+  const d=collectAiVisualData(from,to);
+  if(!d.txs.length&&!d.exp) return;
+
+  const isFood=/食費|外食|昼食|夕食|カフェ|コンビニ|ランチ/.test(q);
+  const isPt=/ポイント|還元|カード|決済|お得|最適/.test(q);
+  const isComp=/先月|前月|比較|増減|推移|ペース/.test(q);
+  const isCat=/支出|カテゴリ|ムダ|無駄|予算|内訳|分析|節約|見直/.test(q);
+
+  let html='';
+  const barRow=(label,val,denom,color)=>{
+    const pct=denom>0?Math.round(val/denom*100):0;
+    return `<div class="ai-viz-row">
+      <div class="ai-viz-row-head"><span>${bankEsc(label)}</span><span class="ai-viz-val">¥${Math.round(val).toLocaleString()} <small>${pct}%</small></span></div>
+      <div class="ai-viz-track"><i style="width:${Math.max(2,Math.min(100,pct))}%;background:${color};"></i></div>
+    </div>`;
+  };
+
+  if(isFood&&d.foodTot>0){
+    const items=Object.entries(d.foodSub).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+    const share=d.exp>0?Math.round(d.foodTot/d.exp*100):0;
+    html=`<div class="ai-viz-head"><span>食費インフォグラフィック</span><b>¥${Math.round(d.foodTot).toLocaleString()}（支出の${share}%）</b></div>`
+      +items.map(([k,v],i)=>barRow(k,v,d.foodTot,i===0?'var(--primary)':(i===1?'var(--amber)':'var(--text2)'))).join('');
+  }else if(isComp){
+    const pm=S.viewMonth===1?12:S.viewMonth-1, py=S.viewMonth===1?S.viewYear-1:S.viewYear;
+    const prevTxs=loadTx(py,pm)||[];
+    const prevExp=prevTxs.reduce((s,t)=>(!t||t.type==='income'||isExcludedFromAggregate(t)||isKaetate(t)||isPointPayment(t))?s:s+(t.amount||0),0);
+    const curExp=S.summary.personalExpense||S.summary.totalExpense||0;
+    const diff=curExp-prevExp, mx=Math.max(curExp,prevExp,1);
+    const pctStr=prevExp>0?`${diff>=0?'+':'−'}${Math.abs(Math.round(diff/prevExp*100))}%`:'前月データなし';
+    html=`<div class="ai-viz-head"><span>今月 vs 先月 支出比較</span><b style="color:${diff<=0?'var(--green)':'var(--red)'};">${diff>=0?'+':'−'}¥${Math.abs(Math.round(diff)).toLocaleString()}（${pctStr}）</b></div>`
+      +barRow(`${S.viewMonth}月（今月）`,curExp,mx,'var(--primary)')
+      +barRow(`${pm}月（先月）`,prevExp,mx,'var(--text3)');
+  }else if(isPt){
+    const pc=(typeof calcAllPts==='function')?calcAllPts():{totalPts:0,avgRate:0};
+    const topP=Object.entries(d.pays).sort((a,b)=>b[1]-a[1]).slice(0,4);
+    html=`<div class="ai-viz-head"><span>ポイント＆決済手段サマリー</span><b>${(pc.totalPts||0).toLocaleString()} pt（平均 ${(pc.avgRate||0).toFixed(2)}%）</b></div>`
+      +topP.map(([k,v],i)=>barRow(k,v,d.exp,i===0?'var(--primary)':'var(--text2)')).join('');
+  }else if(isCat&&d.exp>0){
+    const topC=Object.entries(d.cats).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    html=`<div class="ai-viz-head"><span>カテゴリ別 支出トップ${topC.length}</span><b>計 ¥${Math.round(d.exp).toLocaleString()}</b></div>`
+      +topC.map(([k,v])=>barRow(k,v,d.exp,(typeof getCatColor==='function'?getCatColor(k):'var(--primary)'))).join('');
+  }
+  if(!html) return;
+  const card=document.createElement('div');
+  card.className='ai-viz-card';
+  card.innerHTML=html;
+  el.appendChild(card);
+  el.scrollTop=el.scrollHeight;
+}
+
+// AI分析タブ（#pane-ai）のライブインサイト・ミニダッシュボードを描画
+function renderAiInsights(){
+  const box=document.getElementById('ai-insights-grid'); if(!box) return;
+  try{
+    const curExp=S.summary.personalExpense||S.summary.totalExpense||0;
+    const pm=S.viewMonth===1?12:S.viewMonth-1, py=S.viewMonth===1?S.viewYear-1:S.viewYear;
+    const prevExp=(loadTx(py,pm)||[]).reduce((s,t)=>(!t||t.type==='income'||isExcludedFromAggregate(t)||isKaetate(t)||isPointPayment(t))?s:s+(t.amount||0),0);
+    const diff=curExp-prevExp;
+    const diffBadge=prevExp>0?`<span class="ai-ins-bdg" style="color:${diff<=0?'var(--green)':'var(--red)'};background:${diff<=0?'var(--green-light)':'var(--red-light)'};">先月比 ${diff>=0?'+':'−'}${Math.abs(Math.round(diff/prevExp*100))}%</span>`:'<span class="ai-ins-bdg">先月データなし</span>';
+    const bLim=(typeof getEffectiveBudget==='function'?getEffectiveBudget():S.budgetLimit)||0;
+    const bPct=bLim>0?Math.min(100,Math.round(curExp/bLim*100)):0;
+
+    const topC=Object.entries(S.categories||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const catHtml=topC.length?topC.map(([k,v])=>{
+      const p=curExp>0?Math.round(v/curExp*100):0;
+      const col=(typeof getCatColor==='function')?getCatColor(k):'var(--primary)';
+      return `<div class="ai-viz-row"><div class="ai-viz-row-head"><span>${bankEsc(k)}</span><span class="ai-viz-val">¥${Math.round(v).toLocaleString()} <small>${p}%</small></span></div><div class="ai-viz-track"><i style="width:${Math.max(3,p)}%;background:${col};"></i></div></div>`;
+    }).join(''):'<div style="font-size:11px;color:var(--text3);">今月の支出データがありません</div>';
+
+    const pc=(typeof calcAllPts==='function')?calcAllPts():{totalPts:0,avgRate:0};
+    const topPay=Object.entries(S.paymentMethods||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1])[0];
+
+    box.innerHTML=`
+      <div class="ai-ins-card">
+        <div class="ai-ins-lbl">${S.viewMonth}月の支出サマリー</div>
+        <div class="ai-ins-num">¥${Math.round(curExp).toLocaleString()}</div>
+        <div style="margin-top:4px;">${diffBadge}</div>
+        ${bLim>0?`<div class="ai-viz-track" style="margin-top:10px;"><i style="width:${bPct}%;background:${bPct>=90?'var(--red)':'var(--primary)'};"></i></div><div style="font-size:10px;color:var(--text3);margin-top:4px;">予算消化 ${bPct}%（上限 ¥${bLim.toLocaleString()}）</div>`:''}
+      </div>
+      <div class="ai-ins-card">
+        <div class="ai-ins-lbl">支出トップ3カテゴリ</div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${catHtml}</div>
+      </div>
+      <div class="ai-ins-card">
+        <div class="ai-ins-lbl">ポイント還元スコア</div>
+        <div class="ai-ins-num">${(pc.totalPts||0).toLocaleString()} <small style="font-size:12px;font-weight:700;color:var(--text3);">pt</small></div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px;">平均還元率 <b style="color:var(--primary);">${(pc.avgRate||0).toFixed(2)}%</b></div>
+        <div style="font-size:10px;color:var(--text3);margin-top:4px;">メイン手段：${topPay?bankEsc(topPay[0]):'未記録'}</div>
+      </div>`;
+  }catch(_){}
+}
+
 // サーバー不調時の即時ローカル集計フォールバック
 function buildLocalAiSummary(from,to){
   const txs=[];
@@ -4158,9 +4369,10 @@ async function aiChatSend(retryText){
   setStatus('考え中…');
   const sendBtn=$('ai-chat-send-btn'); if(sendBtn)sendBtn.disabled=true;
   const {from,to}=aiChatGetRange();
+  const model=getAiChatModel();
   try{
     const reply=await callGeminiEdgeFunction(
-      {from,to,message,history:aiChatHistory.slice(-8)},
+      {from,to,message,history:aiChatHistory.slice(-8),model},
       {
         timeoutMs:30000,
         onController:(c)=>{ _aiChatAbort=c; },
@@ -4168,7 +4380,8 @@ async function aiChatSend(retryText){
       }
     );
     loadingBubble.style.color='var(--text)';
-    loadingBubble.textContent=reply;
+    loadingBubble.innerHTML=formatAiReplyHtml(reply);
+    aiChatAttachVisual(message,reply,from,to);
     aiChatHistory.push({role:'user',text:message});
     aiChatHistory.push({role:'model',text:reply});
   }catch(e){
@@ -4179,7 +4392,7 @@ async function aiChatSend(retryText){
     const rb=loadingBubble.querySelector('.ai-err-retry');
     const lb=loadingBubble.querySelector('.ai-err-local');
     if(rb) rb.onclick=()=>{ loadingBubble.remove(); aiChatSend(message); };
-    if(lb) lb.onclick=()=>{ loadingBubble.style.color='var(--text)'; loadingBubble.textContent=buildLocalAiSummary(from,to); };
+    if(lb) lb.onclick=()=>{ const loc=buildLocalAiSummary(from,to); loadingBubble.style.color='var(--text)'; loadingBubble.innerHTML=formatAiReplyHtml(loc); aiChatAttachVisual(message,loc,from,to); };
   }finally{
     _aiChatAbort=null;
     if(sendBtn)sendBtn.disabled=false;
@@ -11045,6 +11258,7 @@ async function runRankAi(){
 // ============================================================
 function renderGemini(){
   const el=$('gemini-prompt');if(!el)return;
+  if(typeof renderAiInsights==='function') renderAiInsights();
   const pc=calcAllPts();
   let catStr='';CATS.forEach(c=>{if((S.categories[c]||0)>0)catStr+=`- ${c}: ¥${S.categories[c].toLocaleString()}\n`;});
   el.value=`私は学生です。${S.viewYear}年${S.viewMonth}月の家計簿データとポイント獲得状況について、改善点と効果的なアドバイスをお願いします。\n\n### 📊 家計の状況\n- 生活費予算: ¥${getEffectiveBudgetLimit(S.viewYear,S.viewMonth).toLocaleString()}\n- 収入合計: ¥${S.summary.totalIncome.toLocaleString()}\n- 支出合計: ¥${S.summary.totalExpense.toLocaleString()}\n- 収支結果: ${S.summary.netBalance>=0?'+':''}¥${S.summary.netBalance.toLocaleString()}\n\n### 🏷️ カテゴリ別支出\n${catStr||'（データなし）'}\n### 🪙 ポイント還元シミュレーション\n- 総獲得ポイント: ${pc.total} pt\n  * Vポイント(月間合算＋U25特約): ${pc.vPts} pt\n  * PayPayポイント(都度計算): ${pc.pp} pt\n\n### 🧐 相談事項\n1. 今の支払い方法でポイントをさらに最大化するアドバイスをください。\n2. 楽天モバイルをOliveで払った場合のメリットを教えてください。\n3. ¥${getEffectiveBudgetLimit(S.viewYear,S.viewMonth).toLocaleString()}予算内でつみたてNISAに回す現実的な貯蓄ステップを教えてください。`;
@@ -15543,6 +15757,28 @@ body[data-theme="clay"] .ai-studio-hero{background:linear-gradient(180deg,var(--
 body[data-theme="clay"] .ai-preset-btn{box-shadow:0 2px 6px rgba(72,56,34,.05),inset 0 1px 0 rgba(255,255,255,.7);}
 body[data-theme="swiss"] .ai-studio-hero{background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 6%,var(--card)) 0%,var(--card) 100%);border-color:var(--border2);}
 body[data-theme="nox"] .ai-studio-hero,body[data-theme="nox"] .ai-preset-btn,body[data-theme="nox"] .ai-prompt-card{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+
+/* ===== AIインサイト・ミニダッシュボード ＆ チャット内ビジュアルカード ===== */
+.ai-insights-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+@media (max-width:720px){.ai-insights-grid{grid-template-columns:1fr;}}
+.ai-ins-card{padding:14px 16px;border-radius:16px;background:var(--card2);border:1px solid var(--border2);display:flex;flex-direction:column;}
+.ai-ins-lbl{font-size:10.5px;font-weight:700;color:var(--text3);letter-spacing:.03em;}
+.ai-ins-num{font-size:22px;font-weight:800;color:var(--text);margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.2;}
+.ai-ins-bdg{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--card);color:var(--text3);}
+.ai-viz-card{align-self:stretch;padding:12px 14px;border-radius:16px;background:var(--card2);border:1px solid var(--border2);display:flex;flex-direction:column;gap:8px;}
+.ai-viz-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:700;color:var(--text2);padding-bottom:6px;border-bottom:1px solid var(--border2);}
+.ai-viz-head b{font-size:12.5px;color:var(--text);font-variant-numeric:tabular-nums;}
+.ai-viz-row{display:flex;flex-direction:column;gap:3px;}
+.ai-viz-row-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--text2);}
+.ai-viz-val{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.ai-viz-val small{font-weight:600;color:var(--text3);margin-left:2px;}
+.ai-viz-track{height:6px;border-radius:999px;background:var(--border);overflow:hidden;}
+.ai-viz-track i{display:block;height:100%;border-radius:999px;transition:width .4s ease;}
+body[data-theme="mono"] .ai-ins-card,body[data-theme="mono"] .ai-viz-card{border-radius:4px;}
+body[data-theme="nothing"] .ai-ins-card,body[data-theme="nothing"] .ai-viz-card{border:1px dashed var(--border);border-radius:18px;}
+body[data-theme="nothing"] .ai-ins-num,body[data-theme="nothing"] .ai-viz-val{font-family:'DotGothic16','Space Mono',monospace;}
+body[data-theme="obsidian"] .ai-ins-card,body[data-theme="obsidian"] .ai-viz-card{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.10);}
+body[data-theme="nox"] .ai-ins-card,body[data-theme="nox"] .ai-viz-card{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
 
 /* ===== 閲覧専用モード時：設定・編集系UIの明確な無効化 ===== */
 body.ro-on #btn-settings{opacity:.35!important;}
