@@ -3853,14 +3853,32 @@ function sbInit(){
 }
 
 let _sbSyncDownRunning=false, _sbLastSyncAt=0;
+function _settingsLatestTs(obj){
+  if(!obj||typeof obj!=='object') return 0;
+  let best=obj._savedAt?new Date(obj._savedAt).getTime():0;
+  if(!isFinite(best)) best=0;
+  const u=obj.settingsUpdatedAt;
+  if(u&&typeof u==='object'){
+    Object.keys(u).forEach(k=>{
+      const t=u[k]?new Date(u[k]).getTime():0;
+      if(isFinite(t)&&t>best) best=t;
+    });
+  }
+  return best;
+}
 function sbApplyCloudSettingsToState(remoteData){
   if(!remoteData||typeof remoteData!=='object') return;
-  const skip={viewYear:1,viewMonth:1,transactions:1,summary:1,categories:1,paymentMethods:1};
+  const skip={viewYear:1,viewMonth:1,transactions:1,summary:1,categories:1,paymentMethods:1,foodBreakdown:1};
   Object.keys(remoteData).forEach(k=>{
     if(!skip[k]&&remoteData[k]!==undefined) S[k]=remoteData[k];
   });
+  if(typeof normalizeBrokers==='function') try{ normalizeBrokers(); }catch(_){}
+  if(typeof ensureBankAccountsFromCards==='function') try{ ensureBankAccountsFromCards(); }catch(_){}
   (window._finbooSyncDownWrite||function(fn){return fn();})(()=>{
-    try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(remoteData)); }catch(_){}
+    try{
+      const snap=(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():remoteData;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(snap));
+    }catch(_){}
     if(remoteData.marketCfg&&typeof remoteData.marketCfg==='object'){
       try{ localStorage.setItem(MKT_CFG_KEY, JSON.stringify(remoteData.marketCfg)); }catch(_){}
     }
@@ -3921,14 +3939,21 @@ async function sbSyncDownAll(opts){
       });
     }
     S.transactions=loadTx(S.viewYear,S.viewMonth);
-    // Supabaseのsettingsを取り込む（閲覧専用モードでは常にクラウド最新を反映）
+    // Supabaseのsettingsを取り込む（閲覧専用モードでは常にクラウド最新を反映。通常モードでも空端末復元またはクラウド側が新しい場合に反映）
     try{
       const {data:sRow}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
       if(sRow&&sRow.data&&typeof sRow.data==='object'){
         if(isRO){
           if(!settingsLooksWiped(sRow.data,S)) sbApplyCloudSettingsToState(sRow.data);
         }else{
-          if(settingsLooksWiped(S,sRow.data)) sbRestoreWipedFrom(sRow.data);
+          const remoteTs=_settingsLatestTs(sRow.data);
+          const localTs=Math.max(_settingsLatestTs(S), new Date(localStorage.getItem('finboo_last_local_update')||0).getTime()||0);
+          if(settingsLooksWiped(S,sRow.data)){
+            sbRestoreWipedFrom(sRow.data);
+          }else if(remoteTs>localTs&&!settingsLooksWiped(sRow.data,S)){
+            settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
+            sbApplyCloudSettingsToState(sRow.data);
+          }
           if(sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
             const cMkt=sRow.data.marketCfg;
             const cT=new Date((sRow.data.settingsUpdatedAt&&sRow.data.settingsUpdatedAt.bank)||0).getTime();
@@ -4017,6 +4042,8 @@ async function sbEnsureFreshSession(){
 async function sbUpsertTransaction(t){
   if(!sbClient||!sbUser)return;
   if(!(await sbEnsureFreshSession()))return false;
+  if(!t.id) t.id=genId();
+  if(!t.updatedAt) t.updatedAt=new Date().toISOString();
   const row={
     id:t.id, user_id:sbUser.id, date:t.date, amount:t.amount,
     category_major:t.categoryMajor||null, category_minor:t.categoryMinor||null,
@@ -4026,6 +4053,28 @@ async function sbUpsertTransaction(t){
   const {error}=await sbClient.from('transactions').upsert(row);
   if(error)console.error('sbUpsertTransaction error:',error);
   return !error;
+}
+
+async function sbUpsertTransactionsBatch(list){
+  if(!sbClient||!sbUser||!Array.isArray(list)||!list.length)return false;
+  if(!(await sbEnsureFreshSession()))return false;
+  const now=new Date().toISOString();
+  const rows=list.filter(Boolean).map(t=>{
+    if(!t.id) t.id=genId();
+    if(!t.updatedAt) t.updatedAt=now;
+    return {
+      id:t.id, user_id:sbUser.id, date:t.date, amount:t.amount,
+      category_major:t.categoryMajor||null, category_minor:t.categoryMinor||null,
+      payment_method:t.method||null, shop:t.shop||null, memo:t.memo||null,
+      source:t.source||'manual', extra:t
+    };
+  });
+  let ok=true;
+  for(let i=0;i<rows.length;i+=200){
+    const {error}=await sbClient.from('transactions').upsert(rows.slice(i,i+200));
+    if(error){ console.error('sbUpsertTransactionsBatch error:',error); ok=false; }
+  }
+  return ok;
 }
 
 async function sbDeleteTransaction(id){
@@ -4038,16 +4087,17 @@ async function sbDeleteTransaction(id){
 async function sbSaveSettingsSnapshot(){
   if(!sbClient||!sbUser)return;
   if(!(await sbEnsureFreshSession()))return false;
+  const snap=(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():S;
   // 空に近い設定でクラウドの正しい設定を潰さない（保存前にクラウドと照合）
   try{
     const {data:cur}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
-    if(cur&&cur.data&&settingsLooksWiped(S,cur.data)){
+    if(cur&&cur.data&&settingsLooksWiped(snap,cur.data)){
       console.warn('sbSaveSettingsSnapshot: 設定が空に近いためアップロードを中止し、クラウドから復元します');
       sbRestoreWipedFrom(cur.data);
       return;
     }
   }catch(e){ console.warn('sbSaveSettingsSnapshot guard error:',e); return; }
-  const {error}=await sbClient.from('settings').upsert({user_id:sbUser.id, data:S});
+  const {error}=await sbClient.from('settings').upsert({user_id:sbUser.id, data:snap});
   if(error)console.error('sbSaveSettingsSnapshot error:',error);
 }
 
@@ -4120,13 +4170,10 @@ function sbStartRealtime(){
             return;
           }
           settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
-          Object.assign(S,payload.new.data);
-          (window._finbooSyncDownWrite||function(fn){return fn();})(()=>{
-            localStorage.setItem(SETTINGS_KEY,JSON.stringify(payload.new.data));
-            if(payload.new.data.marketCfg){ try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(payload.new.data.marketCfg));}catch(_){} }
-          });
+          sbApplyCloudSettingsToState(payload.new.data);
           renderAll();
           if(typeof renderAssets==='function') renderAssets();
+          if(typeof renderMarketCard==='function') try{renderMarketCard();}catch(_){}
         }
       })
     .subscribe();
@@ -5099,10 +5146,15 @@ function syncFixedCostTransactions(){
     if(S.transactions.some(t=>t.fixedCostItemId===f.id)){ S.fixedCostAutoLog[logKey]=true; changed=true; return; }
     const date=`${y}/${String(m).padStart(2,'0')}/${String(day).padStart(2,'0')}`;
     const newTx={
+      id:genId(),
       date, shop:f.shop, categoryMajor:f.categoryMajor||'サブスクリプション', categoryMinor:'',
-      method:f.method||'その他', amount:f.amount, type:'expense', source:'manual', fixedCostItemId:f.id
+      method:f.method||'その他', amount:f.amount, type:'expense', source:'manual', fixedCostItemId:f.id,
+      updatedAt:new Date().toISOString()
     };
     S.transactions.push(newTx);
+    if(typeof sbUser!=='undefined'&&sbUser&&typeof sbUpsertTransaction==='function'){
+      sbUpsertTransaction(newTx).catch(()=>{});
+    }
     S.fixedCostAutoLog[logKey]=true;
     changed=true;
   });
@@ -5916,7 +5968,14 @@ function renderAllCardRates(){
 // ===== 設定の「空上書き」防止ガード =====
 // 設定が空に近いスナップショット（初期化された端末・古い版など）が、クラウド/他端末の正しい設定を上書きするのを防ぐ。
 var SETTINGS_GUARD_KEYS=['cardSettings','customMethods','customShopBrands','shopLogos','methodLogos','brandLogos','methodBrands','methodColors','methodPointRates','methodPointType','pointLogos','jcbPartnerShops','storePointRules','rpayRates','chargePairs','customCats'];
-var SETTINGS_WIPE_ALSO=['pointSettings','presentPointRates','catMinors'];
+var SETTINGS_WIPE_ALSO=[
+  'pointSettings','presentPointRates','catMinors','cardStatusColors','darkMode','theme',
+  'budgetLimit','budgetMode','catBudgets','monthlyBudgets','budgetOverToastLog','pinnedCats','schoolDays','settingsUpdatedAt','rankMethodOverrides',
+  'fixedCostItems','fixedCostAutoLog','fixedCostDeletedIds','fixedCostIgnoredCandidates',
+  'bankAccounts','salaryEntries','bankTx','bankAutoRules','bankAutoLog','fxTrades',
+  'brokerAccounts','brokerAutoRules','brokerAutoLog','brokerPending','brokerSellPending','brokerPendingCountInTotal','brokerSpots',
+  'marketCfg','assetHistory','rpayCash','usdJpyRate','jcbCampaign','smtbRates','_savedAt'
+];
 var SETTINGS_BACKUP_KEY='finboo_settings_backup';
 function _sgFilled(v){ if(v==null) return false; if(Array.isArray(v)) return v.length>0; if(typeof v==='object') return Object.keys(v).length>0; return !!v; }
 function _sgScore(cfg){ if(!cfg||typeof cfg!=='object') return 0; return SETTINGS_GUARD_KEYS.filter(k=>_sgFilled(cfg[k])).length; }
@@ -5963,77 +6022,83 @@ function sbRestoreWipedFrom(remote){
 const SETTINGS_KEY='finboo_settings';
 function txKey_monthly(y,m){return`finboo_tx_${y}_${String(m).padStart(2,'0')}`;}
 
+function buildSettingsSnapshot(){
+  return {
+    budgetLimit:S.budgetLimit,
+    budgetMode:S.budgetMode||'total',
+    catBudgets:S.catBudgets||{},
+    monthlyBudgets:S.monthlyBudgets||{},
+    budgetOverToastLog:S.budgetOverToastLog||{},
+    pinnedCats:S.pinnedCats||[],
+    schoolDays:S.schoolDays||{},
+    settingsUpdatedAt:S.settingsUpdatedAt||{},
+    rankMethodOverrides:S.rankMethodOverrides||{},
+    fixedCostAutoLog:S.fixedCostAutoLog||{},
+    fixedCostDeletedIds:S.fixedCostDeletedIds||{},
+    fixedCostIgnoredCandidates:S.fixedCostIgnoredCandidates||{},
+    cardSettings:S.cardSettings||[],
+    fixedCostItems:S.fixedCostItems||[],
+    catMinors:S.catMinors||{},
+    darkMode:S.darkMode,
+    theme:S.theme||'mono',
+    pointSettings:S.pointSettings,
+    customCats:S.customCats||[],
+    catColors:S.catColors||{},
+    methodColors:S.methodColors||{},
+    cardStatusColors:S.cardStatusColors||{},
+    methodLogos:S.methodLogos||{},
+    brandLogos:S.brandLogos||{},
+    methodBrands:S.methodBrands||{},
+    shopLogos:S.shopLogos||{},
+    customShopBrands:S.customShopBrands||[],
+    customMethods:S.customMethods||[],
+    methodPointRates:S.methodPointRates||{},
+    methodPointType:S.methodPointType||{},
+    pointLogos:S.pointLogos||{},
+    chargePairs:S.chargePairs||[],
+    jcbPartnerShops:S.jcbPartnerShops||[],
+    storePointRules:S.storePointRules||[],
+    presentPointRates:S.presentPointRates||{rakuten:1,d:1,v:0.5},
+    rpayRates:S.rpayRates||{},
+    bankAccounts:S.bankAccounts||[],
+    salaryEntries:S.salaryEntries||[],
+    bankTx:S.bankTx||[],
+    bankAutoRules:S.bankAutoRules||[],
+    bankAutoLog:S.bankAutoLog||{},
+    fxTrades:S.fxTrades||[],
+    brokerAccounts:S.brokerAccounts||[],
+    brokerAutoRules:S.brokerAutoRules||[],
+    brokerAutoLog:S.brokerAutoLog||{},
+    brokerPending:S.brokerPending||[],
+    brokerSellPending:S.brokerSellPending||[],
+    brokerPendingCountInTotal:S.brokerPendingCountInTotal!==false,
+    brokerSpots:S.brokerSpots||[],
+    marketCfg:S.marketCfg||null,
+    assetHistory:S.assetHistory||[],
+    rpayCash:S.rpayCash||null,
+    usdJpyRate:S.usdJpyRate||null,
+    jcbCampaign:S.jcbCampaign||null,
+    smtbRates:S.smtbRates||[],
+    _savedAt:S._savedAt||null
+  };
+}
+
 function saveSettings(opts){
   try{
-    const cfg={
-      budgetLimit:S.budgetLimit,
-      budgetMode:S.budgetMode||'total',
-      catBudgets:S.catBudgets||{},
-      monthlyBudgets:S.monthlyBudgets||{},
-      budgetOverToastLog:S.budgetOverToastLog||{},
-      pinnedCats:S.pinnedCats||[],
-      schoolDays:S.schoolDays||{},
-      settingsUpdatedAt:S.settingsUpdatedAt||{},
-      rankMethodOverrides:S.rankMethodOverrides||{},
-      fixedCostAutoLog:S.fixedCostAutoLog||{},
-      fixedCostDeletedIds:S.fixedCostDeletedIds||{},
-      fixedCostIgnoredCandidates:S.fixedCostIgnoredCandidates||{},
-      cardSettings:S.cardSettings||[],
-      fixedCostItems:S.fixedCostItems||[],
-      catMinors:S.catMinors||{},
-      darkMode:S.darkMode,
-      theme:S.theme||'mono',
-      pointSettings:S.pointSettings,
-      customCats:S.customCats||[],
-      catColors:S.catColors||{},
-      methodColors:S.methodColors||{},
-      cardStatusColors:S.cardStatusColors||{},
-      methodLogos:S.methodLogos||{},
-      brandLogos:S.brandLogos||{},
-      methodBrands:S.methodBrands||{},
-      shopLogos:S.shopLogos||{},
-      customShopBrands:S.customShopBrands||[],
-      customMethods:S.customMethods||[],
-      methodPointRates:S.methodPointRates||{},
-      methodPointType:S.methodPointType||{},
-      pointLogos:S.pointLogos||{},
-      chargePairs:S.chargePairs||[],
-      jcbPartnerShops:S.jcbPartnerShops||[],
-      storePointRules:S.storePointRules||[],
-      presentPointRates:S.presentPointRates||{rakuten:1,d:1,v:0.5},
-      rpayRates:S.rpayRates||{},
-      bankAccounts:S.bankAccounts||[],
-      salaryEntries:S.salaryEntries||[],
-      bankTx:S.bankTx||[],
-      bankAutoRules:S.bankAutoRules||[],
-      bankAutoLog:S.bankAutoLog||{},
-      fxTrades:S.fxTrades||[],
-      brokerAccounts:S.brokerAccounts||[],
-      brokerAutoRules:S.brokerAutoRules||[],
-      brokerAutoLog:S.brokerAutoLog||{},
-      brokerPending:S.brokerPending||[],
-      brokerSellPending:S.brokerSellPending||[],
-      brokerPendingCountInTotal:S.brokerPendingCountInTotal!==false,
-      brokerSpots:S.brokerSpots||[],
-      marketCfg:S.marketCfg||null,
-      assetHistory:S.assetHistory||[],
-      rpayCash:S.rpayCash||null,
-      usdJpyRate:S.usdJpyRate||null,
-      jcbCampaign:S.jcbCampaign||null,
-      smtbRates:S.smtbRates||[]
-    };
+    if(!(opts&&opts.auto)) S._savedAt=new Date().toISOString();
+    const cfg=buildSettingsSnapshot();
     localStorage.setItem(SETTINGS_KEY,JSON.stringify(cfg));
     // 起動時・月切替などの自動処理(opts.auto)では更新時刻を進めない（古い端末の設定が「新しい」と誤判定されるのを防ぐ）
-    if(!(opts&&opts.auto)) localStorage.setItem('finboo_last_local_update', new Date().toISOString());
+    if(!(opts&&opts.auto)) localStorage.setItem('finboo_last_local_update', S._savedAt);
     // Drive連携中は自動アップロード（debound: 1秒後。タブを閉じる際はpagehideで即時フラッシュ）
     if(typeof gdriveToken!=='undefined'&&gdriveToken){
       clearTimeout(saveSettings._driveTimer);
       saveSettings._driveTimer=setTimeout(()=>gdriveUpload(),1000);
     }
-    // Supabaseログイン中は設定スナップショットも自動同期（debounce: 1秒後）
-    if(sbUser){
+    // Supabaseログイン中は設定スナップショットも自動同期（debounce: 1秒後。自動処理(opts.auto)のみでは空打ちしない）
+    if(sbUser&&!(opts&&opts.auto)){
       clearTimeout(saveSettings._sbTimer);
-      saveSettings._sbTimer=setTimeout(()=>sbSaveSettingsSnapshot(),1000);
+      saveSettings._sbTimer=setTimeout(()=>{ saveSettings._sbTimer=null; sbSaveSettingsSnapshot(); },1000);
     }
   }catch(e){console.warn('saveSettings error:',e);}
 }
@@ -6149,6 +6214,7 @@ function load(){
       normalizeBrokers();
       if(cfg.jcbCampaign!==undefined) S.jcbCampaign = cfg.jcbCampaign;
       if(Array.isArray(cfg.smtbRates)) S.smtbRates = cfg.smtbRates;
+      if(cfg._savedAt) S._savedAt = cfg._savedAt;
     }
   }catch(e){console.warn('load error:',e);}
   S.jcbPartnerShops = migrateJcbPartnerShops(S.jcbPartnerShops);
@@ -6488,6 +6554,7 @@ function parseCsvAndApply(text){
   // ────────────────────────────────────────────────────────────
 
   recalc();save();renderAll();brokerAutoScan();
+  if(sbUser&&newTxs.length) sbUpsertTransactionsBatch(newTxs).catch(()=>{});
   setProgress(100,'完了！',`✅ ${cardMethod}: ${added}件追加、${skipped}件重複スキップ（合計${S.transactions.length}件）`);
 }
 
@@ -6562,6 +6629,7 @@ function parseTotalCsv(lines){
   }
 
   recalc();save();renderAll();brokerAutoScan();
+  if(sbUser&&newIncTxs.length) sbUpsertTransactionsBatch(newIncTxs).catch(()=>{});
   setProgress(100,'完了！',`✅ TOTAL.csv: 収入${added}件追加、${skipped}件重複スキップ`);
 }
 
@@ -6666,6 +6734,7 @@ async function parsePdfFile(arrayBuffer){
     const transactions=JSON.parse(jsonMatch[0]);
     const existingKeys=new Set(S.transactions.map(t=>txKey(t)));
     let added=0,skipped=0;
+    const pdfAdded=[];
     transactions.forEach(t=>{
       const newTx={
         date:cleanDate(t.date)||t.date,shop:t.shop||'',
@@ -6676,9 +6745,10 @@ async function parsePdfFile(arrayBuffer){
       };
       if(newTx.amount<=0)return;
       const k=txKey(newTx);
-      if(!existingKeys.has(k)){S.transactions.push(newTx);existingKeys.add(k);added++;}else skipped++;
+      if(!existingKeys.has(k)){S.transactions.push(newTx);pdfAdded.push(newTx);existingKeys.add(k);added++;}else skipped++;
     });
     recalc();save();renderAll();brokerAutoScan();
+    if(sbUser&&pdfAdded.length) sbUpsertTransactionsBatch(pdfAdded).catch(()=>{});
     setProgress(100,'完了！',`✅ ${added}件追加、${skipped}件重複スキップ`);
   }catch(e){setProgress(0,'エラー','❌ '+e.message);toast('PDF解析エラー: '+e.message,'error');throw e;}
 }
@@ -13236,6 +13306,7 @@ function toggleRecovered(key){
   t.recoveredAt=t.recovered?new Date().toISOString():null;
   t.updatedAt=new Date().toISOString();
   recalc();save();renderAll();
+  if(sbUser) sbUpsertTransaction(t).then(ok=>{ if(!ok) console.warn('Supabase同期失敗（ローカル保存は成功）:',t.id); });
   toast(t.recovered?'回収済みにしました ✅':'回収を取り消しました','success');
 }
 
@@ -13442,25 +13513,33 @@ function resolveDup(action){
   hideModal('dup-modal-overlay');
   let toAdd=[...dupPendingTxs];
 
+  const removedIds=[];
   if(action==='keep_all'||action==='keep_manual'){
     // 手動登録を残す → CSVの重複はすべてスキップ
     // toAddにはsafeのみ（重複なし分）
   }else if(action==='overwrite_all'||action==='overwrite_manual'){
     // CSVで上書き → 手動登録を削除してCSVを追加
     const conflictKeys=new Set(dupConflicts.map(c=>c.key));
+    S.transactions.forEach(t=>{ if(conflictKeys.has(txKey(t))&&t.id) removedIds.push(t.id); });
     S.transactions=S.transactions.filter(t=>!conflictKeys.has(txKey(t)));
+    removedIds.forEach(id=>addDeletedId(id));
     toAdd=[...dupPendingTxs,...dupConflicts.map(c=>c.csv)];
   }
 
   // toAdd を既存キーと重複チェックしてから追加
   const existingKeys=new Set(S.transactions.map(t=>txKey(t)));
   let added=0;
+  const addedList=[];
   toAdd.forEach(t=>{
     const k=txKey(t);
-    if(!existingKeys.has(k)){S.transactions.push(t);existingKeys.add(k);added++;}
+    if(!existingKeys.has(k)){S.transactions.push(t);addedList.push(t);existingKeys.add(k);added++;}
   });
 
   recalc();save();renderAll();
+  if(sbUser){
+    if(removedIds.length) removedIds.forEach(id=>sbDeleteTransaction(id).catch(()=>{}));
+    if(addedList.length) sbUpsertTransactionsBatch(addedList).catch(()=>{});
+  }
   setProgress(100,'完了！',`✅ ${added}件追加（重複: ${dupConflicts.length}件 → ${action}）`);
   toast(`${added}件追加しました`,'success');
 
@@ -14347,13 +14426,19 @@ document.addEventListener('DOMContentLoaded',()=>{
 
   // タブを閉じる/バックグラウンドに回す直前に、保留中のアップロードがあれば即実行してデータ消失を防ぐ
   function flushPendingUpload(){
-    if(!gdriveToken) return;
-    const hasPendingSave=!!save._driveTimer;
-    const hasPendingSettings=!!saveSettings._driveTimer;
-    if(hasPendingSave||hasPendingSettings){
-      clearTimeout(save._driveTimer);
-      clearTimeout(saveSettings._driveTimer);
-      gdriveUpload();
+    if(typeof gdriveToken!=='undefined'&&gdriveToken){
+      const hasPendingSave=!!save._driveTimer;
+      const hasPendingSettings=!!saveSettings._driveTimer;
+      if(hasPendingSave||hasPendingSettings){
+        clearTimeout(save._driveTimer); save._driveTimer=null;
+        clearTimeout(saveSettings._driveTimer); saveSettings._driveTimer=null;
+        gdriveUpload();
+      }
+    }
+    if(typeof sbUser!=='undefined'&&sbUser&&saveSettings._sbTimer){
+      clearTimeout(saveSettings._sbTimer);
+      saveSettings._sbTimer=null;
+      sbSaveSettingsSnapshot();
     }
   }
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushPendingUpload(); });
@@ -14533,11 +14618,11 @@ document.addEventListener('DOMContentLoaded',()=>{
     'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
     'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay','openRakutenMobileModal','saveRakutenMobileModal',
-    'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData',
+    'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbUpsertTransactionsBatch','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData',
     'addStorePointRule','toggleStorePointType','removeStorePointRule','addMinorCat','removeMinorCat','addCustomMethod','removeCustomMethod','addChargePair','removeChargePair','addEntry','addBrand','addSmtbRate','removeSmtbRate',
     'addJcbPartnerShop','addJcbPartnerRate','removeJcbPartnerRate','removeJcbPartnerShop','saveJcbCampaign','addCustomShopBrand','removeMethodLogo','removePointLogo','removeShopLogo','removeBrandLogo','removeCat','syncFixedCostTransactions'
   ];
-  var silent={save:1,saveSettings:1,saveSyncTime:1,bankTouch:1,recordAssetSnapshot:1,brokerAutoScan:1,syncFixedCostTransactions:1,gdriveUpload:1,sbUpsertTransaction:1,sbDeleteTransaction:1,sbSaveSettingsSnapshot:1};
+  var silent={save:1,saveSettings:1,saveSyncTime:1,bankTouch:1,recordAssetSnapshot:1,brokerAutoScan:1,syncFixedCostTransactions:1,gdriveUpload:1,sbUpsertTransaction:1,sbUpsertTransactionsBatch:1,sbDeleteTransaction:1,sbSaveSettingsSnapshot:1};
   names.forEach(function(n){
     var fn=window[n]; if(typeof fn!=='function') return;
     window[n]=function(){
