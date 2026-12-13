@@ -3925,18 +3925,37 @@ async function sbSyncDownAll(opts){
         writeSync(()=>localStorage.setItem(key,JSON.stringify(arr)));
       });
     }else{
-      Object.keys(byMonth).forEach(key=>{
+      const cloudMap=new Map();
+      rows.forEach(r=>{ const t=r.extra||{}; if(t.id) cloudMap.set(t.id, t); });
+      const allLocalKeys=new Set(Object.keys(byMonth));
+      for(let i=0;i<localStorage.length;i++){
+        const k=localStorage.key(i);
+        if(k&&k.startsWith('finboo_tx_')) allLocalKeys.add(k);
+      }
+      const toUpload=[];
+      allLocalKeys.forEach(key=>{
         let local=[];
         try{local=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
+        ensureTxIds(local);
         const map=new Map();
-        local.forEach(t=>{ if(!sbDeletedSet.has(t.id)) map.set(t.id,t); });
-        byMonth[key].forEach(t=>{
-          if(sbDeletedSet.has(t.id))return;
+        local.forEach(t=>{ if(t&&t.id&&!sbDeletedSet.has(t.id)) map.set(t.id,t); });
+        (byMonth[key]||[]).forEach(t=>{
+          if(!t||!t.id||sbDeletedSet.has(t.id))return;
           const cur=map.get(t.id);
           if(!cur||new Date(t.updatedAt||0)>=new Date(cur.updatedAt||0))map.set(t.id,t);
         });
-        writeSync(()=>localStorage.setItem(key,JSON.stringify(Array.from(map.values()))));
+        const merged=Array.from(map.values());
+        // クラウド側に未反映、またはローカル側の方が新しい取引を自動補完アップロード対象に追加
+        merged.forEach(t=>{
+          if(!t||!t.id||sbDeletedSet.has(t.id))return;
+          const ct=cloudMap.get(t.id);
+          if(!ct||new Date(t.updatedAt||0)>new Date(ct.updatedAt||0)) toUpload.push(t);
+        });
+        writeSync(()=>localStorage.setItem(key,JSON.stringify(merged)));
       });
+      if(toUpload.length>0&&typeof sbUpsertTransactionsBatch==='function'){
+        sbUpsertTransactionsBatch(toUpload).catch(e=>console.warn('sbSyncDownAll backfill error:',e));
+      }
     }
     S.transactions=loadTx(S.viewYear,S.viewMonth);
     // Supabaseのsettingsを取り込む（閲覧専用モードでは常にクラウド最新を反映。通常モードでも空端末復元またはクラウド側が新しい場合に反映）
