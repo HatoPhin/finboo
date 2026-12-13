@@ -55,7 +55,7 @@
   function blocked(k, isSet){
     if(!ro()) return false;
     if(k===RK) return URL_RO||!allowToggle;
-    if(isSet&&allowSyncDown>0&&typeof k==='string'&&/^finboo_(tx_|settings|market_cfg)/i.test(k)) return false;
+    if(isSet&&allowSyncDown>0&&typeof k==='string'&&/^finboo_(tx_|settings|market_cfg|deleted)/i.test(k)) return false;
     return typeof k==='string'&&/^finboo/i.test(k)&&!/notify/i.test(k);
   }
   var warned=false;
@@ -2913,6 +2913,59 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
   </div>
 </div>
 
+<!-- ==================== 楽天モバイル 毎月13日請求プロンプト ==================== -->
+<div id="rmobile-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8050;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);">
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(440px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);">
+    <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <span style="width:32px;height:32px;border-radius:10px;background:var(--primary-light);color:var(--primary);border:1px solid var(--primary-border);display:inline-flex;align-items:center;justify-content:center;flex:none;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </span>
+        <div style="min-width:0;">
+          <div id="rmobile-modal-title" style="font-size:15px;font-weight:700;color:var(--text);line-height:1.25;">楽天モバイルの通信料を登録</div>
+          <div id="rmobile-modal-sub" style="font-size:10.5px;color:var(--text3);margin-top:2px;">毎月13日の請求分がまだ未登録です</div>
+        </div>
+      </div>
+      <button onclick="hideModal('rmobile-modal-overlay')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);padding:4px;">×</button>
+    </div>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:6px;">今月の請求金額（円）</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-size:15px;font-weight:700;color:var(--text3);">¥</span>
+          <input id="rmobile-amount-input" type="number" min="1" step="1" inputmode="numeric" placeholder="例: 1081"
+            onkeydown="if(event.key==='Enter')saveRakutenMobileModal();"
+            style="flex:1;padding:10px 12px;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;">
+        </div>
+        <div id="rmobile-quick-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:5px;">請求日</label>
+          <input id="rmobile-date-input" type="date" style="width:100%;padding:8px 10px;font-size:12px;">
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:5px;">カテゴリ</label>
+          <select id="rmobile-cat-select" style="width:100%;padding:8px 10px;font-size:12px;"></select>
+        </div>
+      </div>
+
+      <div>
+        <label style="font-size:11px;font-weight:600;color:var(--text2);display:block;margin-bottom:5px;">決済手段</label>
+        <select id="rmobile-method-select" style="width:100%;padding:8px 10px;font-size:12px;"></select>
+        <div id="rmobile-prev-hint" style="font-size:10px;color:var(--text3);margin-top:5px;"></div>
+      </div>
+
+      <div style="display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--border);">
+        <button onclick="saveRakutenMobileModal()" class="btn btn-primary" style="flex:1;justify-content:center;font-size:12px;">登録する</button>
+        <button onclick="skipRakutenMobileThisMonth()" class="btn btn-ghost" style="font-size:12px;">今月はスキップ</button>
+        <button onclick="hideModal('rmobile-modal-overlay')" class="btn btn-ghost" style="font-size:12px;">あとで</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- トースト -->
 <div id="toast" style="position:fixed;bottom:72px;left:50%;transform:translateX(-50%);color:#fff;font-size:11px;padding:8px 18px;border-radius:99px;box-shadow:0 4px 20px rgba(0,0,0,.25);z-index:9998;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;background:#2b2a28;">
   <span id="toast-msg">メッセージ</span>
@@ -3787,52 +3840,113 @@ function sbInit(){
   });
 }
 
-// ログイン直後、Supabase上の全取引をローカルへ取り込む（id+updatedAtでマージ、ローカルの方が新しければ保持）
-async function sbSyncDownAll(){
-  if(!sbClient||!sbUser)return;
-  const rows=await sbLoadAllTransactions();
-  const byMonth={};
-  rows.forEach(r=>{
-    const t=r.extra||{};
-    if(!t.date)return;
-    const cd=cleanDate(t.date); if(!cd)return;
-    const [y,m]=cd.split('/');
-    const key=txKey_monthly(parseInt(y),parseInt(m));
-    (byMonth[key]=byMonth[key]||[]).push(t);
+let _sbSyncDownRunning=false, _sbLastSyncAt=0;
+function sbApplyCloudSettingsToState(remoteData){
+  if(!remoteData||typeof remoteData!=='object') return;
+  const skip={viewYear:1,viewMonth:1,transactions:1,summary:1,categories:1,paymentMethods:1};
+  Object.keys(remoteData).forEach(k=>{
+    if(!skip[k]&&remoteData[k]!==undefined) S[k]=remoteData[k];
   });
-  const sbDeletedSet=new Set(getDeletedIds().map(d=>d.id)); // 端末側で削除済みのidは取り込まない（復活防止）
-  Object.keys(byMonth).forEach(key=>{
-    let local=[];
-    try{local=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
-    const map=new Map();
-    local.forEach(t=>map.set(t.id,t));
-    byMonth[key].forEach(t=>{
-      if(sbDeletedSet.has(t.id))return;
-      const cur=map.get(t.id);
-      if(!cur||new Date(t.updatedAt||0)>=new Date(cur.updatedAt||0))map.set(t.id,t);
-    });
-    (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem(key,JSON.stringify(Array.from(map.values()))));
-  });
-  S.transactions=loadTx(S.viewYear,S.viewMonth);
-  // Supabaseのsettingsから株価設定(marketCfg)を安全に取り込む（他設定は上書きしない）
-  try{
-    const {data:sRow}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
-    if(sRow&&sRow.data&&settingsLooksWiped(S,sRow.data)) sbRestoreWipedFrom(sRow.data);
-    if(sRow&&sRow.data&&sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
-      const cMkt=sRow.data.marketCfg;
-      const cT=new Date((sRow.data.settingsUpdatedAt&&sRow.data.settingsUpdatedAt.bank)||0).getTime();
-      const lT=new Date((S.settingsUpdatedAt&&S.settingsUpdatedAt.bank)||0).getTime();
-      const localHasUrl=!!(S.marketCfg&&S.marketCfg.gasUrl);
-      if(cMkt.gasUrl&&(!localHasUrl||cT>lT)){
-        S.marketCfg=cMkt;
-        try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(cMkt));}catch(_){}
-        saveSettings({auto:true});
-        if(typeof renderMarketCard==='function') renderMarketCard();
-      }
+  (window._finbooSyncDownWrite||function(fn){return fn();})(()=>{
+    try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(remoteData)); }catch(_){}
+    if(remoteData.marketCfg&&typeof remoteData.marketCfg==='object'){
+      try{ localStorage.setItem(MKT_CFG_KEY, JSON.stringify(remoteData.marketCfg)); }catch(_){}
     }
-  }catch(e){console.warn('sbSyncDownAll marketCfg error:',e);}
-  recalc();renderAll();renderFixedCosts();
+  });
 }
+
+// ログイン直後・復帰時・手動更新時にSupabase上の最新データをローカルへ取り込む
+async function sbSyncDownAll(opts){
+  if(!sbClient||!sbUser)return false;
+  const force=!!(opts&&opts.force);
+  if(_sbSyncDownRunning) return false;
+  if(!force&&Date.now()-_sbLastSyncAt<3000) return false;
+  _sbSyncDownRunning=true;
+  const isRO=!!(window.finbooRO&&window.finbooRO());
+  try{
+    const [rows, delRes] = await Promise.all([
+      sbLoadAllTransactions(),
+      sbClient.from('deleted_transactions').select('id').eq('user_id',sbUser.id).then(r=>r).catch(()=>({data:[]}))
+    ]);
+    const sbDeletedSet=new Set(getDeletedIds().map(d=>d.id));
+    if(delRes&&Array.isArray(delRes.data)){
+      delRes.data.forEach(d=>{ if(d&&d.id) sbDeletedSet.add(d.id); });
+    }
+    const byMonth={};
+    rows.forEach(r=>{
+      const t=r.extra||{};
+      if(!t.date)return;
+      if(sbDeletedSet.has(t.id))return;
+      const cd=cleanDate(t.date); if(!cd)return;
+      const [y,m]=cd.split('/');
+      const key=txKey_monthly(parseInt(y),parseInt(m));
+      (byMonth[key]=byMonth[key]||[]).push(t);
+    });
+    const writeSync=window._finbooSyncDownWrite||function(fn){return fn();};
+    if(isRO){
+      // 閲覧専用モードではクラウドを正本として全月のキャッシュを最新化（削除済み・古いキャッシュも確実に反映）
+      const allKeys=new Set(Object.keys(byMonth));
+      for(let i=0;i<localStorage.length;i++){
+        const k=localStorage.key(i);
+        if(k&&k.startsWith('finboo_tx_')) allKeys.add(k);
+      }
+      allKeys.forEach(key=>{
+        const arr=byMonth[key]||[];
+        writeSync(()=>localStorage.setItem(key,JSON.stringify(arr)));
+      });
+    }else{
+      Object.keys(byMonth).forEach(key=>{
+        let local=[];
+        try{local=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
+        const map=new Map();
+        local.forEach(t=>{ if(!sbDeletedSet.has(t.id)) map.set(t.id,t); });
+        byMonth[key].forEach(t=>{
+          if(sbDeletedSet.has(t.id))return;
+          const cur=map.get(t.id);
+          if(!cur||new Date(t.updatedAt||0)>=new Date(cur.updatedAt||0))map.set(t.id,t);
+        });
+        writeSync(()=>localStorage.setItem(key,JSON.stringify(Array.from(map.values()))));
+      });
+    }
+    S.transactions=loadTx(S.viewYear,S.viewMonth);
+    // Supabaseのsettingsを取り込む（閲覧専用モードでは常にクラウド最新を反映）
+    try{
+      const {data:sRow}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
+      if(sRow&&sRow.data&&typeof sRow.data==='object'){
+        if(isRO){
+          if(!settingsLooksWiped(sRow.data,S)) sbApplyCloudSettingsToState(sRow.data);
+        }else{
+          if(settingsLooksWiped(S,sRow.data)) sbRestoreWipedFrom(sRow.data);
+          if(sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
+            const cMkt=sRow.data.marketCfg;
+            const cT=new Date((sRow.data.settingsUpdatedAt&&sRow.data.settingsUpdatedAt.bank)||0).getTime();
+            const lT=new Date((S.settingsUpdatedAt&&S.settingsUpdatedAt.bank)||0).getTime();
+            const localHasUrl=!!(S.marketCfg&&S.marketCfg.gasUrl);
+            if(cMkt.gasUrl&&(!localHasUrl||cT>lT)){
+              S.marketCfg=cMkt;
+              writeSync(()=>{ try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(cMkt));}catch(_){} });
+              saveSettings({auto:true});
+            }
+          }
+        }
+      }
+    }catch(e){console.warn('sbSyncDownAll settings error:',e);}
+    recalc();renderAll();renderFixedCosts();
+    if(typeof renderAssets==='function') try{renderAssets();}catch(_){}
+    if(typeof renderMarketCard==='function') try{renderMarketCard();}catch(_){}
+    _sbLastSyncAt=Date.now();
+    return true;
+  }finally{
+    _sbSyncDownRunning=false;
+  }
+}
+
+// タブ復帰時に最新データを自動取得（特に閲覧専用モードで開きっぱなしのタブ対策）
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&sbClient&&sbUser&&Date.now()-_sbLastSyncAt>5000){
+    sbSyncDownAll();
+  }
+});
 
 function sbRenderStatus(){
   const statusEl=$('sb-status'), loginBtn=$('sb-login-btn'), logoutBtn=$('sb-logout-btn'), importBtn=$('sb-import-btn'), aiBtn=$('ai-chat-open-btn');
@@ -3922,9 +4036,16 @@ async function sbSaveSettingsSnapshot(){
 
 async function sbLoadAllTransactions(){
   if(!sbClient||!sbUser)return [];
-  const {data,error}=await sbClient.from('transactions').select('*').eq('user_id',sbUser.id).order('date',{ascending:false});
-  if(error){console.error('sbLoadAllTransactions error:',error);return [];}
-  return data;
+  const all=[];
+  const pageSize=1000;
+  for(let from=0; from<20000; from+=pageSize){
+    const {data,error}=await sbClient.from('transactions').select('*').eq('user_id',sbUser.id).order('date',{ascending:false}).range(from, from+pageSize-1);
+    if(error){console.error('sbLoadAllTransactions error:',error);break;}
+    if(!data||!data.length) break;
+    all.push(...data);
+    if(data.length<pageSize) break;
+  }
+  return all;
 }
 
 // Realtimeで受信した取引1件をローカル(localStorage/メモリ)に反映して再描画
@@ -10956,6 +11077,172 @@ function skipBudgetPromptThisMonth(){
 // 起動して少し待ってから判定（同期で今月の予算が届く時間を見込む）。他の端末で設定済みなら出さない
 window.addEventListener('load',function(){setTimeout(maybePromptMonthlyBudget,2500);});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(maybePromptMonthlyBudget,800);});
+
+// ==================== 楽天モバイル 毎月13日請求プロンプト ====================
+const RMOBILE_SKIP_PREFIX='finboo_rmobile_skip_';
+const RMOBILE_LATER_KEY='finboo_rmobile_later';
+
+function isRakutenMobileTx(t){
+  if(!t||t.type==='income') return false;
+  const text=`${t.shop||''} ${t.memo||''}`;
+  return /楽天モバイル|rakuten\s*mobile|ﾗｸﾃﾝﾓﾊﾞｲﾙ/i.test(text);
+}
+function getMonthTxList(y,m){
+  if(y===S.viewYear&&m===S.viewMonth) return S.transactions||[];
+  return (typeof loadTx==='function'?loadTx(y,m):[])||[];
+}
+function findLastRakutenMobileTx(baseY,baseM){
+  let y=baseY, m=baseM;
+  for(let i=0;i<6;i++){
+    if(--m<1){m=12;y--;}
+    const list=getMonthTxList(y,m);
+    const hit=list.slice().reverse().find(isRakutenMobileTx);
+    if(hit) return hit;
+  }
+  return null;
+}
+function isCurrentMonthRakutenMobileUnregistered(){
+  const now=new Date();
+  if(now.getDate()<13) return false;
+  const y=now.getFullYear(), m=now.getMonth()+1;
+  const list=getMonthTxList(y,m);
+  return !list.some(isRakutenMobileTx);
+}
+function openRakutenMobileModal(){
+  if(window.finbooRO&&window.finbooRO()) return;
+  const now=new Date();
+  const y=now.getFullYear(), m=now.getMonth()+1;
+  const ymStr=`${y}-${String(m).padStart(2,'0')}`;
+  const titleEl=$('rmobile-modal-title');
+  if(titleEl) titleEl.textContent=`${m}月の楽天モバイル通信料はいくらでしたか？`;
+  const subEl=$('rmobile-modal-sub');
+  if(subEl) subEl.textContent=`${y}年${m}月13日の請求分がまだ登録されていません`;
+
+  const dateEl=$('rmobile-date-input');
+  if(dateEl) dateEl.value=`${ymStr}-13`;
+
+  const prev=findLastRakutenMobileTx(y,m);
+
+  // カテゴリ選択肢を構築
+  const catSel=$('rmobile-cat-select');
+  if(catSel){
+    const cats=(typeof allCats==='function'?allCats():(typeof CATS!=='undefined'?CATS:['通信','その他']));
+    catSel.innerHTML=cats.map(c=>`<option value="${bankEsc(c)}">${bankEsc(c)}</option>`).join('');
+    const defCat=(prev&&prev.categoryMajor&&cats.includes(prev.categoryMajor))
+      ? prev.categoryMajor
+      : (cats.includes('通信')?'通信':(cats[0]||'通信'));
+    catSel.value=defCat;
+  }
+
+  // 決済手段選択肢を構築（#tx-method の一覧を再利用）
+  const mSel=$('rmobile-method-select');
+  if(mSel){
+    const srcSel=$('tx-method');
+    let methods=[];
+    if(srcSel&&srcSel.options.length){
+      methods=Array.from(srcSel.options).map(o=>o.value).filter(Boolean);
+    }
+    if(!methods.length) methods=['楽天カード','Olive','JCBカードW','PayPayクレジット','現金'];
+    mSel.innerHTML=methods.map(v=>`<option value="${bankEsc(v)}">${bankEsc(v)}</option>`).join('');
+    const defM=(prev&&prev.method&&methods.includes(prev.method))
+      ? prev.method
+      : (methods.includes('楽天カード')?'楽天カード':(methods.includes('Olive')?'Olive':methods[0]));
+    mSel.value=defM;
+  }
+
+  // 金額入力＆クイックチップ
+  const amtEl=$('rmobile-amount-input');
+  if(amtEl) amtEl.value=prev&&prev.amount?prev.amount:'';
+  const chipsEl=$('rmobile-quick-chips');
+  if(chipsEl){
+    const presets=[];
+    if(prev&&prev.amount) presets.push({label:`前回 ¥${Number(prev.amount).toLocaleString()}`, val:Number(prev.amount)});
+    [
+      {label:'3GB ¥1,081', val:1081},
+      {label:'20GB ¥2,181', val:2181},
+      {label:'無制限 ¥3,281', val:3281}
+    ].forEach(p=>{ if(!presets.some(x=>x.val===p.val)) presets.push(p); });
+    chipsEl.innerHTML=presets.map(p=>`<button type="button" class="ai-chip-btn" onclick="const i=$('rmobile-amount-input');if(i){i.value=${p.val};i.focus();}">${bankEsc(p.label)}</button>`).join('');
+  }
+
+  const hintEl=$('rmobile-prev-hint');
+  if(hintEl){
+    hintEl.textContent=prev
+      ? `前回の記録（${prev.date}・${prev.method||'未設定'}・¥${Number(prev.amount||0).toLocaleString()}）をもとに初期値を設定しています`
+      : '登録すると今月の取引に追加され、クラウドにも自動同期されます';
+  }
+
+  showModal('rmobile-modal-overlay');
+  setTimeout(()=>{ if(amtEl){ amtEl.focus(); amtEl.select(); } },120);
+}
+function saveRakutenMobileModal(){
+  if(window.finbooRO&&window.finbooRO()) return;
+  const amtEl=$('rmobile-amount-input');
+  const amount=parseInt((amtEl&&amtEl.value)||'',10);
+  if(!amount||amount<=0){ toast('請求金額（1円以上）を入力してください','error'); if(amtEl)amtEl.focus(); return; }
+  const dateRaw=($('rmobile-date-input')&&$('rmobile-date-input').value)||'';
+  const now=new Date();
+  const pad=n=>String(n).padStart(2,'0');
+  const dateSlash=dateRaw?dateRaw.replace(/-/g,'/'):`${now.getFullYear()}/${pad(now.getMonth()+1)}/13`;
+  const [ty,tm]=dateSlash.split('/').map(Number);
+  const catMaj=($('rmobile-cat-select')&&$('rmobile-cat-select').value)||'通信';
+  const method=($('rmobile-method-select')&&$('rmobile-method-select').value)||'楽天カード';
+
+  const newTx={
+    id:genId(),
+    date:dateSlash,
+    type:'expense',
+    amount,
+    shop:'楽天モバイル',
+    categoryMajor:catMaj,
+    categoryMinor:'',
+    method,
+    memo:'月額通信料',
+    source:'manual',
+    updatedAt:new Date().toISOString()
+  };
+
+  if(ty===S.viewYear&&tm===S.viewMonth){
+    S.transactions.push(newTx);
+    if(typeof syncDebitBankTxForTx==='function') syncDebitBankTxForTx(newTx,{isDelete:false,onlyIfLinked:false});
+    if(typeof syncRpayCashForTx==='function') syncRpayCashForTx(newTx,{isDelete:false,onlyIfLinked:false});
+    recalc();save();renderAll();renderFixedCosts();
+  }else{
+    const key=txKey_monthly(ty,tm);
+    let list=[];
+    try{ list=JSON.parse(localStorage.getItem(key)||'[]'); }catch(_){}
+    list.push(newTx);
+    try{ localStorage.setItem(key,JSON.stringify(list)); }catch(_){}
+  }
+  if(typeof sbUser!=='undefined'&&sbUser&&typeof sbUpsertTransaction==='function'){
+    sbUpsertTransaction(newTx).then(ok=>{ if(!ok) console.warn('Supabase同期失敗:',newTx.id); });
+  }
+  hideModal('rmobile-modal-overlay');
+  if(typeof window.playTxCompleteAnim==='function') window.playTxCompleteAnim(amount, false, '楽天モバイル', method);
+  toast(`楽天モバイル ¥${amount.toLocaleString()} を登録しました！`,'success');
+}
+function skipRakutenMobileThisMonth(){
+  const now=new Date();
+  const key=budgetMonthKey(now.getFullYear(),now.getMonth()+1);
+  budgetLsSet(RMOBILE_SKIP_PREFIX+key,'1');
+  hideModal('rmobile-modal-overlay');
+  toast('今月の楽天モバイル確認をスキップしました','info');
+}
+function maybePromptRakutenMobile(){
+  try{
+    if(window.finbooRO&&window.finbooRO()) return;
+    if(!isCurrentMonthRakutenMobileUnregistered()) return;
+    const now=new Date();
+    const key=budgetMonthKey(now.getFullYear(),now.getMonth()+1);
+    if(budgetLsGet(RMOBILE_SKIP_PREFIX+key)==='1') return;
+    if(budgetLsGet(RMOBILE_LATER_KEY)===budgetTodayStr()) return;
+    if(anyOverlayOpen()) return;
+    budgetLsSet(RMOBILE_LATER_KEY,budgetTodayStr());
+    openRakutenMobileModal();
+  }catch(e){console.warn('Finboo: 楽天モバイル請求確認に失敗',e);}
+}
+window.addEventListener('load',function(){setTimeout(maybePromptRakutenMobile,3300);});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(maybePromptRakutenMobile,1200);});
 // ホームの予算カードに「今月の予算は未設定」の帯を出す（タップで設定）
 function updateBudgetUnsetHint(){
   const wrap=$('budget-card-wrap');
@@ -14126,7 +14413,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addPurposeAccount','toggleBankExcludeFromAssets','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog','quickUpdateBankBalance','updateBankBalance','toggleBankEdit',
     'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
-    'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay',
+    'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay','openRakutenMobileModal','saveRakutenMobileModal',
     'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData','sbLogin','sbLogout',
     'addStorePointRule','toggleStorePointType','removeStorePointRule','addMinorCat','removeMinorCat','addCustomMethod','removeCustomMethod','addChargePair','removeChargePair','addEntry','addBrand','addSmtbRate','removeSmtbRate',
     'addJcbPartnerShop','addJcbPartnerRate','removeJcbPartnerRate','removeJcbPartnerShop','saveJcbCampaign','addCustomShopBrand','removeMethodLogo','removePointLogo','removeShopLogo','removeBrandLogo','removeCat','syncFixedCostTransactions'
@@ -14143,7 +14430,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // 編集・設定モーダル自体のオープンを遮断（閲覧系モーダルは許可）
   var blockedModals={
     'settings-modal-overlay':1,'tx-modal-overlay':1,'bank-modal-overlay':1,'broker-modal-overlay':1,
-    'budget-modal-overlay':1,'card-setting-modal-overlay':1,'fixed-cost-modal-overlay':1,
+    'budget-modal-overlay':1,'rmobile-modal-overlay':1,'card-setting-modal-overlay':1,'fixed-cost-modal-overlay':1,
     'rpay-cash-modal-overlay':1,'transfer-modal-overlay':1,'xfer-modal-overlay':1,'bank-auto-modal-overlay':1,'dup-check-modal-overlay':1,
     'market-modal-overlay':1,'balance-modal-overlay':1
   };
@@ -14166,7 +14453,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // DOMレベルで編集・設定・証券・決済登録操作をcapture段階で遮断
   function isBlockedTarget(t){
     if(!t||!t.closest) return false;
-    if(t.closest('#btn-ro')||t.closest('#btn-dark')||t.closest('#hdr-month')||t.closest('#ro-ignore')) return false;
+    if(t.closest('#btn-ro')||t.closest('#btn-ro-refresh')||t.closest('#btn-dark')||t.closest('#hdr-month')||t.closest('#ro-ignore')) return false;
     if(t.closest('#btn-settings')||t.closest('#settings-modal-overlay')) return true;
     if(t.closest('#pane-sync')){
       // 設定タブ内では閲覧用アコーディオンの開閉(summary)以外はすべてブロック
@@ -14197,10 +14484,23 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(t&&(t.id==='slider-vprog'||t.id==='slider-seven'||isBlockedTarget(t))){ e.stopImmediatePropagation(); e.preventDefault(); }
   },true);
 
-  // ロックボタン＆バナー
+  // ロックボタン＆最新同期ボタン＆バナー
   var dark=document.getElementById('btn-dark');
+  var btnRef=document.createElement('button'); btnRef.id='btn-ro-refresh'; btnRef.className='btn btn-ghost'; btnRef.style.cssText='display:none;padding:6px 8px;font-size:13px;'; btnRef.type='button'; btnRef.textContent='🔄'; btnRef.title='クラウドから最新データを再読み込み（閲覧専用）';
   var btn=document.createElement('button'); btn.id='btn-ro'; btn.className='btn btn-ghost'; btn.style.cssText='padding:6px 8px;font-size:14px;'; btn.type='button';
-  if(dark&&dark.parentNode) dark.parentNode.insertBefore(btn,dark);
+  if(dark&&dark.parentNode){ dark.parentNode.insertBefore(btnRef,dark); dark.parentNode.insertBefore(btn,dark); }
+  btnRef.addEventListener('click',function(){
+    if(typeof sbSyncDownAll==='function'&&typeof sbUser!=='undefined'&&sbUser){
+      btnRef.disabled=true;
+      Promise.resolve(sbSyncDownAll({force:true})).then(function(){
+        toast('最新データに更新しました','success');
+      }).catch(function(){
+        toast('データの取得に失敗しました','error');
+      }).finally(function(){ btnRef.disabled=false; });
+    }else{
+      toast('Supabaseに未ログインのため最新データを取得できません','error');
+    }
+  });
   var bn=document.createElement('div'); bn.id='ro-banner';
   bn.style.cssText='display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:9000;background:var(--amber,#c08a35);color:#fff;font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none;white-space:nowrap;';
   document.body.appendChild(bn);
@@ -14209,6 +14509,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     btn.textContent=on?'🔒':'🔓';
     btn.title=urlOn?'閲覧専用モード（URL固定・解除不可）':(on?'閲覧専用モード中（タップで解除）':'タップで閲覧専用モードにする');
     btn.style.background=on?'var(--amber,#c08a35)':'';
+    btnRef.style.display=on?'inline-flex':'none';
     document.body.classList.toggle('ro-on',on);
     document.body.classList.toggle('ro-url',urlOn);
     bn.textContent=urlOn?'🔒 閲覧専用モード（URL固定・変更不可）':'🔒 閲覧専用モード（変更はできません）';
