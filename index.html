@@ -25,7 +25,18 @@
 // ?readonly=1 または #readonly で開いたタブはURL固定ロックとなり、ページ内から解除不可
 (function(){
   var RK='finboo_readonly';
+  var RO_RET_KEY='finboo_url_ro_return';
   var URL_RO=/(?:[?&]readonly=(?:1|true|yes)\b|#(?:.*&)?readonly\b)/i.test(location.search+location.hash);
+  try{
+    if(sessionStorage.getItem(RO_RET_KEY)==='1'){
+      URL_RO=true;
+      sessionStorage.removeItem(RO_RET_KEY);
+      if(!/[?&]readonly=(?:1|true|yes)\b/i.test(location.search)){
+        var sep=location.search?(location.search+'&'):'?';
+        try{ history.replaceState(null,'',location.pathname+sep+'readonly=1'+location.hash); }catch(_){}
+      }
+    }
+  }catch(_){}
   var allowToggle=false, allowSyncDown=0;
   var P=Storage.prototype, setI=P.setItem, remI=P.removeItem, clr=P.clear, getI=P.getItem;
   function ro(){
@@ -68,14 +79,14 @@
     Object.defineProperty(P,'removeItem',{value:safeRem,writable:false,configurable:false});
     Object.defineProperty(P,'clear',{value:safeClr,writable:false,configurable:false});
   }catch(e){ P.setItem=safeSet; P.removeItem=safeRem; P.clear=safeClr; }
-  // 外部への書き込み系通信（GET/HEAD以外）を遮断（Supabaseのセッション更新 POST /auth/v1/token のみ許可）
+  // 外部への書き込み系通信（GET/HEAD以外）を遮断（Supabase認証 POST /auth/v1/token, /auth/v1/logout のみ許可）
   var f=window.fetch;
   if(f){
     var safeFetch=function(u,o){
       var m=((o&&o.method)||(u&&u.method)||'GET').toUpperCase();
       var url=String((u&&u.url)||u);
-      var isAuthRefresh=(m==='POST'&&/supabase\.co\/auth\/v1\/token\b/i.test(url));
-      if(ro()&&m!=='GET'&&m!=='HEAD'&&!isAuthRefresh){
+      var isAuthCall=(m==='POST'&&/supabase\.co\/auth\/v1\/(token|logout)\b/i.test(url));
+      if(ro()&&m!=='GET'&&m!=='HEAD'&&!isAuthCall){
         warn();
         return Promise.resolve(new Response('{"error":"read-only mode"}',{status:403,headers:{'Content-Type':'application/json'}}));
       }
@@ -2766,7 +2777,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div class="pg-sec"><div class="pg-h">③ ポイント払い</div>
         <p>決済手段名に「（ポイント払い）」が付くものは、ポイントで支払った扱いです。カード請求額には含まれません。ポイント払いにチェックを入れて登録します。</p></div>
       <div class="pg-sec"><div class="pg-h">④ チャージ払いペア</div>
-        <p>「チャージ元」から「チャージ先」へチャージして支払う運用（例：SMTB Debit → V Point Pay）を、設定画面の「<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ払いペア設定」に登録します。登録すると、取引登録のとき1回の入力で両方の決済手段にポイントが反映され、支出とカード請求額の二重計上も防げます。ペアは新規登録時のみ選べます。</p></div>
+        <p>「チャージ元」から「チャージ先」へチャージして支払う運用（例：SMTB Debit → V Point Pay）を、設定画面の「<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ払いペア設定」に登録します。登録すると、取引登録のとき1回の入力で両方の決済手段にポイントが反映され、チャージ元がデビットカードの場合は紐付け口座の残高からも自動減額されます（支出とカード請求額の二重計上も防げます）。ペアは登録時だけでなく編集画面からも変更できます。</p></div>
       <div class="pg-sec"><div class="pg-h">⑤ 引き落とし月の調整</div>
         <p>ETCなど、利用日より遅れて請求されるものは、取引の追加・編集画面の「引き落とし月の調整」で<b>1〜3か月後ろにずらせます</b>（クレジットカード払いの支出のみ表示）。利用日と月別の支出は変わらず、カードの請求額と請求明細だけが移ります。</p></div>
       <div class="pg-sec"><div class="pg-h">⑥ 還元率・ポイントの入力欄</div>
@@ -3112,17 +3123,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         </div>
       </div>
 
-      <!-- チャージ払い（登録済みのチャージペアの「チャージ先」を選んだ時・新規登録時のみ表示） -->
+      <!-- チャージ払い（登録済みのチャージペアの「チャージ先」を選んだ時、または既存チャージ払い取引の編集時に表示） -->
       <div id="tx-chargepair-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
           <input id="tx-chargepair-check" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);flex-shrink:0;" onchange="onChargePairCheckChange()">
-          <span style="font-size:12px;font-weight:700;color:var(--text2);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ元のポイントも加算する</span>
+          <span style="font-size:12px;font-weight:700;color:var(--text2);"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg> チャージ払い（チャージ元のポイント・残高も反映）</span>
         </label>
         <div id="tx-chargepair-target-wrap" style="display:none;margin-top:8px;margin-left:24px;">
           <label style="font-size:10px;color:var(--text3);display:block;margin-bottom:3px;">チャージ元</label>
-          <select id="tx-chargepair-target" style="width:100%;padding:7px 10px;font-size:11px;border-radius:8px;"></select>
+          <select id="tx-chargepair-target" style="width:100%;padding:7px 10px;font-size:11px;border-radius:8px;" onchange="updateChargePairNote()"></select>
+          <div id="tx-chargepair-note" style="display:none;font-size:9.5px;color:var(--primary);margin-top:5px;line-height:1.45;"></div>
         </div>
-        <div style="font-size:9px;color:var(--text3);margin-top:5px;margin-left:24px;">明細は今回の1件のまま（利用先・カテゴリは共通）で、チャージ元カードの請求額・ポイント合計にも同じ金額分を反映します（チャージ元側には明細行としては表示されません）</div>
+        <div style="font-size:9px;color:var(--text3);margin-top:5px;margin-left:24px;">明細は今回の1件のまま（利用先・カテゴリは共通）で、チャージ元のポイント合計・カード請求額・デビット紐付け口座の残高にも同じ金額分を反映します（チャージ元側には明細行としては表示されません）</div>
       </div>
 
       <!-- 集計対象外（支出のみ） -->
@@ -3949,6 +3961,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 function sbRenderStatus(){
+  if(typeof window._finbooRoUpdateAuth==='function') try{ window._finbooRoUpdateAuth(); }catch(_){}
   const statusEl=$('sb-status'), loginBtn=$('sb-login-btn'), logoutBtn=$('sb-logout-btn'), importBtn=$('sb-import-btn'), aiBtn=$('ai-chat-open-btn');
   if(!statusEl)return; // まだ同期タブが描画されていない
   if(sbUser){
@@ -3968,6 +3981,10 @@ function sbRenderStatus(){
 
 function sbLogin(){
   if(!sbClient)return;
+  // URL固定の閲覧専用モード(?readonly=1等)からOAuthログインする場合、戻ってきた際にも閲覧専用モードを確実に維持する
+  if(window.finbooUrlRO&&window.finbooUrlRO()){
+    try{ sessionStorage.setItem('finboo_url_ro_return','1'); }catch(_){}
+  }
   // FinbooはタブUIの状態をURLハッシュ(#sync等)で管理しているため、
   // ハッシュを含めずorigin+pathnameのみを戻り先に指定する(Supabase自身の認証ハッシュと衝突するのを防ぐため)
   const redirectTo=window.location.origin+window.location.pathname;
@@ -5624,7 +5641,7 @@ function calcAllPts(){
           else oDN+=t.amount;
         }else if(bm==='PayPayクレジット'||bm==='PayPay残高'){
           pp+=calcBonusPt(t);
-        }else if(bm==='楽天カード'){
+        }else if(bm==='楽天カード'||bm==='楽天ペイ'){
           rk+=calcBonusPt(t);
         }else if(bm==='SMTB Debit'){
           sbi+=calcBonusPt(t);
@@ -5640,7 +5657,12 @@ function calcAllPts(){
         }
       }
     }
-    return{...t,cp:pt,rule};
+    const bonus=t.type!=='income'?calcBonusDetail(t):{pt:0,rule:''};
+    const displayPt=pt+bonus.pt;
+    const displayRule=(t.type!=='income'&&t.chargeBonusMethod)
+      ? (rule&&rule!=='非対象'?`${rule} ＋チャージ元(${t.chargeBonusMethod}: ${bonus.rule})`:`チャージ元(${t.chargeBonusMethod}: ${bonus.rule})`)
+      : rule;
+    return{...t,cp:displayPt,basePt:pt,bonusPt:bonus.pt,rule:displayRule};
   });
   // Olive月間合算ポイント計算（切り捨て）
   // 特約店(セブン-イレブンを除く): (0.5 + vProgramRate)% = 200円あたり round(200 × r)pt を200円ブロック数分
@@ -5769,11 +5791,17 @@ function jcbSubItems(jc){
 
 // チャージ払いのチャージ元（ボーナス側）ポイントを計算する。明細行としては存在しないため、
 // 同じ金額・日付でチャージ元カードを使ったと仮定した仮想取引を作ってcalcPt()に通す
-function calcBonusPt(t){
-  if(!t.chargeBonusMethod) return 0;
+function calcBonusDetail(t){
+  if(!t||t.type==='income'||!t.chargeBonusMethod) return {pt:0,rule:''};
   const synth={date:t.date,shop:t.shop,amount:t.amount,type:'expense',method:t.chargeBonusMethod};
-  const{pt}=calcPt(synth);
-  return pt;
+  return calcPt(synth);
+}
+function calcBonusPt(t){
+  return calcBonusDetail(t).pt;
+}
+function calcTxDisplayPt(t){
+  if(!t||t.type==='income') return 0;
+  return calcPt(t).pt + calcBonusPt(t);
 }
 
 // ============================================================
@@ -5782,9 +5810,11 @@ function calcBonusPt(t){
 // ===== SMTB Debit(Point+) 基本還元率の履歴 =====
 var _smtbEditorOpen=false;
 function smtbRateAt(dateStr){
-  const d=String(dateStr||'').replace(/\//g,'-');
+  const raw=String(dateStr||'').trim().replace(/\//g,'-');
+  const m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const d=m?`${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`:raw;
   let r=0.8;
-  (S.smtbRates||[]).filter(x=>x&&x.from&&x.rate!=null&&!isNaN(x.rate)).slice().sort((a,b)=>a.from.localeCompare(b.from)).forEach(x=>{ if(x.from<=d) r=Number(x.rate); });
+  (S.smtbRates||[]).filter(x=>x&&x.from&&x.rate!=null&&!isNaN(x.rate)).slice().sort((a,b)=>a.from.localeCompare(b.from)).forEach(x=>{ if(!d||x.from<=d) r=Number(x.rate); });
   return r;
 }
 function toggleSmtbEditor(){ _smtbEditorOpen=!_smtbEditorOpen; renderAllCardRates(); }
@@ -7478,9 +7508,28 @@ const DEBIT_METHODS=['SMTB Debit','三井住友カード(Olive デビット)'];
 function isDebitMethod(method){return DEBIT_METHODS.includes(method);}
 function getDebitLinkedAccount(method){
   if(!isDebitMethod(method)) return null;
-  const cs=(S.cardSettings||[]).find(c=>c.method===method&&c.bankAccountId);
-  if(!cs) return null;
-  return (S.bankAccounts||[]).find(a=>a.id===cs.bankAccountId)||null;
+  const accs=S.bankAccounts||[];
+  const cs=(S.cardSettings||[]).find(c=>c&&(c.method===method||(Array.isArray(c.linkedMethods)&&c.linkedMethods.includes(method)))&&(c.bankAccountId||c.bankAccount));
+  if(cs){
+    if(cs.bankAccountId){
+      const byId=accs.find(a=>a&&a.id===cs.bankAccountId);
+      if(byId) return byId;
+    }
+    if(cs.bankAccount){
+      const byName=accs.find(a=>a&&a.name===cs.bankAccount);
+      if(byName) return byName;
+    }
+  }
+  // カード設定で引き落とし口座が未紐付けでも、デビット標準の代表口座が存在すれば自動フォールバック
+  if(method==='SMTB Debit'){
+    return accs.find(a=>a&&a.id==='ba_smtb')
+      || accs.find(a=>a&&a.group!=='smtb'&&!(typeof isSmtbHybridAcc==='function'&&isSmtbHybridAcc(a))&&/ドコモSMTB|住信SBI/i.test(a.name||''))
+      || null;
+  }
+  if(method==='三井住友カード(Olive デビット)'){
+    return accs.find(a=>a&&/三井住友|SMBC/i.test(a.name||'')) || null;
+  }
+  return null;
 }
 function getDebitMethodForTx(t){
   if(!t||t.type==='income') return null;
@@ -7510,7 +7559,11 @@ function syncDebitBankTxForTx(tx, opts){
     const acc=dm?getDebitLinkedAccount(dm):null;
     if(acc&&acc.balance!=null&&tx.amount>0){
       const delta=-Math.round(tx.amount);
-      S.bankTx.push({id:'btx_'+uid(),accountId:acc.id,date:tx.date,kind:'out',delta,memo:(tx.shop||dm)+'（デビット自動）',txId:tx.id});
+      const isCharge=(tx.chargeBonusMethod===dm && tx.method!==dm);
+      const memo=isCharge
+        ? `${tx.shop||dm}（チャージ払い:${dm}→${tx.method}）`
+        : `${tx.shop||dm}（デビット自動）`;
+      S.bankTx.push({id:'btx_'+uid(),accountId:acc.id,date:tx.date,kind:'out',delta,memo,txId:tx.id});
       acc.balance+=delta; acc.balanceUpdatedAt=now;
       accName=acc.name; amount=Math.round(tx.amount);
       changed=true;
@@ -7520,6 +7573,9 @@ function syncDebitBankTxForTx(tx, opts){
     recordAssetSnapshot();
     touchSettingsGroup('bank');
     if(typeof renderAssets==='function') renderAssets();
+    if(typeof renderMonthlyDebitCard==='function') renderMonthlyDebitCard();
+    if(document.getElementById('bank-modal-overlay')&&document.getElementById('bank-modal-overlay').style.display!=='none'&&typeof renderBankModal==='function') renderBankModal();
+    if(document.getElementById('ledger-modal-overlay')&&document.getElementById('ledger-modal-overlay').style.display!=='none'&&typeof renderLedger==='function') renderLedger();
   }
   return {changed,accName,amount};
 }
@@ -11463,7 +11519,7 @@ function renderCalendar(){
     else{
       // カレンダーの支出表示：立替・ポイント払い・集計対象外は除外
       if(!isKaetate(t)&&!isPointPayment(t)&&!isExcludedFromAggregate(t)){ const _sp=rpaySplitOf(t); daily[ds].exp+=_sp?(t.amount-_sp.point):t.amount; }
-      daily[ds].pts+=calcPt(t).pt;
+      daily[ds].pts+=calcTxDisplayPt(t);
     }
   });
 
@@ -11532,7 +11588,7 @@ function selectDay(ds){
     txs.forEach(t=>{
       const isIncome=t.type==='income';
       if(isIncome)totInc+=t.amount;else{totExp+=t.amount;}
-      const{pt}=calcPt(t);totPt+=pt;
+      const pt=calcTxDisplayPt(t);totPt+=pt;
       const item=document.createElement('div');
       item.style.cssText=`padding:10px;background:var(--card2);border:1px solid var(--border);border-radius:12px;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;`;
       const amtColor=isIncome?'var(--green)':'var(--text)';
@@ -11707,7 +11763,7 @@ function renderTable(){
     // グループヘッダーの集計
     let dayExp=0,dayInc=0,dayPt=0;
     txs.forEach(t=>{
-      const{pt}=calcPt(t);
+      const pt=calcTxDisplayPt(t);
       if(t.type==='income')dayInc+=t.amount;else dayExp+=t.amount;
       dayPt+=pt;
     });
@@ -11744,7 +11800,7 @@ function renderTable(){
 
     // 取引行
     txs.forEach(t=>{
-      const{pt}=calcPt(t);
+      const pt=calcTxDisplayPt(t);
       const isOlive=t.method==='三井住友カード(Olive)'||t.method==='三井住友カード(Olive デビット)';
       const isIncome=t.type==='income';
       const amtColor=isIncome?'var(--green)':'var(--text)';
@@ -12523,7 +12579,7 @@ function copyTxToNew(key){
   if(excludeElC) excludeElC.checked=false;
   const fcElC=document.getElementById('tx-fixedcost');
   if(fcElC) fcElC.checked=false;
-  onMethodChange();
+  onMethodChange(t.chargeBonusMethod||'');
   document.getElementById('tx-amount').value=t.amount||'';
   const memoElC=document.getElementById('tx-memo');
   if(memoElC) memoElC.value='';
@@ -12564,6 +12620,8 @@ function openAddModal(){
   if(poElA) poElA.checked=false;
   const rktElA=document.getElementById('tx-rk-touch');
   if(rktElA) rktElA.checked=false;
+  const cpElA=document.getElementById('tx-chargepair-check');
+  if(cpElA) cpElA.checked=false;
   buildCatSelect();
   onMethodChange();
   updatePointCardUi(''); // 決済手段に応じた注記・入力欄を、空に戻した状態で作り直す（前の取引の注記が残らないように）
@@ -12605,7 +12663,7 @@ function openEditModal(key){
   if(poElE) poElE.checked=!!t.pointOffset;
   const rktElE=document.getElementById('tx-rk-touch');
   if(rktElE) rktElE.checked=!!t.rkTouchPay;
-  onMethodChange();
+  onMethodChange(t.chargeBonusMethod||'');
   updatePointCardUi(t.pointCard||'none');
   const rateInputE=document.getElementById('tx-rate-override');
   if(rateInputE) rateInputE.value=(t.pointRateOverride!=null)?t.pointRateOverride:'';
@@ -12708,7 +12766,7 @@ function setTxType(type){
   buildCatSelect();
 }
 
-function onMethodChange(){
+function onMethodChange(presetChargeSource){
   const method=document.getElementById('tx-method').value;
   const dateVal=document.getElementById('tx-date').value;
   const wrap=document.getElementById('tx-point-wrap');
@@ -12762,25 +12820,44 @@ function onMethodChange(){
   }
   updateJcbTxInfo();
   updateOliveTxInfo();
-  // チャージ払い欄の出し分け：新規登録時のみ、選択中の決済手段が登録済みチャージペアの「チャージ先」に一致する場合に表示
+  // チャージ払い欄の出し分け：選択中の決済手段が登録済みチャージペアの「チャージ先」に一致する場合（または既存チャージ払い設定あり）に表示
   const cpWrap=document.getElementById('tx-chargepair-wrap');
   if(cpWrap){
     const matches=(S.chargePairs||[]).filter(p=>p.target===method);
-    if(txModalMode!=='edit'&&matches.length>0){
+    const hasPreset=(presetChargeSource!==undefined);
+    const sources=matches.map(p=>p.source);
+    if(hasPreset&&presetChargeSource&&!sources.includes(presetChargeSource)) sources.push(presetChargeSource);
+    const cb=document.getElementById('tx-chargepair-check');
+    const tgtWrap=document.getElementById('tx-chargepair-target-wrap');
+    const tgtSel=document.getElementById('tx-chargepair-target');
+    if(txCurrentType==='expense'&&sources.length>0){
       cpWrap.style.display='block';
-      const tgtSel=document.getElementById('tx-chargepair-target');
       if(tgtSel){
         const prev=tgtSel.value;
         tgtSel.innerHTML='';
-        matches.forEach(p=>{const o=document.createElement('option');o.value=p.source;o.textContent=p.source;tgtSel.appendChild(o);});
-        if(prev&&matches.some(p=>p.source===prev))tgtSel.value=prev;
+        sources.forEach(src=>{const o=document.createElement('option');o.value=src;o.textContent=src;tgtSel.appendChild(o);});
+        if(hasPreset&&presetChargeSource){
+          tgtSel.value=presetChargeSource;
+        }else if(prev&&sources.includes(prev)){
+          tgtSel.value=prev;
+        }
       }
+      if(cb){
+        if(hasPreset){
+          cb.checked=!!presetChargeSource;
+        }else if(txModalMode!=='edit'){
+          // 新規登録で登録済みチャージ先を選んだときは、ポイント払いでなければデフォルトONにして付け忘れを防ぐ
+          const isPtChk=document.getElementById('tx-is-point');
+          cb.checked=!(isPtChk&&isPtChk.checked);
+        }
+      }
+      if(tgtWrap) tgtWrap.style.display=(cb&&cb.checked)?'block':'none';
+      updateChargePairNote();
     }else{
       cpWrap.style.display='none';
-      const cb=document.getElementById('tx-chargepair-check');
       if(cb)cb.checked=false;
-      const tgtWrap=document.getElementById('tx-chargepair-target-wrap');
       if(tgtWrap)tgtWrap.style.display='none';
+      updateChargePairNote();
     }
   }
 }
@@ -12790,6 +12867,39 @@ function onChargePairCheckChange(){
   const cb=document.getElementById('tx-chargepair-check');
   const tgtWrap=document.getElementById('tx-chargepair-target-wrap');
   if(tgtWrap)tgtWrap.style.display=(cb&&cb.checked)?'block':'none';
+  updateChargePairNote();
+}
+
+// チャージ元の反映先（デビット口座・還元率）をプレビュー表示
+function updateChargePairNote(){
+  const noteEl=document.getElementById('tx-chargepair-note');
+  if(!noteEl) return;
+  const cb=document.getElementById('tx-chargepair-check');
+  const tgtSel=document.getElementById('tx-chargepair-target');
+  const src=(cb&&cb.checked&&tgtSel)?tgtSel.value:'';
+  if(!src){ noteEl.style.display='none'; noteEl.textContent=''; return; }
+  const msgs=[];
+  if(src==='SMTB Debit'){
+    const dateVal=(document.getElementById('tx-date')||{}).value||'';
+    msgs.push(`⚡ ${src} のポイント（${smtbRateAt(dateVal)}%）が加算されます`);
+  }
+  if(isDebitMethod(src)){
+    const acc=getDebitLinkedAccount(src);
+    if(acc&&acc.balance!=null){
+      msgs.push(`🏦 口座「${acc.name}」の残高から自動減額されます`);
+    }else if(acc){
+      msgs.push(`⚠️ 口座「${acc.name}」の残高が未入力のため、残高への自動減額は行われません`);
+    }else{
+      msgs.push(`⚠️ ${src} に紐づく銀行口座が見つからないため、残高への自動減額は行われません`);
+    }
+  }
+  if(msgs.length>0){
+    noteEl.style.display='block';
+    noteEl.innerHTML=msgs.join('<br>');
+  }else{
+    noteEl.style.display='none';
+    noteEl.textContent='';
+  }
 }
 
 // Olive(三井住友カード): 特約店ボーナスの自動表示（登録済み特約店リストに一致した場合のみ）
@@ -12921,10 +13031,11 @@ function saveTxModal(){
   const fixedCostEl=document.getElementById('tx-fixedcost');
   const wantFixedCost=type==='expense'&&!!(fixedCostEl&&fixedCostEl.checked);
 
-  // チャージ払いのボーナス（新規登録時のみ有効。編集時はチェック欄自体が非表示のため、既存値をそのまま引き継ぐ）
+  // チャージ払いのボーナス（新規・編集ともにUIのチェック状態を反映）
+  const chargePairWrapEl=document.getElementById('tx-chargepair-wrap');
   const chargePairEl=document.getElementById('tx-chargepair-check');
   const chargePairTargetEl=document.getElementById('tx-chargepair-target');
-  const wantChargeBonus=txModalMode!=='edit'&&type==='expense'&&!!(chargePairEl&&chargePairEl.checked)&&chargePairTargetEl&&chargePairTargetEl.value;
+  const wantChargeBonus=type==='expense'&&!isPoint&&!!(chargePairWrapEl&&chargePairWrapEl.style.display!=='none'&&chargePairEl&&chargePairEl.checked)&&chargePairTargetEl&&chargePairTargetEl.value;
   const chargeBonusMethod=wantChargeBonus?chargePairTargetEl.value:null;
 
   const newTx={date,shop,categoryMajor:catMaj,categoryMinor:catMin,method,amount,type,source:'manual'};
@@ -12989,13 +13100,14 @@ function saveTxModal(){
   }
 
   const isEditMode=(txModalMode==='edit'&&txEditKey);
+  const prevTxForDebit=isEditMode?S.transactions.find(t=>t.id===txEditKey):null;
+  const prevDebitMethod=prevTxForDebit?getDebitMethodForTx(prevTxForDebit):null;
   if(isEditMode){
     const idx=S.transactions.findIndex(t=>t.id===txEditKey);
     if(idx>=0){
       newTx.id=S.transactions[idx].id;
       newTx.updatedAt=new Date().toISOString();
-      // チャージ払いのボーナス設定は編集UIには出さないため、既存の値をそのまま引き継ぐ
-      if(S.transactions[idx].chargeBonusMethod) newTx.chargeBonusMethod=S.transactions[idx].chargeBonusMethod;
+      if(chargeBonusMethod) newTx.chargeBonusMethod=chargeBonusMethod;
       // 楽天カードのポイント充当の「処理済み」は、カード明細側で付けた値を引き継ぐ
       if(newTx.method==='楽天カード'&&newTx.pointOffset&&S.transactions[idx].pointOffset&&S.transactions[idx].pointOffsetDone) newTx.pointOffsetDone=true;
       S.transactions[idx]=newTx;
@@ -13007,7 +13119,9 @@ function saveTxModal(){
     S.transactions.push(newTx);
   }
 
-  const debitRes=syncDebitBankTxForTx(newTx,{isDelete:false,onlyIfLinked:!!isEditMode});
+  const nextDebitMethod=getDebitMethodForTx(newTx);
+  const debitBecameActive=!!(nextDebitMethod&&prevDebitMethod!==nextDebitMethod);
+  const debitRes=syncDebitBankTxForTx(newTx,{isDelete:false,onlyIfLinked:!!(isEditMode&&!debitBecameActive)});
   const rpayRes=syncRpayCashForTx(newTx,{isDelete:false,onlyIfLinked:!!isEditMode});
 
   recalc();save();renderAll();renderFixedCosts();brokerAutoScan();
@@ -13028,7 +13142,9 @@ function openTxDetailModal(key){
   const isIncome=t.type==='income';
   const amtColor=isIncome?'var(--green)':'var(--text)';
   const prefix=isIncome?'+':'';
-  const{pt}=calcPt(t);
+  const{pt:basePt}=calcPt(t);
+  const bonusPt=calcBonusPt(t);
+  const pt=basePt+bonusPt;
   const isOlive=t.method==='三井住友カード(Olive)'||t.method==='三井住友カード(Olive デビット)';
 
   $('tx-detail-icon').innerHTML=getShopLogoHtml(t.shop||'?',{size:64});
@@ -13050,11 +13166,14 @@ function openTxDetailModal(key){
   if(badges.length===0) badges.push(`<span class="fb-bdg fb-bdg-md fb-bdg-muted">${isIncome?'収入':'支出'}</span>`);
   $('tx-detail-badges').innerHTML=badges.join('');
 
-  $('tx-detail-method').innerHTML=`${getMethodLogoHtml(t.method||'',{size:18,brandSize:12})}${t.method||'-'}`;
+  $('tx-detail-method').innerHTML=t.chargeBonusMethod
+    ? `${getMethodLogoHtml(t.chargeBonusMethod,{size:18,brandSize:12})}${t.chargeBonusMethod} → ${getMethodLogoHtml(t.method||'',{size:18,brandSize:12})}${t.method||'-'}`
+    : `${getMethodLogoHtml(t.method||'',{size:18,brandSize:12})}${t.method||'-'}`;
   const ptRow=$('tx-detail-pt-row');
   if(pt>0){
     ptRow.style.display='flex';
-    setText('tx-detail-pt',`+${pt} pt${isOlive?(t.vCoupon!=null&&t.vCoupon!==''?'（Vクーポン分・別途加算）':'（月末合算）'):''}`);
+    const bonusNote=(t.chargeBonusMethod&&bonusPt>0)?`（うち${t.chargeBonusMethod} +${bonusPt} pt）`:'';
+    setText('tx-detail-pt',`+${pt} pt${isOlive?(t.vCoupon!=null&&t.vCoupon!==''?'（Vクーポン分・別途加算）':'（月末合算）'):''}${bonusNote}`);
   }else{
     ptRow.style.display='none';
   }
@@ -14414,7 +14533,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
     'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay','openRakutenMobileModal','saveRakutenMobileModal',
-    'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData','sbLogin','sbLogout',
+    'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData',
     'addStorePointRule','toggleStorePointType','removeStorePointRule','addMinorCat','removeMinorCat','addCustomMethod','removeCustomMethod','addChargePair','removeChargePair','addEntry','addBrand','addSmtbRate','removeSmtbRate',
     'addJcbPartnerShop','addJcbPartnerRate','removeJcbPartnerRate','removeJcbPartnerShop','saveJcbCampaign','addCustomShopBrand','removeMethodLogo','removePointLogo','removeShopLogo','removeBrandLogo','removeCat','syncFixedCostTransactions'
   ];
@@ -14453,10 +14572,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   // DOMレベルで編集・設定・証券・決済登録操作をcapture段階で遮断
   function isBlockedTarget(t){
     if(!t||!t.closest) return false;
-    if(t.closest('#btn-ro')||t.closest('#btn-ro-refresh')||t.closest('#btn-dark')||t.closest('#hdr-month')||t.closest('#ro-ignore')) return false;
+    if(t.closest('#btn-ro')||t.closest('#btn-ro-refresh')||t.closest('#btn-ro-login')||t.closest('#ro-banner')||t.closest('#btn-dark')||t.closest('#hdr-month')||t.closest('#ro-ignore')) return false;
+    if(t.closest('#sb-login-btn')||t.closest('#sb-logout-btn')) return false;
     if(t.closest('#btn-settings')||t.closest('#settings-modal-overlay')) return true;
     if(t.closest('#pane-sync')){
-      // 設定タブ内では閲覧用アコーディオンの開閉(summary)以外はすべてブロック
+      // 設定タブ内では閲覧用アコーディオンの開閉(summary)とSupabaseログイン/ログアウト以外はすべてブロック
       if(t.closest('summary')) return false;
       if(t.closest('button,input,select,textarea,label,[onclick]')) return true;
     }
@@ -14484,11 +14604,17 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(t&&(t.id==='slider-vprog'||t.id==='slider-seven'||isBlockedTarget(t))){ e.stopImmediatePropagation(); e.preventDefault(); }
   },true);
 
-  // ロックボタン＆最新同期ボタン＆バナー
+  // ロックボタン＆ログインボタン＆最新同期ボタン＆バナー
   var dark=document.getElementById('btn-dark');
+  var btnLogin=document.createElement('button'); btnLogin.id='btn-ro-login'; btnLogin.className='btn btn-primary'; btnLogin.style.cssText='display:none;padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap;'; btnLogin.type='button'; btnLogin.textContent='🔑 ログイン'; btnLogin.title='閲覧専用モードのままSupabaseにログインしてデータを表示';
   var btnRef=document.createElement('button'); btnRef.id='btn-ro-refresh'; btnRef.className='btn btn-ghost'; btnRef.style.cssText='display:none;padding:6px 8px;font-size:13px;'; btnRef.type='button'; btnRef.textContent='🔄'; btnRef.title='クラウドから最新データを再読み込み（閲覧専用）';
   var btn=document.createElement('button'); btn.id='btn-ro'; btn.className='btn btn-ghost'; btn.style.cssText='padding:6px 8px;font-size:14px;'; btn.type='button';
-  if(dark&&dark.parentNode){ dark.parentNode.insertBefore(btnRef,dark); dark.parentNode.insertBefore(btn,dark); }
+  if(dark&&dark.parentNode){ dark.parentNode.insertBefore(btnLogin,dark); dark.parentNode.insertBefore(btnRef,dark); dark.parentNode.insertBefore(btn,dark); }
+  function triggerRoLogin(){
+    if(typeof sbLogin==='function'){ sbLogin(); }
+    else{ toast('ログイン機能の読み込み中です。少し待ってから再度お試しください','error'); }
+  }
+  btnLogin.addEventListener('click',triggerRoLogin);
   btnRef.addEventListener('click',function(){
     if(typeof sbSyncDownAll==='function'&&typeof sbUser!=='undefined'&&sbUser){
       btnRef.disabled=true;
@@ -14498,23 +14624,36 @@ document.addEventListener('DOMContentLoaded',()=>{
         toast('データの取得に失敗しました','error');
       }).finally(function(){ btnRef.disabled=false; });
     }else{
-      toast('Supabaseに未ログインのため最新データを取得できません','error');
+      if(confirm('Supabaseに未ログインです。閲覧専用モードのままGoogleでログインしてデータを読み込みますか？')) triggerRoLogin();
     }
   });
   var bn=document.createElement('div'); bn.id='ro-banner';
   bn.style.cssText='display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:9000;background:var(--amber,#c08a35);color:#fff;font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none;white-space:nowrap;';
+  bn.addEventListener('click',function(){
+    if(ro()&&!(typeof sbUser!=='undefined'&&sbUser)) triggerRoLogin();
+  });
   document.body.appendChild(bn);
   function paint(){
-    var on=ro(), urlOn=isUrlRo();
+    var on=ro(), urlOn=isUrlRo(), loggedIn=!!(typeof sbUser!=='undefined'&&sbUser);
     btn.textContent=on?'🔒':'🔓';
     btn.title=urlOn?'閲覧専用モード（URL固定・解除不可）':(on?'閲覧専用モード中（タップで解除）':'タップで閲覧専用モードにする');
     btn.style.background=on?'var(--amber,#c08a35)':'';
-    btnRef.style.display=on?'inline-flex':'none';
+    btnLogin.style.display=(on&&!loggedIn)?'inline-flex':'none';
+    btnRef.style.display=(on&&loggedIn)?'inline-flex':'none';
     document.body.classList.toggle('ro-on',on);
     document.body.classList.toggle('ro-url',urlOn);
-    bn.textContent=urlOn?'🔒 閲覧専用モード（URL固定・変更不可）':'🔒 閲覧専用モード（変更はできません）';
+    if(on&&!loggedIn){
+      bn.textContent='🔒 閲覧専用モード（未ログイン・タップしてログイン）';
+      bn.style.pointerEvents='auto';
+      bn.style.cursor='pointer';
+    }else{
+      bn.textContent=urlOn?'🔒 閲覧専用モード（URL固定・変更不可）':'🔒 閲覧専用モード（変更はできません）';
+      bn.style.pointerEvents='none';
+      bn.style.cursor='';
+    }
     bn.style.display=on?'block':'none';
   }
+  window._finbooRoUpdateAuth=paint;
   btn.addEventListener('click',function(){
     if(isUrlRo()){
       toast('🔒 URL閲覧専用モード（?readonly=1）のため、このタブからは解除できません','error');
@@ -14957,7 +15096,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(t.type==='income'){ d[ds].inc+=t.amount; }
       else{
         if(!isKaetate(t)&&!isPointPayment(t)&&!isExcludedFromAggregate(t)){ var sp=rpaySplitOf(t); d[ds].exp+=sp?(t.amount-sp.point):t.amount; }
-        d[ds].pts+=calcPt(t).pt;
+        d[ds].pts+=calcTxDisplayPt(t);
       }
     });
     return {d:d,ym:ym,days:days,fdow:firstDOW(y,m)};
@@ -16656,12 +16795,12 @@ body[data-theme="obsidian"] .ai-credit-panel,body[data-theme="obsidian"] .ai-cha
 body.ro-on #btn-settings{opacity:.35!important;}
 body.ro-on #home-hero .hh-btn,
 body.ro-on #asset-hero .ah-btn{opacity:.38!important;cursor:not-allowed!important;}
-body.ro-on #pane-sync button,
+body.ro-on #pane-sync button:not(#sb-login-btn):not(#sb-logout-btn),
 body.ro-on #pane-sync input,
 body.ro-on #pane-sync select,
 body.ro-on #pane-sync textarea{opacity:.42!important;cursor:not-allowed!important;}
 body.ro-on #pane-sync::before{
-  content:'🔒 閲覧専用モード中のため、設定・同期・データの変更はできません';
+  content:'🔒 閲覧専用モード中のため、設定・データの変更はできません（Supabaseログインのみ可）';
   display:block;padding:10px 14px;margin-bottom:12px;border-radius:14px;
   background:var(--amber-light);color:var(--amber);font-size:12px;font-weight:700;
   border:1px solid color-mix(in srgb,var(--amber) 35%,transparent);
