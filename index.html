@@ -3853,6 +3853,14 @@ function sbInit(){
 }
 
 let _sbSyncDownRunning=false, _sbLastSyncAt=0;
+const SB_SETTINGS_TS_KEY='finboo_settings_sb_ts';
+function _getSbSettingsTs(){ try{ return localStorage.getItem(SB_SETTINGS_TS_KEY)||''; }catch(_){ return ''; } }
+function _setSbSettingsTs(ts){
+  if(!ts) return;
+  (window._finbooSyncDownWrite||function(fn){return fn();})(()=>{
+    try{ localStorage.setItem(SB_SETTINGS_TS_KEY, String(ts)); }catch(_){}
+  });
+}
 function _settingsLatestTs(obj){
   if(!obj||typeof obj!=='object') return 0;
   let best=obj._savedAt?new Date(obj._savedAt).getTime():0;
@@ -3958,32 +3966,43 @@ async function sbSyncDownAll(opts){
       }
     }
     S.transactions=loadTx(S.viewYear,S.viewMonth);
-    // Supabaseのsettingsを取り込む（閲覧専用モードでは常にクラウド最新を反映。通常モードでも空端末復元またはクラウド側が新しい場合に反映）
+    // Supabaseのsettingsを取り込む（まず軽量なupdated_atのみ確認し、変化がなければ3MB超の本体の再取得をスキップしてEgress節約）
     try{
-      const {data:sRow}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
-      if(sRow&&sRow.data&&typeof sRow.data==='object'){
-        if(isRO){
-          if(!settingsLooksWiped(sRow.data,S)) sbApplyCloudSettingsToState(sRow.data);
-        }else{
-          const remoteTs=_settingsLatestTs(sRow.data);
-          const localTs=Math.max(_settingsLatestTs(S), new Date(localStorage.getItem('finboo_last_local_update')||0).getTime()||0);
-          if(settingsLooksWiped(S,sRow.data)){
-            sbRestoreWipedFrom(sRow.data);
-          }else if(remoteTs>localTs&&!settingsLooksWiped(sRow.data,S)){
-            settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
-            sbApplyCloudSettingsToState(sRow.data);
-          }
-          if(sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
-            const cMkt=sRow.data.marketCfg;
-            const cT=new Date((sRow.data.settingsUpdatedAt&&sRow.data.settingsUpdatedAt.bank)||0).getTime();
-            const lT=new Date((S.settingsUpdatedAt&&S.settingsUpdatedAt.bank)||0).getTime();
-            const localHasUrl=!!(S.marketCfg&&S.marketCfg.gasUrl);
-            if(cMkt.gasUrl&&(!localHasUrl||cT>lT)){
-              S.marketCfg=cMkt;
-              writeSync(()=>{ try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(cMkt));}catch(_){} });
-              saveSettings({auto:true});
+      let needSettingsFetch=true;
+      const lastTs=_getSbSettingsTs();
+      if(!force&&lastTs&&_sgScore(S)>=2){
+        const {data:metaRow,error:metaErr}=await sbClient.from('settings').select('updated_at').eq('user_id',sbUser.id).maybeSingle();
+        if(!metaErr&&metaRow&&metaRow.updated_at&&String(metaRow.updated_at)===lastTs){
+          needSettingsFetch=false;
+        }
+      }
+      if(needSettingsFetch){
+        const {data:sRow}=await sbClient.from('settings').select('data,updated_at').eq('user_id',sbUser.id).maybeSingle();
+        if(sRow&&sRow.data&&typeof sRow.data==='object'){
+          if(isRO){
+            if(!settingsLooksWiped(sRow.data,S)) sbApplyCloudSettingsToState(sRow.data);
+          }else{
+            const remoteTs=_settingsLatestTs(sRow.data);
+            const localTs=Math.max(_settingsLatestTs(S), new Date(localStorage.getItem('finboo_last_local_update')||0).getTime()||0);
+            if(settingsLooksWiped(S,sRow.data)){
+              sbRestoreWipedFrom(sRow.data);
+            }else if(remoteTs>localTs&&!settingsLooksWiped(sRow.data,S)){
+              settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
+              sbApplyCloudSettingsToState(sRow.data);
+            }
+            if(sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
+              const cMkt=sRow.data.marketCfg;
+              const cT=new Date((sRow.data.settingsUpdatedAt&&sRow.data.settingsUpdatedAt.bank)||0).getTime();
+              const lT=new Date((S.settingsUpdatedAt&&S.settingsUpdatedAt.bank)||0).getTime();
+              const localHasUrl=!!(S.marketCfg&&S.marketCfg.gasUrl);
+              if(cMkt.gasUrl&&(!localHasUrl||cT>lT)){
+                S.marketCfg=cMkt;
+                writeSync(()=>{ try{localStorage.setItem(MKT_CFG_KEY,JSON.stringify(cMkt));}catch(_){} });
+                saveSettings({auto:true});
+              }
             }
           }
+          if(sRow.updated_at) _setSbSettingsTs(sRow.updated_at);
         }
       }
     }catch(e){console.warn('sbSyncDownAll settings error:',e);}
@@ -3997,10 +4016,18 @@ async function sbSyncDownAll(opts){
   }
 }
 
-// タブ復帰時に最新データを自動取得（特に閲覧専用モードで開きっぱなしのタブ対策）
-document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&sbClient&&sbUser&&Date.now()-_sbLastSyncAt>5000){
-    sbSyncDownAll();
+// タブ復帰時にセッションを自動延長＆最新データを自動取得（長時間放置・閲覧専用モード対策）
+document.addEventListener('visibilitychange',async ()=>{
+  if(!document.hidden&&sbClient&&sbUser){
+    try{
+      const {data}=await sbClient.auth.getSession();
+      const exp=data&&data.session&&data.session.expires_at?data.session.expires_at*1000:0;
+      if(!data||!data.session||(exp&&exp-Date.now()<180000)){
+        const ref=await sbClient.auth.refreshSession();
+        if(ref&&ref.data&&ref.data.session) sbUser=ref.data.session.user;
+      }
+    }catch(_){}
+    if(Date.now()-_sbLastSyncAt>5000) sbSyncDownAll();
   }
 });
 
@@ -4047,8 +4074,18 @@ function sbLogout(){
 // 　実際はトークン切れで全書き込みが拒否される、というケースを防ぐため）
 async function sbEnsureFreshSession(){
   if(!sbClient)return false;
-  const {data,error}=await sbClient.auth.getSession();
-  if(error||!data.session){
+  let {data,error}=await sbClient.auth.getSession();
+  const exp=data&&data.session&&data.session.expires_at?data.session.expires_at*1000:0;
+  // セッション切れ・有効期限2分以内の場合は自動でリフレッシュを試行（長時間放置でのセッション切れ防止）
+  if(error||!data.session||(exp&&exp-Date.now()<120000)){
+    try{
+      const ref=await sbClient.auth.refreshSession();
+      if(!ref.error&&ref.data&&ref.data.session){
+        data=ref.data; error=null;
+      }
+    }catch(_){}
+  }
+  if(error||!data||!data.session){
     console.warn('Supabaseセッション切れ:再ログインが必要です');
     sbUser=null; sbRenderStatus(); sbStopRealtime();
     toast('Supabaseのログインが切れました。再ログインしてください','error');
@@ -4116,8 +4153,10 @@ async function sbSaveSettingsSnapshot(){
       return;
     }
   }catch(e){ console.warn('sbSaveSettingsSnapshot guard error:',e); return; }
-  const {error}=await sbClient.from('settings').upsert({user_id:sbUser.id, data:snap});
-  if(error)console.error('sbSaveSettingsSnapshot error:',error);
+  const nowIso=new Date().toISOString();
+  const {data:savedRow,error}=await sbClient.from('settings').upsert({user_id:sbUser.id, data:snap, updated_at:nowIso}).select('updated_at').maybeSingle();
+  if(error) console.error('sbSaveSettingsSnapshot error:',error);
+  else _setSbSettingsTs((savedRow&&savedRow.updated_at)||nowIso);
 }
 
 async function sbLoadAllTransactions(){
@@ -4190,6 +4229,7 @@ function sbStartRealtime(){
           }
           settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
           sbApplyCloudSettingsToState(payload.new.data);
+          if(payload.new.updated_at) _setSbSettingsTs(payload.new.updated_at);
           renderAll();
           if(typeof renderAssets==='function') renderAssets();
           if(typeof renderMarketCard==='function') try{renderMarketCard();}catch(_){}
