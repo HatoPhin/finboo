@@ -3488,7 +3488,7 @@ function migrateSmtbSettings(){
   let flag=null; try{ flag=localStorage.getItem('finboo_smtb_acc_v1'); }catch(e){}
   if(!flag){
     if(!S.bankAccounts.some(a=>a&&a.name===NEWB)){ S.bankAccounts.push({id:'ba_smtb',name:NEWB,balance:null,balanceUpdatedAt:null}); ch=true; }
-    if(!S.bankAccounts.some(a=>a&&a.name===HYB)){ S.bankAccounts.push({id:'ba_sbihybrid',name:HYB,balance:null,balanceUpdatedAt:null}); ch=true; }
+    if(!S.bankAccounts.some(a=>isSmtbHybridAcc(a))){ S.bankAccounts.push({id:'ba_sbihybrid',name:HYB,balance:null,balanceUpdatedAt:null}); ch=true; }
     try{ localStorage.setItem('finboo_smtb_acc_v1','1'); }catch(e){}
   }
   if(ch) saveSettings();
@@ -8538,7 +8538,8 @@ function renderAssets(){
         <button type="button" class="btn btn-ghost" onclick="openLedger('${bankEsc(h.id)}')" style="font-size:10.5px;flex:none;">明細</button>
       </div>`).join('');
 
-      const subHtml=grp.orderedSubs.map(a=>{
+      const subList=grp.hybAccs.length?grp.normalAccs:grp.orderedSubs;
+      const subHtml=subList.map(a=>{
         const dispName = a.group==='smtb' ? `目的別・${a.name}` : (a.id==='ba_smtb' && a.name==='ドコモSMTBネット銀行' ? '代表口座（普通預金）' : a.name);
         return `<div class="bank-grp-sub">
           <div style="flex:1;min-width:0;">
@@ -8569,13 +8570,13 @@ function renderAssets(){
         </div>
         ${hybHtml}
         ${assetBankDebitHtml(grp.normalAccs.find(a=>(S.cardSettings||[]).some(cs=>!isDebitMethod(cs.method)&&cs.bankAccountId===a.id))||grp.normalAccs[0]||grp.smtbAccs[0])}
-        <details class="bank-grp-details">
+        ${subList.length?`<details class="bank-grp-details">
           <summary>
-            <span>口座別の残高を見る（${grp.orderedSubs.length}口座）</span>
+            <span>普通・目的別の残高を見る（${subList.length}口座）</span>
             <span class="bank-grp-chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
           </summary>
           <div class="bank-grp-subs">${subHtml}</div>
-        </details>
+        </details>`:''}
       </div>`;
 
       let inserted=false;
@@ -8615,7 +8616,7 @@ function renderAssets(){
   if(sl) sl.innerHTML=brs.length?brs.map(b=>{
     const hs=b.holdings||[];
     const isSbi=/SBI証券/.test(b.name||'');
-    const hy=isSbi?(S.bankAccounts||[]).find(a=>a.id==='ba_sbihybrid'||a.name==='SBIハイブリッド預金'):null;
+    const hy=isSbi?getSbiHybridAccount():null;
     const usdAmt=brokerUsdCashAmt(b);
     const spList=(S.brokerSellPending||[]).filter(p=>p&&p.brokerId===b.id);
     const spJpy=brokerSellPendingJpy(b.id);
@@ -9689,10 +9690,10 @@ function renderBrokerSpot(){
       const gFmt=r.currency==='USD'?bankUsd(Math.abs(g)):bankYen(Math.abs(g));
       rgTxt=` <span style="font-weight:700;color:${g>=0?'var(--green)':'var(--red)'};">[実現損益 ${g>=0?'+':'−'}${gFmt}]</span>`;
     }
-    return `<div>${bankEsc(r.date)}　[${sideTxt}] ${bankEsc(r.label)}　${amtTxt}${fxTxt}（${bankEsc(BK_PAY[r.pay]||'')}）${rgTxt}</div>`;
+    return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;padding:2px 0;"><span>${bankEsc(r.date)}　[${sideTxt}] ${bankEsc(r.label)}　${amtTxt}${fxTxt}（${bankEsc(BK_PAY[r.pay]||'')}）${rgTxt}</span><button type="button" onclick="removeBrokerSpot('${bankEsc(r.id)}')" style="background:none;border:none;color:var(--text3);font-size:10.5px;cursor:pointer;flex:none;">取消</button></div>`;
   }).join('');
   el.innerHTML=`<div style="border-top:1px solid var(--border);padding-top:10px;"><div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">🛒 スポット売買を記録（購入・売却）</div>
-    <div style="font-size:10px;color:var(--text3);line-height:1.6;margin-bottom:6px;">評価通貨（USD/JPY）と決済通貨（円貨＝SBIハイブリッド預金／外貨＝米ドル預り金）を分けて記録できます。売却時は一部売却・全額売却に対応し、評価額・元本・実現損益を自動更新します。記録の取り消しはできません。</div>
+    <div style="font-size:10px;color:var(--text3);line-height:1.6;margin-bottom:6px;">評価通貨（USD/JPY）と決済通貨（円貨＝SBIハイブリッド預金／外貨＝米ドル預り金）を分けて記録できます。売却時は一部売却・全額売却に対応し、評価額・元本・実現損益を自動更新します。履歴の「取消」から元に戻せます。</div>
     ${rgBadge}
     ${hs.length?`<div style="display:flex;flex-direction:column;gap:6px;">
       <input type="hidden" id="sp-side" value="buy">
@@ -9815,7 +9816,8 @@ function onBrokerSpotHoldingChange(){
       if(k==='jpy_hybrid') label+=`（残高: ${hy&&hy.balance!=null?bankYen(hy.balance):'未入力'}）`;
       return `<option value="${k}">${bankEsc(label)}</option>`;
     }).join('');
-    payEl.value=keys.includes(prevPay)?prevPay:(isUsd?'usd_cash':(hy?'jpy_hybrid':'cash'));
+    const preferHybridUsd=(!isSell&&isUsd&&!(usdAmt>0)&&hy&&hy.balance!=null&&hy.balance>0);
+    payEl.value=keys.includes(prevPay)?prevPay:(isUsd?(preferHybridUsd?'jpy_hybrid':'usd_cash'):(hy?'jpy_hybrid':'cash'));
   }
   const rateEl=document.getElementById('sp-rate');
   if(rateEl&&!rateEl.value) rateEl.value=getUsdJpyRate().toFixed(2);
@@ -9896,8 +9898,28 @@ function saveBrokerSpot(){
     settleAmt=amt;
   }
 
+  // 購入時の残高確認（残高不足・未入力のときは確認ダイアログを表示）
+  if(!isSell){
+    if(pay==='jpy_hybrid'){
+      const hyChk=getSbiHybridAccount();
+      if(!hyChk||hyChk.balance==null){
+        if(!confirm('SBIハイブリッド預金の残高が未入力のため、口座残高からは差し引かれません。このまま記録しますか？')) return;
+      }else if(hyChk.balance<settleAmt){
+        if(!confirm(`${hyChk.name}の残高（${bankYen(hyChk.balance)}）が決済額（${bankYen(settleAmt)}）を下回っています。このまま続けますか？`)) return;
+      }
+    }else if(pay==='usd_cash'){
+      const usdChk=brokerUsdCashAmt(b);
+      if(usdChk==null){
+        if(!confirm('米ドル預り金の残高が未入力のため、預り金からは差し引かれません。このまま記録しますか？')) return;
+      }else if(usdChk<settleAmt){
+        if(!confirm(`米ドル預り金の残高（${bankUsd(usdChk)}）が購入額（${bankUsd(settleAmt)}）を下回っています。このまま続けますか？`)) return;
+      }
+    }
+  }
+
   const now=new Date().toISOString();
   const prevVal=h.value||0;
+  const prevPrincipal=h.principal!=null?h.principal:null;
   const sellMode=isSell?((document.getElementById('sp-sell-mode')||{}).value||'partial'):undefined;
   let realizedGain=null, realizedGainJpy=null;
   if(isSell){
@@ -9923,6 +9945,8 @@ function saveBrokerSpot(){
   }
   h.updatedAt=now;
 
+  const spotId='sp_'+uid();
+  let bankTxId=null, sellPendingId=null, hybridId=null, usdDelta=0;
   let settleMsg='';
   const nowDt=new Date();
   const todayStr=`${nowDt.getFullYear()}/${String(nowDt.getMonth()+1).padStart(2,'0')}/${String(nowDt.getDate()).padStart(2,'0')}`;
@@ -9930,9 +9954,11 @@ function saveBrokerSpot(){
   const reflectDate=(isSell&&isUsd)?calcUsSellReflectDate(sellDateUse):null;
   const deferUsSell=!!(isSell&&isUsd&&(pay==='usd_cash'||pay==='jpy_hybrid')&&reflectDate&&todayStr<reflectDate);
   if(deferUsSell){
+    sellPendingId='bsp_'+uid();
     S.brokerSellPending=S.brokerSellPending||[];
     S.brokerSellPending.push({
-      id:'bsp_'+uid(),
+      id:sellPendingId,
+      spotId,
       brokerId:bid,
       label:h.name||bkHoldLabel(h),
       sellDate:sellDateUse,
@@ -9946,10 +9972,12 @@ function saveBrokerSpot(){
   }else if(pay==='usd_cash'){
     const usdAmt=brokerUsdCashAmt(b);
     if(usdAmt!=null){
-      b.usdCash.amount=roundUsd(usdAmt+(isSell?settleAmt:-settleAmt));
+      usdDelta=isSell?settleAmt:-settleAmt;
+      b.usdCash.amount=roundUsd(usdAmt+usdDelta);
       b.usdCash.updatedAt=now;
       settleMsg=`（米ドル預り金 残高 ${bankUsd(b.usdCash.amount)}）`;
     }else if(isSell){
+      usdDelta=settleAmt;
       b.usdCash={amount:roundUsd(settleAmt),updatedAt:now};
       settleMsg=`（米ドル預り金 残高 ${bankUsd(b.usdCash.amount)}）`;
     }else{
@@ -9961,16 +9989,19 @@ function saveBrokerSpot(){
       const delta=isSell?settleAmt:-settleAmt;
       hy.balance+=delta;
       hy.balanceUpdatedAt=now;
+      hybridId=hy.id;
+      bankTxId='btx_'+uid();
       S.bankTx=S.bankTx||[];
       S.bankTx.push({
-        id:'btx_'+uid(),
+        id:bankTxId,
         accountId:hy.id,
         date:sellDateUse,
         kind:isSell?'in':'out',
         delta,
-        memo:(h.name||bkHoldLabel(h))+(isSell?' 売却（円貨決済）':' 購入（円貨決済）')+(fxRate?` @${fxRate.toFixed(2)}円`:'')
+        memo:(h.name||bkHoldLabel(h))+(isSell?' 売却（円貨決済）':' 購入（円貨決済）')+(fxRate?` @${fxRate.toFixed(2)}円`:''),
+        spotId
       });
-      settleMsg=`（SBIハイブリッド預金 残高 ${bankYen(hy.balance)}）`;
+      settleMsg=`（${hy.name} 残高 ${bankYen(hy.balance)}）`;
     }else{
       settleMsg='（SBIハイブリッド預金の残高が未入力のため未反映）';
     }
@@ -9979,7 +10010,7 @@ function saveBrokerSpot(){
   syncBrokerValue(b);
   S.brokerSpots=S.brokerSpots||[];
   S.brokerSpots.push({
-    id:'sp_'+uid(),
+    id:spotId,
     date:dateStr,
     side,
     sellMode,
@@ -9994,12 +10025,66 @@ function saveBrokerSpot(){
     fxRate:fxRate||undefined,
     realizedGain:realizedGain!=null?realizedGain:undefined,
     realizedGainJpy:realizedGainJpy!=null?realizedGainJpy:undefined,
-    txId:txId||undefined
+    txId:txId||undefined,
+    prevVal,
+    prevPrincipal,
+    bankTxId:bankTxId||undefined,
+    hybridId:hybridId||undefined,
+    sellPendingId:sellPendingId||undefined,
+    usdDelta:usdDelta||undefined
   });
   if(txId){ S.brokerAutoLog=S.brokerAutoLog||{}; S.brokerAutoLog['spot_'+txId]=true; }
   bankTouch(); renderBrokerSpot();
   const rgToast=(isSell&&realizedGain!=null)?`（実現損益 ${realizedGain>=0?'+':'−'}${isUsd?bankUsd(Math.abs(realizedGain)):bankYen(Math.abs(realizedGain))}）`:'';
   toast((isSell?(sellMode==='full'?'全額売却':'一部売却'):'スポット購入')+'を記録しました'+rgToast+settleMsg,'success');
+}
+function removeBrokerSpot(id){
+  const r=(S.brokerSpots||[]).find(x=>x&&x.id===id); if(!r) return;
+  const sideTxt=r.side==='sell'?'売却':'購入';
+  if(!confirm(`この${sideTxt}記録（${r.date} ${r.label}）を取り消しますか？\n保有評価額・元本および連動した口座残高・預り金を元に戻します。`)) return;
+  const now=new Date().toISOString();
+  const b=(S.brokerAccounts||[]).find(x=>x.id===r.brokerId);
+  const h=b&&(b.holdings||[]).find(x=>x.id===r.holdingId);
+  const isUsd=(r.currency==='USD')||(h&&isUsdHolding(h));
+  if(h){
+    if(r.prevVal!=null){
+      h.value=r.prevVal;
+      if(r.prevPrincipal!==undefined) h.principal=r.prevPrincipal;
+    }else{
+      const delta=r.side==='sell'?(r.amount||0):-(r.amount||0);
+      h.value=isUsd?Math.max(0,roundUsd((h.value||0)+delta)):Math.max(0,(h.value||0)+delta);
+      if(h.principal!=null&&r.side!=='sell'){
+        h.principal=isUsd?Math.max(0,roundUsd(h.principal-(r.amount||0))):Math.max(0,h.principal-(r.amount||0));
+      }
+    }
+    h.updatedAt=now;
+  }
+  // 連動した銀行明細（SBIハイブリッド預金）を戻す
+  const btxs=(S.bankTx||[]).filter(t=>(r.bankTxId&&t.id===r.bankTxId)||t.spotId===id);
+  if(btxs.length){
+    btxs.forEach(t=>{
+      const acc=(S.bankAccounts||[]).find(a=>a.id===t.accountId);
+      if(acc&&acc.balance!=null){ acc.balance-=t.delta; acc.balanceUpdatedAt=now; }
+    });
+    const rmIds=new Set(btxs.map(t=>t.id));
+    S.bankTx=(S.bankTx||[]).filter(t=>!rmIds.has(t.id));
+  }
+  // 連動した受渡待ち預り金を削除
+  if(r.sellPendingId||(S.brokerSellPending||[]).some(p=>p&&p.spotId===id)){
+    S.brokerSellPending=(S.brokerSellPending||[]).filter(p=>!(p&&(p.id===r.sellPendingId||p.spotId===id)));
+  }
+  // 連動した米ドル預り金を戻す
+  if(b&&r.usdDelta){
+    const cur=brokerUsdCashAmt(b);
+    if(cur!=null){
+      b.usdCash={amount:Math.max(0,roundUsd(cur-r.usdDelta)),updatedAt:now};
+    }
+  }
+  if(b) syncBrokerValue(b);
+  if(r.txId&&S.brokerAutoLog) delete S.brokerAutoLog['spot_'+r.txId];
+  S.brokerSpots=(S.brokerSpots||[]).filter(x=>x&&x.id!==id);
+  bankTouch(); renderBrokerSpot();
+  toast('スポット売買の記録を取り消しました','success');
 }
 function removeBrokerRule(id){
   if(!confirm('この積立ルールを削除しますか？（加算済みの金額は戻りません）')) return;
@@ -14674,7 +14759,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     'openAddModal','openEditModal','openBalanceModal','openBankModal','openBrokerModal','openBudgetModal','openCardSettingModal','openDupCheckModal','openFixedCostModal','openMarketModal','openRpayCashModal','openTransferModal',
     'deleteTx','bulkDeleteTx','toggleRecovered','deleteSelectedDups','resolveDup','parseCsvAndApply','parseTotalCsv','doSync',
     'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addPurposeAccount','toggleBankExcludeFromAssets','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog','quickUpdateBankBalance','updateBankBalance','toggleBankEdit',
-    'saveBrokerRule','saveBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
+    'saveBrokerRule','saveBrokerSpot','removeBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
     'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay','openRakutenMobileModal','saveRakutenMobileModal',
     'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbUpsertTransactionsBatch','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData',
@@ -15363,8 +15448,8 @@ function swapTransferAccounts(){
   if(!f||!t) return;
   const tmp=f.value; f.value=t.value; t.value=tmp;
 }
-// 振替明細を個別削除しても対の明細ごと戻す
-(function(){ const _o=removeLedgerTx; removeLedgerTx=function(id){ const x=(S.bankTx||[]).find(e=>e.id===id); if(x&&x.transferId) return removeTransfer(x.transferId); if(x&&x.fxId) return removeFxTrade(x.fxId); return _o(id); }; })();
+// 振替・為替・スポット売買明細を個別削除しても対の明細・残高ごと戻す
+(function(){ const _o=removeLedgerTx; removeLedgerTx=function(id){ const x=(S.bankTx||[]).find(e=>e.id===id); if(x&&x.transferId) return removeTransfer(x.transferId); if(x&&x.fxId) return removeFxTrade(x.fxId); if(x&&x.spotId) return removeBrokerSpot(x.spotId); return _o(id); }; })();
 
 // ── 定額自動入金・出金・振替 ──
 function openBankAutoModal(){
@@ -15554,11 +15639,15 @@ function renderFxPanel(){
     <button type="button" class="btn btn-primary" onclick="saveFxTrade()">為替取引を記録</button>
     ${hist?`<div style="margin-top:4px;">${hist}</div>`:''}</div>`;
 }
+let _fxLastSrc='jpy';
 function fxCalc(src){
   const g=id=>document.getElementById(id), r=parseFloat(g('fx-rate').value);
+  if(src==='jpy'||src==='usd') _fxLastSrc=src;
   if(!(r>0)) return;
-  if(src==='usd'){ const u=parseFloat(g('fx-usd').value); if(u>=0) g('fx-jpy').value=Math.round(u*r); }
-  else { const j=parseFloat(g('fx-jpy').value); if(j>=0) g('fx-usd').value=roundUsd(j/r); }
+  const dir=(g('fx-dir')||{}).value||'jpy2usd';
+  const useSrc=(src==='jpy'||src==='usd')?src:(src==='rate'?_fxLastSrc:(dir==='usd2jpy'?'usd':'jpy'));
+  if(useSrc==='usd'){ const u=parseFloat(g('fx-usd').value); if(isFinite(u)&&u>=0) g('fx-jpy').value=Math.round(u*r); }
+  else { const j=parseFloat(g('fx-jpy').value); if(isFinite(j)&&j>=0) g('fx-usd').value=roundUsd(j/r); }
 }
 function saveFxTrade(){
   const g=id=>document.getElementById(id);
@@ -15569,8 +15658,8 @@ function saveFxTrade(){
   if(!dv||!(rate>0)||!(jpy>0)||!(usd>0)){ toast('日付・レート・金額を入力してください','error'); return; }
   if(hy.balance==null){ toast('先にSBIハイブリッド預金の残高を入力してください','error'); return; }
   const cur=brokerUsdCashAmt(b)||0;
-  if(dir==='jpy2usd'&&hy.balance<jpy&&!confirm('円の残高が不足しています。続けますか？')) return;
-  if(dir==='usd2jpy'&&cur<usd&&!confirm('米ドル預り金が不足しています。続けますか？')) return;
+  if(dir==='jpy2usd'&&hy.balance<jpy&&!confirm(`${hy.name}の残高（${bankYen(hy.balance)}）が不足しています。続けますか？`)) return;
+  if(dir==='usd2jpy'&&cur<usd&&!confirm(`米ドル預り金（${bankUsd(cur)}）が不足しています。続けますか？`)) return;
   const id='fx_'+uid(), now=new Date().toISOString(), buy=dir==='jpy2usd';
   S.bankTx=S.bankTx||[];
   S.bankTx.push({id:'btx_'+uid(),accountId:hy.id,date:dv.replace(/-/g,'/'),kind:buy?'out':'in',delta:buy?-jpy:jpy,memo:'為替取引 '+(buy?'円→米ドル ':'米ドル→円 ')+bankUsd(usd)+' @'+rate.toFixed(2),fxId:id});
@@ -15578,18 +15667,20 @@ function saveFxTrade(){
   b.usdCash={amount:roundUsd(cur+(buy?usd:-usd)),updatedAt:now};
   S.fxTrades=S.fxTrades||[];
   S.fxTrades.push({id,date:dv.replace(/-/g,'/'),dir,jpy,usd,rate,brokerId:b.id,hybridId:hy.id});
-  syncBrokerValue(b); bankTouch(); toast('為替取引を記録しました','success');
+  syncBrokerValue(b); bankTouch(); renderBrokerSpot();
+  toast('為替取引を記録しました','success');
 }
 function removeFxTrade(id){
   const r=(S.fxTrades||[]).find(x=>x.id===id); if(!r) return;
   if(!confirm('この為替取引を取り消しますか？円・米ドル両方の残高が元に戻ります。')) return;
   const now=new Date().toISOString(), buy=r.dir==='jpy2usd';
-  const hy=(S.bankAccounts||[]).find(a=>a.id===r.hybridId), b=(S.brokerAccounts||[]).find(x=>x.id===r.brokerId);
+  const hy=(S.bankAccounts||[]).find(a=>a.id===r.hybridId)||getSbiHybridAccount(), b=(S.brokerAccounts||[]).find(x=>x.id===r.brokerId);
   if(hy&&hy.balance!=null){ hy.balance+=buy?r.jpy:-r.jpy; hy.balanceUpdatedAt=now; }
   if(b){ b.usdCash={amount:roundUsd((brokerUsdCashAmt(b)||0)+(buy?-r.usd:r.usd)),updatedAt:now}; syncBrokerValue(b); }
   S.bankTx=(S.bankTx||[]).filter(t=>t.fxId!==id);
   S.fxTrades=S.fxTrades.filter(x=>x.id!==id);
-  bankTouch();
+  bankTouch(); renderBrokerSpot();
+  toast('為替取引を取り消しました','success');
 }
 (function(){ const _o=renderBrokerSpot; renderBrokerSpot=function(){ _o.apply(this,arguments); try{ renderFxPanel(); }catch(e){ console.error(e); } }; })();
 </script>
