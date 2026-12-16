@@ -6181,11 +6181,7 @@ function saveSettings(opts){
     localStorage.setItem(SETTINGS_KEY,JSON.stringify(cfg));
     // 起動時・月切替などの自動処理(opts.auto)では更新時刻を進めない（古い端末の設定が「新しい」と誤判定されるのを防ぐ）
     if(!(opts&&opts.auto)) localStorage.setItem('finboo_last_local_update', S._savedAt);
-    // Drive連携中は自動アップロード（debound: 1秒後。タブを閉じる際はpagehideで即時フラッシュ）
-    if(typeof gdriveToken!=='undefined'&&gdriveToken){
-      clearTimeout(saveSettings._driveTimer);
-      saveSettings._driveTimer=setTimeout(()=>gdriveUpload(),1000);
-    }
+    // Supabase一本化のため、Google Driveへの自動アップロードは停止（手動同期のみ許可）
     // Supabaseログイン中は設定スナップショットも自動同期（debounce: 1秒後。自動処理(opts.auto)のみでは空打ちしない）
     if(sbUser&&!(opts&&opts.auto)){
       clearTimeout(saveSettings._sbTimer);
@@ -6212,11 +6208,6 @@ function saveTx(opts){
 function save(){
   saveSettings();
   saveTx();
-  // Drive連携中は自動アップロード（デバウンス: 1秒後。タブを閉じる際はpagehideで即時フラッシュ）
-  if(gdriveToken){
-    clearTimeout(save._driveTimer);
-    save._driveTimer=setTimeout(()=>gdriveUpload(),1000);
-  }
 }
 
 function loadTx(y,m){
@@ -12477,30 +12468,15 @@ function stableStringify(v){
 let gdriveInitDone=false;
 let gdrivePendingUpload=false;
 async function gdriveInit(){
-  const saved = localStorage.getItem('finboo_gdrive_token');
-  const savedId = localStorage.getItem('finboo_gdrive_fileid');
-  const savedName = localStorage.getItem('finboo_gdrive_username');
+  // Supabase一本化のため、起動時のGoogle Drive自動ログイン復元・自動ダウンロードを停止
+  // （古いDriveデータとの競合による設定巻き戻り、および1時間ごとの期限切れエラーを防ぐため）
+  gdriveToken=null;
+  gdriveInitDone=true;
+  gdrivePendingUpload=false;
   try{
-    if(saved){
-      gdriveToken=saved; gdriveFileId=savedId||null; gdriveUserName=savedName||'';
-      updateGdriveUI(true);
-      // 起動時に自動でDriveから最新データを取得
-      try{
-        await gdriveDownload();
-      }catch(e){
-        // トークン期限切れなどの場合は連携解除
-        console.warn('Drive自動同期失敗:', e.message);
-        if(e.message&&(e.message.includes('401')||e.message.includes('403'))){
-          updateGdriveUI(false);
-          toast('Drive連携の有効期限が切れました。再度ログインしてください。','error');
-        }
-      }
-    }
-  }finally{
-    gdriveInitDone=true;
-    // 起動中に保留された保存があれば、マージ済みの内容で改めてアップロード
-    if(gdrivePendingUpload && gdriveToken){ gdrivePendingUpload=false; gdriveUpload(); }
-  }
+    localStorage.removeItem('finboo_gdrive_token');
+  }catch(_){}
+  updateGdriveUI(false);
 }
 
 function updateGdriveUI(loggedIn){
