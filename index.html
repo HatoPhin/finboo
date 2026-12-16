@@ -2114,7 +2114,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 
     <!-- Supabase クラウド同期 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">☁️ クラウド同期（Supabase）</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> クラウド同期（Supabase）</div>
       <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">Googleアカウントでログインすると、複数端末間で取引・設定・資産データをリアルタイムに自動同期します。</div>
       <div id="sb-status" style="font-size:11px;color:var(--text2);margin-bottom:10px;padding:8px 10px;background:var(--card2);border:1px solid var(--border);border-radius:8px;">未ログイン</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -2123,6 +2123,24 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <button id="sb-import-btn" onclick="sbImportCurrentData()" class="btn" style="font-size:11px;display:none;">今のデータをSupabaseへインポート</button>
         <button id="sb-restore-backup-btn" onclick="restoreSettingsBackup()" class="btn btn-ghost" style="font-size:11px;">直前の退避バックアップから設定を復元</button>
       </div>
+    </div>
+
+    <!-- 定期バックアップ・復元 -->
+    <div style="border-top:1px solid var(--border);padding-top:20px;">
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"><svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> 定期バックアップ・復元</div>
+      <div style="font-size:10px;color:var(--text3);margin-bottom:10px;line-height:1.6;">
+        毎日 04:00（日本時間）にSupabaseへ自動バックアップされます（毎日分は直近14日・日曜フル版は直近4週を自動保持）。手元のJSONファイルへの保存・復元もできます。
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button id="sb-backup-now-btn" type="button" onclick="sbCreateManualBackup()" class="btn btn-primary" style="font-size:11px;display:none;">今すぐクラウドにバックアップ</button>
+        <button id="sb-backup-refresh-btn" type="button" onclick="sbLoadBackupsList()" class="btn btn-ghost" style="font-size:11px;display:none;">履歴を更新</button>
+        <button type="button" onclick="exportFullBackupJson()" class="btn btn-ghost" style="font-size:11px;">JSONファイルに保存</button>
+        <label class="btn btn-ghost" style="font-size:11px;cursor:pointer;display:inline-flex;align-items:center;">
+          JSONから復元
+          <input type="file" accept=".json,application/json" style="display:none;" onchange="importFullBackupJson(this)">
+        </label>
+      </div>
+      <div id="sb-backups-list" style="display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--text3);">ログインするとクラウド上のバックアップ履歴が表示されます</div>
     </div>
 
     <!-- JCBカードW 優待店・入会キャンペーン設定 -->
@@ -3875,6 +3893,55 @@ function sbApplyCloudSettingsToState(remoteData){
   });
 }
 
+const SB_PENDING_DELETES_KEY='finboo_sb_pending_deletes';
+function _getPendingDeletes(){
+  try{ const a=JSON.parse(localStorage.getItem(SB_PENDING_DELETES_KEY)||'[]'); return Array.isArray(a)?a.filter(Boolean):[]; }catch(_){ return []; }
+}
+function _setPendingDeletes(arr){
+  const writeSync=window._finbooSyncDownWrite||function(fn){return fn();};
+  writeSync(()=>{ try{ localStorage.setItem(SB_PENDING_DELETES_KEY, JSON.stringify([...new Set((arr||[]).filter(Boolean))])); }catch(_){} });
+}
+function _addPendingDelete(id){
+  if(!id) return;
+  const arr=_getPendingDeletes();
+  if(!arr.includes(id)){ arr.push(id); _setPendingDeletes(arr); }
+}
+function _removePendingDelete(id){
+  if(!id) return;
+  const arr=_getPendingDeletes().filter(x=>x!==id);
+  _setPendingDeletes(arr);
+}
+async function sbFlushPendingDeletes(){
+  if(!sbClient||!sbUser) return true;
+  if(window.finbooRO&&window.finbooRO()) return true;
+  const list=_getPendingDeletes();
+  if(!list.length) return true;
+  if(!(await sbEnsureFreshSession())) return false;
+  let allOk=true;
+  for(const id of list){
+    try{
+      const {error:delErr}=await sbClient.from('transactions').delete().eq('id',id).eq('user_id',sbUser.id);
+      const {error:tombErr}=await sbClient.from('deleted_transactions').upsert({id, user_id:sbUser.id});
+      if(!delErr&&!tombErr) _removePendingDelete(id);
+      else{ allOk=false; console.warn('sbFlushPendingDeletes failed:',id,delErr||tombErr); }
+    }catch(e){ allOk=false; console.warn('sbFlushPendingDeletes exception:',id,e); }
+  }
+  return allOk;
+}
+async function sbLoadAllDeletedIds(){
+  if(!sbClient||!sbUser) return {rows:[], ok:false};
+  const all=[];
+  const pageSize=1000;
+  for(let from=0; from<20000; from+=pageSize){
+    const {data,error}=await sbClient.from('deleted_transactions').select('id,deleted_at').eq('user_id',sbUser.id).order('deleted_at',{ascending:false}).range(from, from+pageSize-1);
+    if(error){ console.error('sbLoadAllDeletedIds error:',error); return {rows:all, ok:false}; }
+    if(!data||!data.length) break;
+    all.push(...data);
+    if(data.length<pageSize) break;
+  }
+  return {rows:all, ok:true};
+}
+
 // ログイン直後・復帰時・手動更新時にSupabase上の最新データをローカルへ取り込む
 async function sbSyncDownAll(opts){
   if(!sbClient||!sbUser)return false;
@@ -3884,14 +3951,23 @@ async function sbSyncDownAll(opts){
   _sbSyncDownRunning=true;
   const isRO=!!(window.finbooRO&&window.finbooRO());
   try{
-    const [rows, delRes] = await Promise.all([
-      sbLoadAllTransactions(),
-      sbClient.from('deleted_transactions').select('id').eq('user_id',sbUser.id).then(r=>r).catch(()=>({data:[]}))
+    if(!(await sbEnsureFreshSession())) return false;
+    if(!isRO) await sbFlushPendingDeletes();
+    const [txRes, delRes] = await Promise.all([
+      sbLoadAllTransactionsWithStatus(),
+      sbLoadAllDeletedIds()
     ]);
-    const sbDeletedSet=new Set(getDeletedIds().map(d=>d.id));
-    if(delRes&&Array.isArray(delRes.data)){
-      delRes.data.forEach(d=>{ if(d&&d.id) sbDeletedSet.add(d.id); });
+    const rows=txRes.rows||[];
+    const cloudReadOk=!!(txRes.ok&&delRes.ok);
+    const localDel=getDeletedIds();
+    const cloudDel=(delRes.rows||[]).filter(d=>d&&d.id).map(d=>({id:d.id, deletedAt:d.deleted_at||new Date().toISOString()}));
+    const mergedDel=mergeDeletedIds(localDel, cloudDel);
+    const writeSync=window._finbooSyncDownWrite||function(fn){return fn();};
+    if(cloudDel.length>0){
+      writeSync(()=>{ try{ localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(mergedDel)); }catch(_){} });
     }
+    const sbDeletedSet=new Set(mergedDel.map(d=>d.id));
+    _getPendingDeletes().forEach(id=>sbDeletedSet.add(id));
     const byMonth={};
     rows.forEach(r=>{
       const t=r.extra||{};
@@ -3902,18 +3978,19 @@ async function sbSyncDownAll(opts){
       const key=txKey_monthly(parseInt(y),parseInt(m));
       (byMonth[key]=byMonth[key]||[]).push(t);
     });
-    const writeSync=window._finbooSyncDownWrite||function(fn){return fn();};
     if(isRO){
-      // 閲覧専用モードではクラウドを正本として全月のキャッシュを最新化（削除済み・古いキャッシュも確実に反映）
-      const allKeys=new Set(Object.keys(byMonth));
-      for(let i=0;i<localStorage.length;i++){
-        const k=localStorage.key(i);
-        if(k&&k.startsWith('finboo_tx_')) allKeys.add(k);
+      if(cloudReadOk){
+        // 閲覧専用モードではクラウドを正本として全月のキャッシュを最新化（削除済み・古いキャッシュも確実に反映）
+        const allKeys=new Set(Object.keys(byMonth));
+        for(let i=0;i<localStorage.length;i++){
+          const k=localStorage.key(i);
+          if(k&&k.startsWith('finboo_tx_')) allKeys.add(k);
+        }
+        allKeys.forEach(key=>{
+          const arr=byMonth[key]||[];
+          writeSync(()=>localStorage.setItem(key,JSON.stringify(arr)));
+        });
       }
-      allKeys.forEach(key=>{
-        const arr=byMonth[key]||[];
-        writeSync(()=>localStorage.setItem(key,JSON.stringify(arr)));
-      });
     }else{
       const cloudMap=new Map();
       rows.forEach(r=>{ const t=r.extra||{}; if(t.id) cloudMap.set(t.id, t); });
@@ -3935,15 +4012,17 @@ async function sbSyncDownAll(opts){
           if(!cur||new Date(t.updatedAt||0)>=new Date(cur.updatedAt||0))map.set(t.id,t);
         });
         const merged=Array.from(map.values());
-        // クラウド側に未反映、またはローカル側の方が新しい取引を自動補完アップロード対象に追加
-        merged.forEach(t=>{
-          if(!t||!t.id||sbDeletedSet.has(t.id))return;
-          const ct=cloudMap.get(t.id);
-          if(!ct||new Date(t.updatedAt||0)>new Date(ct.updatedAt||0)) toUpload.push(t);
-        });
+        // クラウド取得が完全に成功した場合のみ、未反映/ローカルの方が新しい取引を補完アップロード
+        if(cloudReadOk){
+          merged.forEach(t=>{
+            if(!t||!t.id||sbDeletedSet.has(t.id))return;
+            const ct=cloudMap.get(t.id);
+            if(!ct||new Date(t.updatedAt||0)>new Date(ct.updatedAt||0)) toUpload.push(t);
+          });
+        }
         writeSync(()=>localStorage.setItem(key,JSON.stringify(merged)));
       });
-      if(toUpload.length>0&&typeof sbUpsertTransactionsBatch==='function'){
+      if(cloudReadOk&&toUpload.length>0&&typeof sbUpsertTransactionsBatch==='function'){
         sbUpsertTransactionsBatch(toUpload).catch(e=>console.warn('sbSyncDownAll backfill error:',e));
       }
     }
@@ -3961,16 +4040,18 @@ async function sbSyncDownAll(opts){
       if(needSettingsFetch){
         const {data:sRow}=await sbClient.from('settings').select('data,updated_at').eq('user_id',sbUser.id).maybeSingle();
         if(sRow&&sRow.data&&typeof sRow.data==='object'){
+          let appliedOrMatched=false;
           if(isRO){
-            if(!settingsLooksWiped(sRow.data,S)) sbApplyCloudSettingsToState(sRow.data);
+            if(!settingsLooksWiped(sRow.data,S)){ sbApplyCloudSettingsToState(sRow.data); appliedOrMatched=true; }
           }else{
-            const remoteTs=_settingsLatestTs(sRow.data);
-            const localTs=Math.max(_settingsLatestTs(S), new Date(localStorage.getItem('finboo_last_local_update')||0).getTime()||0);
+            const remoteTs=Math.max(_settingsLatestTs(sRow.data), sRow.updated_at?new Date(sRow.updated_at).getTime():0);
+            const localTs=_settingsLatestTs(S);
             if(settingsLooksWiped(S,sRow.data)){
-              sbRestoreWipedFrom(sRow.data);
-            }else if(remoteTs>localTs&&!settingsLooksWiped(sRow.data,S)){
+              sbRestoreWipedFrom(sRow.data); appliedOrMatched=true;
+            }else if(remoteTs>=localTs&&!settingsLooksWiped(sRow.data,S)){
               settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
               sbApplyCloudSettingsToState(sRow.data);
+              appliedOrMatched=true;
             }
             if(sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
               const cMkt=sRow.data.marketCfg;
@@ -3984,15 +4065,17 @@ async function sbSyncDownAll(opts){
               }
             }
           }
-          if(sRow.updated_at) _setSbSettingsTs(sRow.updated_at);
+          if(appliedOrMatched&&sRow.updated_at) _setSbSettingsTs(sRow.updated_at);
         }
       }
     }catch(e){console.warn('sbSyncDownAll settings error:',e);}
+    _sbLastSyncAt=Date.now();
+    _sbInitialSyncDone=true;
+    // クラウドの最新設定（fixedCostDeletedIds等）を取り込んだ後にのみ固定費自動生成を実行
+    if(!isRO&&typeof syncFixedCostTransactions==='function') try{ syncFixedCostTransactions(); }catch(_){}
     recalc();renderAll();renderFixedCosts();
     if(typeof renderAssets==='function') try{renderAssets();}catch(_){}
     if(typeof renderMarketCard==='function') try{renderMarketCard();}catch(_){}
-    _sbLastSyncAt=Date.now();
-    _sbInitialSyncDone=true;
     return true;
   }finally{
     _sbSyncDownRunning=false;
@@ -4017,6 +4100,7 @@ document.addEventListener('visibilitychange',async ()=>{
 function sbRenderStatus(){
   if(typeof window._finbooRoUpdateAuth==='function') try{ window._finbooRoUpdateAuth(); }catch(_){}
   const statusEl=$('sb-status'), loginBtn=$('sb-login-btn'), logoutBtn=$('sb-logout-btn'), importBtn=$('sb-import-btn'), aiBtn=$('ai-chat-open-btn');
+  const bkNowBtn=$('sb-backup-now-btn'), bkRefBtn=$('sb-backup-refresh-btn'), bkList=$('sb-backups-list');
   if(!statusEl)return; // まだ同期タブが描画されていない
   if(sbUser){
     statusEl.textContent=`ログイン中: ${sbUser.email||sbUser.id}`;
@@ -4024,12 +4108,18 @@ function sbRenderStatus(){
     if(logoutBtn)logoutBtn.style.display='';
     if(importBtn)importBtn.style.display='';
     if(aiBtn)aiBtn.style.display='flex';
+    if(bkNowBtn)bkNowBtn.style.display='';
+    if(bkRefBtn)bkRefBtn.style.display='';
+    if(typeof sbLoadBackupsList==='function') sbLoadBackupsList();
   }else{
     statusEl.textContent='未ログイン';
     if(loginBtn)loginBtn.style.display='';
     if(logoutBtn)logoutBtn.style.display='none';
     if(importBtn)importBtn.style.display='none';
     if(aiBtn)aiBtn.style.display='none';
+    if(bkNowBtn)bkNowBtn.style.display='none';
+    if(bkRefBtn)bkRefBtn.style.display='none';
+    if(bkList)bkList.textContent='ログインするとクラウド上のバックアップ履歴が表示されます';
   }
 }
 
@@ -4118,10 +4208,18 @@ async function sbUpsertTransactionsBatch(list){
 }
 
 async function sbDeleteTransaction(id){
-  if(!sbClient||!sbUser)return;
-  if(!(await sbEnsureFreshSession()))return false;
-  await sbClient.from('transactions').delete().eq('id',id).eq('user_id',sbUser.id);
-  await sbClient.from('deleted_transactions').upsert({id, user_id:sbUser.id});
+  if(!id) return false;
+  _addPendingDelete(id);
+  if(!sbClient||!sbUser) return false;
+  if(!(await sbEnsureFreshSession())) return false;
+  const {error:delErr}=await sbClient.from('transactions').delete().eq('id',id).eq('user_id',sbUser.id);
+  const {error:tombErr}=await sbClient.from('deleted_transactions').upsert({id, user_id:sbUser.id});
+  if(delErr||tombErr){
+    console.error('sbDeleteTransaction error (次回同期時に自動再送します):', id, delErr||tombErr);
+    return false;
+  }
+  _removePendingDelete(id);
+  return true;
 }
 
 async function sbSaveSettingsSnapshot(opts){
@@ -4171,30 +4269,36 @@ async function sbSaveSettingsSnapshot(opts){
   return !error;
 }
 
-async function sbLoadAllTransactions(){
-  if(!sbClient||!sbUser)return [];
+async function sbLoadAllTransactionsWithStatus(){
+  if(!sbClient||!sbUser)return {rows:[], ok:false};
   const all=[];
   const pageSize=1000;
   for(let from=0; from<20000; from+=pageSize){
     const {data,error}=await sbClient.from('transactions').select('*').eq('user_id',sbUser.id).order('date',{ascending:false}).range(from, from+pageSize-1);
-    if(error){console.error('sbLoadAllTransactions error:',error);break;}
+    if(error){console.error('sbLoadAllTransactions error:',error);return {rows:all, ok:false};}
     if(!data||!data.length) break;
     all.push(...data);
     if(data.length<pageSize) break;
   }
-  return all;
+  return {rows:all, ok:true};
+}
+async function sbLoadAllTransactions(){
+  const res=await sbLoadAllTransactionsWithStatus();
+  return res.rows;
 }
 
 // Realtimeで受信した取引1件をローカル(localStorage/メモリ)に反映して再描画
 function sbApplyRemoteTx(txObj, isDelete, txId){
+  const writeSync=window._finbooSyncDownWrite||function(fn){return fn();};
   if(isDelete){
+    if(txId) writeSync(()=>{ try{ addDeletedId(txId); }catch(_){} });
     for(let i=0;i<localStorage.length;i++){
       const k=localStorage.key(i);
       if(k&&k.startsWith('finboo_tx_')){
         try{
           const arr=JSON.parse(localStorage.getItem(k)||'[]');
           const idx=arr.findIndex(t=>t.id===txId);
-          if(idx>=0){arr.splice(idx,1); (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem(k,JSON.stringify(arr))); break;}
+          if(idx>=0){arr.splice(idx,1); writeSync(()=>localStorage.setItem(k,JSON.stringify(arr))); break;}
         }catch(e){}
       }
     }
@@ -4202,7 +4306,7 @@ function sbApplyRemoteTx(txObj, isDelete, txId){
   }else{
     const t=txObj;
     if(!t||!t.date)return;
-    if(getDeletedIds().some(d=>d.id===t.id))return; // 削除済みidは復活させない
+    if(getDeletedIds().some(d=>d.id===t.id)||_getPendingDeletes().includes(t.id))return; // 削除済みidは復活させない
     const cd=cleanDate(t.date); if(!cd)return;
     const [y,m]=cd.split('/').map(Number);
     const key=txKey_monthly(y,m);
@@ -4210,7 +4314,7 @@ function sbApplyRemoteTx(txObj, isDelete, txId){
     try{arr=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
     const idx=arr.findIndex(x=>x.id===t.id);
     if(idx>=0)arr[idx]=t; else arr.push(t);
-    (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem(key,JSON.stringify(arr)));
+    writeSync(()=>localStorage.setItem(key,JSON.stringify(arr)));
     if(y===S.viewYear&&m===S.viewMonth){
       const midx=S.transactions.findIndex(x=>x.id===t.id);
       if(midx>=0)S.transactions[midx]=t; else S.transactions.push(t);
@@ -4225,8 +4329,14 @@ function sbStartRealtime(){
   sbRealtimeChannel=sbClient.channel('sb-sync-'+sbUser.id)
     .on('postgres_changes',{event:'*',schema:'public',table:'transactions',filter:`user_id=eq.${sbUser.id}`},
       payload=>{
-        if(payload.eventType==='DELETE') sbApplyRemoteTx(null,true,payload.old.id);
-        else sbApplyRemoteTx(payload.new.extra,false);
+        if(payload.eventType==='DELETE') sbApplyRemoteTx(null,true,payload.old&&payload.old.id);
+        else sbApplyRemoteTx(payload.new&&payload.new.extra,false);
+      })
+    .on('postgres_changes',{event:'*',schema:'public',table:'deleted_transactions',filter:`user_id=eq.${sbUser.id}`},
+      payload=>{
+        if(payload.eventType!=='DELETE'&&payload.new&&payload.new.id){
+          sbApplyRemoteTx(null,true,payload.new.id);
+        }
       })
     .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:`user_id=eq.${sbUser.id}`},
       payload=>{
@@ -4254,12 +4364,17 @@ function sbStopRealtime(){
   if(sbRealtimeChannel){sbClient.removeChannel(sbRealtimeChannel); sbRealtimeChannel=null;}
 }
 
-// 今のlocalStorageデータ(直近13ヶ月分の取引＋設定)をSupabaseへ一括インポート（ワンショット、既存データは上書きされない=upsert）
+// 今のlocalStorageデータ(直近13ヶ月分の取引＋設定)をSupabaseへ一括インポート（削除済みIDはスキップ）
 async function sbImportCurrentData(){
   if(!sbClient||!sbUser){toast('先にログインしてください','error');return;}
   if(!confirm('現在のFinbooデータ（設定＋直近の取引）をSupabaseへアップロードします。よろしいですか？'))return;
   const btn=$('sb-import-btn'); if(btn){btn.disabled=true; btn.textContent='インポート中...';}
   try{
+    if(!(await sbEnsureFreshSession())) return;
+    await sbFlushPendingDeletes();
+    const delRes=await sbLoadAllDeletedIds();
+    const delSet=new Set(getDeletedIds().map(d=>d.id));
+    (delRes.rows||[]).forEach(d=>{ if(d&&d.id) delSet.add(d.id); });
     await sbSaveSettingsSnapshot({force:true});
     // 直近13ヶ月分の取引をlocalStorageから収集
     const now=new Date();
@@ -4268,9 +4383,10 @@ async function sbImportCurrentData(){
       const d=new Date(now.getFullYear(), now.getMonth()-i, 1);
       allTx=allTx.concat(loadTx(d.getFullYear(), d.getMonth()+1));
     }
-    let ok=0, ng=0, firstErr=null;
+    let ok=0, ng=0, skipped=0, firstErr=null;
     for(const t of allTx){
       if(!t.id)continue; // 旧レガシー未対応データはスキップ
+      if(delSet.has(t.id)){ skipped++; continue; } // 削除済みIDは復活させない
       const {error}=await sbClient.from('transactions').upsert({
         id:t.id, user_id:sbUser.id, date:t.date, amount:t.amount,
         category_major:t.categoryMajor||null, category_minor:t.categoryMinor||null,
@@ -4281,7 +4397,7 @@ async function sbImportCurrentData(){
       else ok++;
     }
     if(firstErr)console.error('sbImportCurrentData first error:',firstErr);
-    toast(`インポート完了: 取引${ok}件成功${ng>0?`、${ng}件失敗（${firstErr?.message||''}）`:''}`, ng>0?'error':'success');
+    toast(`インポート完了: 取引${ok}件成功${skipped>0?`（削除済${skipped}件スキップ）`:''}${ng>0?`、${ng}件失敗（${firstErr?.message||''}）`:''}`, ng>0?'error':'success');
     const statusEl=$('sb-status');
     if(statusEl&&firstErr){
       statusEl.innerHTML += `<div style="color:var(--red);margin-top:6px;word-break:break-all;">失敗理由: ${firstErr.message||JSON.stringify(firstErr)}${firstErr.code?` (code: ${firstErr.code})`:''}</div>`;
@@ -4291,6 +4407,181 @@ async function sbImportCurrentData(){
     toast('インポート中にエラーが発生しました','error');
   }finally{
     if(btn){btn.disabled=false; btn.textContent='今のデータをSupabaseへインポート';}
+  }
+}
+
+// ==================== 定期バックアップ・復元（Supabase + JSONファイル） ====================
+async function sbLoadBackupsList(){
+  const box=$('sb-backups-list');
+  if(!box) return;
+  if(!sbClient||!sbUser){ box.textContent='ログインするとクラウド上のバックアップ履歴が表示されます'; return; }
+  box.textContent='バックアップ履歴を読み込み中...';
+  try{
+    const {data,error}=await sbClient.from('backups')
+      .select('id,kind,tx_count,includes_logos,created_at')
+      .eq('user_id',sbUser.id)
+      .order('created_at',{ascending:false})
+      .limit(20);
+    if(error){ box.textContent='履歴の読み込みに失敗しました: '+(error.message||''); return; }
+    if(!data||!data.length){ box.textContent='まだクラウドバックアップはありません。「今すぐクラウドにバックアップ」を押すと作成できます。'; return; }
+    const kindLbl={daily:'毎日自動', weekly_full:'週次フル(画像込)', manual:'手動'};
+    box.innerHTML=data.map(b=>{
+      const dt=b.created_at?new Date(b.created_at).toLocaleString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'-';
+      const lbl=kindLbl[b.kind]||b.kind||'自動';
+      const logoTag=b.includes_logos?' · 画像込':'';
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:var(--card2);border:1px solid var(--border);border-radius:8px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:11px;font-weight:700;color:var(--text);">${dt} <span style="font-size:9.5px;font-weight:600;color:var(--primary);margin-left:4px;">[${lbl}${logoTag}]</span></div>
+          <div style="font-size:9.5px;color:var(--text3);">取引 ${Number(b.tx_count||0).toLocaleString()}件</div>
+        </div>
+        <button type="button" onclick="sbRestoreCloudBackup('${b.id}')" class="btn btn-ghost" style="font-size:10px;padding:4px 10px;">この時点へ復元</button>
+      </div>`;
+    }).join('');
+  }catch(e){
+    box.textContent='履歴の読み込み中にエラーが発生しました';
+  }
+}
+
+async function sbCreateManualBackup(){
+  if(!sbClient||!sbUser){ toast('先にログインしてください','error'); return; }
+  if(!(await sbEnsureFreshSession())) return;
+  const btn=$('sb-backup-now-btn');
+  if(btn){ btn.disabled=true; btn.textContent='バックアップ作成中...'; }
+  try{
+    const {error}=await sbClient.rpc('create_manual_backup', {p_include_logos:false});
+    if(error){ console.error('create_manual_backup error:',error); toast('バックアップ作成に失敗しました: '+(error.message||''),'error'); return; }
+    toast('クラウドバックアップを作成しました！','success');
+    await sbLoadBackupsList();
+  }catch(e){
+    console.error('sbCreateManualBackup error:',e);
+    toast('バックアップ作成中にエラーが発生しました','error');
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='今すぐクラウドにバックアップ'; }
+  }
+}
+
+async function _applyFullBackupPayload(payload, label){
+  if(!payload||typeof payload!=='object'){ toast('バックアップデータの形式が不正です','error'); return false; }
+  const txList=Array.isArray(payload.transactions)?payload.transactions:[];
+  const rawSettings=(payload.settings&&typeof payload.settings==='object')?payload.settings:null;
+  // ロゴ未収録の軽量バックアップ復元時は、現在のロゴ画像を保持する
+  if(rawSettings){
+    const mergedSettings=Object.assign({}, rawSettings);
+    ['shopLogos','methodLogos','brandLogos','pointLogos'].forEach(k=>{
+      if(!mergedSettings[k]&&S[k]) mergedSettings[k]=S[k];
+    });
+    mergedSettings._savedAt=new Date().toISOString();
+    settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
+    sbApplyCloudSettingsToState(mergedSettings);
+  }
+  // 月別に振り分けてlocalStorageへ反映
+  const byMonth={};
+  const restoredIds=[];
+  txList.forEach(t=>{
+    if(!t||!t.date) return;
+    if(!t.id) t.id=genId();
+    const cd=cleanDate(t.date); if(!cd) return;
+    const [y,m]=cd.split('/');
+    const key=txKey_monthly(parseInt(y,10), parseInt(m,10));
+    (byMonth[key]=byMonth[key]||[]).push(t);
+    restoredIds.push(t.id);
+  });
+  const writeSync=window._finbooSyncDownWrite||function(fn){return fn();};
+  const allMonthKeys=new Set(Object.keys(byMonth));
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    if(k&&k.startsWith('finboo_tx_')) allMonthKeys.add(k);
+  }
+  allMonthKeys.forEach(key=>{
+    writeSync(()=>localStorage.setItem(key, JSON.stringify(byMonth[key]||[])));
+  });
+  // ローカルの削除履歴から復元対象IDを除外
+  const restoredSet=new Set(restoredIds);
+  const nextDel=getDeletedIds().filter(d=>d&&!restoredSet.has(d.id));
+  writeSync(()=>{ try{ localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(nextDel)); }catch(_){} });
+  S.transactions=loadTx(S.viewYear, S.viewMonth);
+  recalc(); renderAll(); renderFixedCosts();
+  if(typeof renderAssets==='function') try{ renderAssets(); }catch(_){}
+
+  // Supabaseにも反映（復元対象IDをdeleted_transactionsから外してからupsert）
+  if(sbClient&&sbUser&&await sbEnsureFreshSession()){
+    for(let i=0;i<restoredIds.length;i+=200){
+      await sbClient.from('deleted_transactions').delete().eq('user_id',sbUser.id).in('id',restoredIds.slice(i,i+200));
+    }
+    if(txList.length>0) await sbUpsertTransactionsBatch(txList);
+    if(rawSettings) await sbSaveSettingsSnapshot({force:true});
+  }
+  toast(`${label}から復元しました（取引 ${txList.length}件）`,'success');
+  return true;
+}
+
+async function sbRestoreCloudBackup(backupId){
+  if(!sbClient||!sbUser){ toast('先にログインしてください','error'); return; }
+  if(!(await sbEnsureFreshSession())) return;
+  try{
+    const {data,error}=await sbClient.from('backups').select('*').eq('id',backupId).eq('user_id',sbUser.id).maybeSingle();
+    if(error||!data){ toast('バックアップの取得に失敗しました','error'); return; }
+    const dt=data.created_at?new Date(data.created_at).toLocaleString('ja-JP'):'選択時点';
+    if(!confirm(`${dt} のバックアップ（取引 ${data.tx_count||0}件）へ復元します。\n現在のデータに上書き反映されますがよろしいですか？`)) return;
+    await _applyFullBackupPayload({
+      transactions:data.transactions_data||[],
+      settings:data.settings_data||null
+    }, `${dt}のクラウドバックアップ`);
+  }catch(e){
+    console.error('sbRestoreCloudBackup error:',e);
+    toast('復元中にエラーが発生しました','error');
+  }
+}
+
+function exportFullBackupJson(){
+  try{
+    const allTx=[];
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(k&&/^finboo_tx_\d{4}_\d{2}$/.test(k)){
+        try{ const arr=JSON.parse(localStorage.getItem(k)||'[]'); if(Array.isArray(arr)) allTx.push(...arr); }catch(_){}
+      }
+    }
+    const payload={
+      version:1,
+      exportedAt:new Date().toISOString(),
+      txCount:allTx.length,
+      transactions:allTx,
+      settings:(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():S,
+      deletedIds:getDeletedIds()
+    };
+    const blob=new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    const n=new Date();
+    const ymd=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+    a.href=url;
+    a.download=`finboo-backup-${ymd}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+    toast(`バックアップJSONを保存しました（取引 ${allTx.length}件）`,'success');
+  }catch(e){
+    console.error('exportFullBackupJson error:',e);
+    toast('JSONバックアップの作成に失敗しました','error');
+  }
+}
+
+async function importFullBackupJson(inputEl){
+  const file=inputEl&&inputEl.files&&inputEl.files[0];
+  if(!file) return;
+  try{
+    const txt=await file.text();
+    const payload=JSON.parse(txt);
+    const cnt=Array.isArray(payload.transactions)?payload.transactions.length:0;
+    if(!confirm(`「${file.name}」（取引 ${cnt}件）から復元しますか？\n現在のデータに上書き反映されます。`)) return;
+    await _applyFullBackupPayload(payload, file.name);
+  }catch(e){
+    console.error('importFullBackupJson error:',e);
+    toast('JSONファイルの読み込みに失敗しました','error');
+  }finally{
+    if(inputEl) inputEl.value='';
   }
 }
 // ==================== /Supabase 新システム ====================
@@ -5190,6 +5481,8 @@ function firstDOW(y,m){return new Date(y,m-1,1).getDay();}
 // 表示中の月について、未生成の固定費決済を実際の取引として自動登録する
 // （source:'manual'にすることで通常の取引と同様に編集・削除が可能になる）
 function syncFixedCostTransactions(){
+  if(window.finbooRO&&window.finbooRO()) return;
+  if(typeof sbUser!=='undefined'&&sbUser&&typeof _sbInitialSyncDone!=='undefined'&&!_sbInitialSyncDone) return;
   const y=S.viewYear,m=S.viewMonth;
   const today=new Date();
   const todayYM=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;
@@ -6162,7 +6455,6 @@ function saveSettings(opts){
     localStorage.setItem(SETTINGS_KEY,JSON.stringify(cfg));
     // 起動時・月切替などの自動処理(opts.auto)では更新時刻を進めない（古い端末の設定が「新しい」と誤判定されるのを防ぐ）
     if(!(opts&&opts.auto)) localStorage.setItem('finboo_last_local_update', S._savedAt);
-    // Supabase一本化のため、Google Driveへの自動アップロードは停止（手動同期のみ許可）
     // Supabaseログイン中は設定スナップショットも自動同期（debounce: 1秒後。自動処理(opts.auto)のみでは空打ちしない）
     if(sbUser&&!(opts&&opts.auto)){
       clearTimeout(saveSettings._sbTimer);
@@ -6293,7 +6585,9 @@ function load(){
   }catch(e){}
   (S.fixedCostItems||[]).forEach(f=>{ if(f&&f.method==='楽天カード（ポイント払い）') f.method='楽天カード'; });
   S.transactions=loadTx(S.viewYear,S.viewMonth);
-  syncFixedCostTransactions();
+  // Supabaseログイン済み端末では、初回クラウド同期完了後(sbSyncDownAll内)に固定費自動生成を行う（古い設定からの復活防止）
+  const _hasSbAuth=(()=>{ try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i)||''; if(k.startsWith('sb-')&&k.endsWith('-auth-token')) return true; } }catch(_){} return false; })();
+  if(!_hasSbAuth) syncFixedCostTransactions();
   recalc();
 }
 
@@ -14400,7 +14694,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     'saveBrokerRule','saveBrokerSpot','removeBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
     'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay','openRakutenMobileModal','saveRakutenMobileModal',
-    'sbUpsertTransaction','sbUpsertTransactionsBatch','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData',
+    'sbUpsertTransaction','sbUpsertTransactionsBatch','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData','sbCreateManualBackup','sbRestoreCloudBackup','importFullBackupJson',
     'addStorePointRule','toggleStorePointType','removeStorePointRule','addMinorCat','removeMinorCat','addCustomMethod','removeCustomMethod','addChargePair','removeChargePair','addEntry','addBrand','addSmtbRate','removeSmtbRate',
     'addJcbPartnerShop','addJcbPartnerRate','removeJcbPartnerRate','removeJcbPartnerShop','saveJcbCampaign','addCustomShopBrand','removeMethodLogo','removePointLogo','removeShopLogo','removeBrandLogo','removeCat','syncFixedCostTransactions'
   ];
