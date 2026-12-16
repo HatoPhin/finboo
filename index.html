@@ -2122,6 +2122,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <button id="sb-login-btn" onclick="sbLogin()" class="btn btn-primary" style="font-size:11px;">Googleでログイン（新システム）</button>
         <button id="sb-logout-btn" onclick="sbLogout()" class="btn" style="font-size:11px;display:none;">ログアウト</button>
         <button id="sb-import-btn" onclick="sbImportCurrentData()" class="btn" style="font-size:11px;display:none;">今のデータをSupabaseへインポート</button>
+        <button id="sb-restore-backup-btn" onclick="restoreSettingsBackup()" class="btn btn-ghost" style="font-size:11px;">直前の退避バックアップから設定を復元</button>
       </div>
     </div>
 
@@ -3852,7 +3853,7 @@ function sbInit(){
   });
 }
 
-let _sbSyncDownRunning=false, _sbLastSyncAt=0;
+let _sbSyncDownRunning=false, _sbLastSyncAt=0, _sbInitialSyncDone=false;
 const SB_SETTINGS_TS_KEY='finboo_settings_sb_ts';
 function _getSbSettingsTs(){ try{ return localStorage.getItem(SB_SETTINGS_TS_KEY)||''; }catch(_){ return ''; } }
 function _setSbSettingsTs(ts){
@@ -4010,6 +4011,7 @@ async function sbSyncDownAll(opts){
     if(typeof renderAssets==='function') try{renderAssets();}catch(_){}
     if(typeof renderMarketCard==='function') try{renderMarketCard();}catch(_){}
     _sbLastSyncAt=Date.now();
+    _sbInitialSyncDone=true;
     return true;
   }finally{
     _sbSyncDownRunning=false;
@@ -4064,6 +4066,7 @@ function sbLogin(){
 
 function sbLogout(){
   if(!sbClient)return;
+  _sbInitialSyncDone=false;
   sbStopRealtime();
   sbClient.auth.signOut().then(()=>{sbUser=null; sbRenderStatus();});
 }
@@ -4140,23 +4143,51 @@ async function sbDeleteTransaction(id){
   await sbClient.from('deleted_transactions').upsert({id, user_id:sbUser.id});
 }
 
-async function sbSaveSettingsSnapshot(){
+async function sbSaveSettingsSnapshot(opts){
   if(!sbClient||!sbUser)return;
+  const forceOverwrite=!!(opts&&opts.force);
+  // 初回のクラウド読み込みが完了する前に、古い端末の自動処理でクラウドを上書きしない
+  if(!forceOverwrite&&!_sbInitialSyncDone){
+    console.warn('sbSaveSettingsSnapshot: 初回同期完了前のためアップロードを保留しました');
+    return false;
+  }
   if(!(await sbEnsureFreshSession()))return false;
   const snap=(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():S;
-  // 空に近い設定でクラウドの正しい設定を潰さない（保存前にクラウドと照合）
+  // 空に近い設定・またはクラウドより古い未同期状態でクラウドを上書きしない（楽観ロック＋空上書き防止）
   try{
-    const {data:cur}=await sbClient.from('settings').select('data').eq('user_id',sbUser.id).maybeSingle();
-    if(cur&&cur.data&&settingsLooksWiped(snap,cur.data)){
-      console.warn('sbSaveSettingsSnapshot: 設定が空に近いためアップロードを中止し、クラウドから復元します');
-      sbRestoreWipedFrom(cur.data);
-      return;
+    const {data:cur}=await sbClient.from('settings').select('data,updated_at').eq('user_id',sbUser.id).maybeSingle();
+    if(cur&&cur.data){
+      if(!forceOverwrite&&settingsLooksWiped(snap,cur.data)){
+        console.warn('sbSaveSettingsSnapshot: 設定が空に近いためアップロードを中止し、クラウドから復元します');
+        sbRestoreWipedFrom(cur.data);
+        return false;
+      }
+      const lastTs=_getSbSettingsTs();
+      if(!forceOverwrite&&cur.updated_at&&lastTs&&String(cur.updated_at)!==lastTs){
+        console.warn('sbSaveSettingsSnapshot: クラウド側に未取得の新しい更新があるため上書きを中止しました', cur.updated_at, lastTs);
+        settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
+        await sbSyncDownAll({force:true});
+        return false;
+      }
+      // 銀行明細や口座残高がクラウドより大幅に減少・巻き戻りしている場合も自動上書きを防止
+      const curBankTxLen=Array.isArray(cur.data.bankTx)?cur.data.bankTx.length:0;
+      const snapBankTxLen=Array.isArray(snap.bankTx)?snap.bankTx.length:0;
+      if(!forceOverwrite&&curBankTxLen>=5&&snapBankTxLen<=Math.floor(curBankTxLen/3)){
+        console.warn('sbSaveSettingsSnapshot: 銀行明細がクラウドより大幅に少ないため上書きを中止しました', snapBankTxLen, curBankTxLen);
+        settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
+        sbApplyCloudSettingsToState(cur.data);
+        if(cur.updated_at) _setSbSettingsTs(cur.updated_at);
+        renderAll(); if(typeof renderAssets==='function') renderAssets();
+        toast('クラウド側に新しい資産データがあったため自動保護しました','info');
+        return false;
+      }
     }
-  }catch(e){ console.warn('sbSaveSettingsSnapshot guard error:',e); return; }
+  }catch(e){ console.warn('sbSaveSettingsSnapshot guard error:',e); return false; }
   const nowIso=new Date().toISOString();
   const {data:savedRow,error}=await sbClient.from('settings').upsert({user_id:sbUser.id, data:snap, updated_at:nowIso}).select('updated_at').maybeSingle();
   if(error) console.error('sbSaveSettingsSnapshot error:',error);
   else _setSbSettingsTs((savedRow&&savedRow.updated_at)||nowIso);
+  return !error;
 }
 
 async function sbLoadAllTransactions(){
@@ -4248,7 +4279,7 @@ async function sbImportCurrentData(){
   if(!confirm('現在のFinbooデータ（設定＋直近の取引）をSupabaseへアップロードします。よろしいですか？'))return;
   const btn=$('sb-import-btn'); if(btn){btn.disabled=true; btn.textContent='インポート中...';}
   try{
-    await sbSaveSettingsSnapshot();
+    await sbSaveSettingsSnapshot({force:true});
     // 直近13ヶ月分の取引をlocalStorageから収集
     const now=new Date();
     let allTx=[];
@@ -6066,6 +6097,7 @@ function restoreSettingsBackup(){
   if(!confirm('退避済みの設定（'+b.t+'）で現在の設定を置き換えます。よろしいですか？')) return;
   localStorage.setItem(SETTINGS_KEY,b.raw);
   load(); buildSelectors(); renderAll(); saveSettings();
+  if(typeof sbUser!=='undefined'&&sbUser) sbSaveSettingsSnapshot({force:true});
   toast('退避した設定から復元しました','success');
 }
 window.restoreSettingsBackup=restoreSettingsBackup;
@@ -10243,6 +10275,7 @@ window.addEventListener('load',()=>setTimeout(()=>brokerAutoScan(),1500));
 function brokerAutoScan(){
   try{
     if(window.finbooRO&&window.finbooRO()) return;
+    if(typeof sbUser!=='undefined'&&sbUser&&!_sbInitialSyncDone) return;
     S.brokerAutoLog=S.brokerAutoLog||{};
     S.brokerPending=S.brokerPending||[];
     S.brokerSellPending=S.brokerSellPending||[];
@@ -15571,6 +15604,7 @@ function removeBankAutoRule(id){
 function bankAutoScan(){
   try{
     if(window.finbooRO&&window.finbooRO()) return;
+    if(typeof sbUser!=='undefined'&&sbUser&&!_sbInitialSyncDone) return;
     const rules=(S.bankAutoRules||[]).filter(r=>r&&r.enabled!==false&&r.amount>0&&r.startDate);
     if(!rules.length) return;
     S.bankAutoLog=S.bankAutoLog||{};
