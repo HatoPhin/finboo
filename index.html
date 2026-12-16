@@ -8118,23 +8118,27 @@ function renderBankModal(){
   const accs=S.bankAccounts||[];
   const list=document.getElementById('bank-acc-list');
   if(list){
-    list.innerHTML=accs.length?accs.map(a=>`
+    list.innerHTML=accs.length?accs.map(a=>{
+      const isHy=isSmtbHybridAcc(a);
+      return `
       <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span style="font-size:12px;font-weight:700;color:var(--text);">🏦 ${a.group==='smtb'?'ドコモSMTB（目的別・'+bankEsc(a.name)+'）':bankEsc(a.name)}</span>
+          <span style="font-size:12px;font-weight:700;color:var(--text);">🏦 ${a.group==='smtb'?'ドコモSMTB（目的別・'+bankEsc(a.name)+'）':bankEsc(a.name)}${isHy?' <span class="fb-bdg fb-bdg-sm fb-bdg-pt">出金可能額</span>':''}</span>
           <span><button type="button" onclick="openLedger('${bankEsc(a.id)}')" style="background:none;border:none;color:var(--primary);font-size:11px;cursor:pointer;">入出金明細</button>
           <button type="button" onclick="removeBankAccount('${bankEsc(a.id)}')" style="background:none;border:none;color:var(--text3);font-size:11px;cursor:pointer;">削除</button></span>
         </div>
-        <div style="font-size:10px;color:var(--text3);margin:3px 0 6px;">${a.balance==null?'残高は未入力です':'現在の残高 '+bankYen(a.balance)+'　'+(a.balanceUpdatedAt?bankFmtMD(new Date(a.balanceUpdatedAt))+'に更新':'')}</div>
+        <div style="font-size:10px;color:var(--text3);margin:3px 0 6px;">${a.balance==null?'残高は未入力です':(isHy?'現在の出金可能額（円貨買付余力） ':'現在の残高 ')+bankYen(a.balance)+'　'+(a.balanceUpdatedAt?bankFmtMD(new Date(a.balanceUpdatedAt))+'に更新':'')}</div>
         <div style="display:flex;gap:6px;">
-          <input id="bank-bal-${bankEsc(a.id)}" type="number" inputmode="numeric" placeholder="新しい残高" style="flex:1;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card);border:1px solid var(--border);color:var(--text);">
+          <input id="bank-bal-${bankEsc(a.id)}" type="number" inputmode="numeric" placeholder="${isHy?'出金可能額（＝SBI証券の日本円買付余力）':'新しい残高'}" style="flex:1;padding:8px 10px;font-size:12px;border-radius:8px;background:var(--card);border:1px solid var(--border);color:var(--text);">
           <button type="button" class="btn" onclick="updateBankBalance('${bankEsc(a.id)}')" style="font-size:11.5px;">残高を更新</button>
         </div>
+        ${isHy?'<div style="font-size:9.5px;color:var(--primary);margin-top:5px;line-height:1.5;">※銀行アプリの「残高」ではなく「出金可能額（＝SBI証券の日本円買付余力）」を入力してください（受渡前の拘束額の二重計上を防ぐため）。国内株・NISA・米国株（円貨）すべて共通の財布です。</div>':''}
         <label style="display:inline-flex;align-items:center;gap:7px;margin-top:7px;font-size:10.5px;color:var(--text2);cursor:pointer;">
           <input type="checkbox" class="sw" ${a.excludeFromAssets?'checked':''} onchange="toggleBankExcludeFromAssets('${bankEsc(a.id)}',this.checked)">
           <span>総資産に含めない（奨学金など別管理）</span>
         </label>
-      </div>`).join(''):'<div style="font-size:11px;color:var(--text3);padding:6px 0;">まだ口座がありません。下から追加してください。</div>';
+      </div>`;
+    }).join(''):'<div style="font-size:11px;color:var(--text3);padding:6px 0;">まだ口座がありません。下から追加してください。</div>';
   }
   const sel=document.getElementById('bank-sal-acc');
   if(sel){ const prev=sel.value; sel.innerHTML=accs.map(a=>`<option value="${bankEsc(a.id)}">${bankEsc(a.name)}</option>`).join(''); if(prev&&accs.some(a=>a.id===prev)) sel.value=prev; }
@@ -8532,7 +8536,7 @@ function renderAssets(){
             <span style="width:6px;height:6px;border-radius:50%;background:var(--primary);flex:none;"></span>
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bankEsc(h.name)}</span>
           </div>
-          <div style="font-size:9.5px;color:var(--text3);padding-left:12px;">${h.balanceUpdatedAt?bankFmtMD(new Date(h.balanceUpdatedAt))+'時点':'残高未入力'}</div>
+          <div style="font-size:9.5px;color:var(--text3);padding-left:12px;">出金可能額・円貨買付余力 ／ ${h.balanceUpdatedAt?bankFmtMD(new Date(h.balanceUpdatedAt))+'時点':'残高未入力'}</div>
         </div>
         <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);flex:none;">${h.balance==null?'未入力':bankYen(h.balance)}</div>
         <button type="button" class="btn btn-ghost" onclick="openLedger('${bankEsc(h.id)}')" style="font-size:10.5px;flex:none;">明細</button>
@@ -8621,8 +8625,8 @@ function renderAssets(){
     const spList=(S.brokerSellPending||[]).filter(p=>p&&p.brokerId===b.id);
     const spJpy=brokerSellPendingJpy(b.id);
     const dispVal=(b.value==null&&!spJpy)?null:((b.value||0)+spJpy);
-    const hyRow=hy?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">購入余力（円貨）</div><div style="font-size:9.5px;color:var(--text3);">SBIハイブリッド預金（残高は銀行側で計上済み・評価額には含めません）</div></span><span style="font-family:monospace;font-weight:700;">${hy.balance==null?'未入力':bankYen(hy.balance)}</span></div>`:'';
-    const usdRow=(usdAmt!=null||isSbi)?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">米ドル預り金（外貨建購入余力）</div><div style="font-size:9.5px;color:var(--text3);">評価額・総資産に含む（${rateLabel}）</div></span><span style="font-family:monospace;text-align:right;">${usdAmt==null?'<span style="color:var(--text3);">未入力</span>':`<div style="font-weight:700;color:var(--text);">${bankUsd(usdAmt)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(usdToJpy(usdAmt))}</div>`}</span></div>`:'';
+    const hyRow=hy?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">日本円 買付余力（SBIハイブリッド預金 出金可能額）</div><div style="font-size:9.5px;color:var(--text3);">国内株・NISA・米国株（円貨）共通／銀行側に計上済みのため証券評価額には含めません</div></span><span style="font-family:monospace;font-weight:700;">${hy.balance==null?'未入力':bankYen(hy.balance)}</span></div>`:'';
+    const usdRow=(usdAmt!=null||isSbi)?`<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);padding:6px 0 0;margin-top:6px;border-top:1px dashed var(--border);"><span style="flex:1;min-width:0;line-height:1.35;"><div style="font-weight:700;color:var(--text);">米ドル 買付余力（米ドル預り金）</div><div style="font-size:9.5px;color:var(--text3);">米国株（外貨決済）用／証券評価額・総資産に含む（${rateLabel}）</div></span><span style="font-family:monospace;text-align:right;">${usdAmt==null?'<span style="color:var(--text3);">未入力</span>':`<div style="font-weight:700;color:var(--text);">${bankUsd(usdAmt)}</div><div style="font-size:9px;color:var(--text3);">約${bankYen(usdToJpy(usdAmt))}</div>`}</span></div>`:'';
     const spRow=spList.length?`<div class="bk-sell-pend">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
         <span style="font-size:10.5px;font-weight:700;color:var(--amber,var(--text));">預り金（米国株売却・買付余力反映待ち）</span>
@@ -10495,7 +10499,7 @@ function renderBankJudge(){
         <span style="width:6px;height:6px;border-radius:50%;background:var(--primary);flex:none;"></span>
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bankEsc(h.name)}</span>
       </div>
-      <div style="font-size:9.5px;color:var(--text3);padding-left:12px;">${h.balanceUpdatedAt?bankFmtMD(new Date(h.balanceUpdatedAt))+'時点':'残高未入力'}</div>
+      <div style="font-size:9.5px;color:var(--text3);padding-left:12px;">出金可能額・円貨買付余力 ／ ${h.balanceUpdatedAt?bankFmtMD(new Date(h.balanceUpdatedAt))+'時点':'残高未入力'}</div>
     </div>
     <div style="font-size:14px;font-weight:800;font-family:monospace;color:var(--text);flex:none;">${h.balance==null?'未入力':bankYen(h.balance)}</div>
     <button type="button" class="btn btn-ghost" onclick="openLedger('${bankEsc(h.id)}')" style="font-size:10.5px;flex:none;">明細</button>
@@ -10517,7 +10521,7 @@ function renderBankJudge(){
           <button type="button" class="btn btn-ghost" onclick="toggleBankEdit('${sid}')" style="font-size:10px;padding:0 10px;min-height:30px;">${editing?'閉じる':'更新'}</button>
         </span>
       </div>
-      ${editing?`<div style="display:flex;gap:6px;padding-left:13px;"><input id="bank-q-${sid}" type="number" inputmode="numeric" placeholder="新しい残高" style="flex:1;min-width:0;padding:5px 8px;font-size:12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);"><button type="button" class="btn btn-primary" onclick="quickUpdateBankBalance('${sid}')" style="font-size:11px;min-height:30px;">保存</button></div>`:''}
+      ${editing?`<div style="display:flex;gap:6px;padding-left:13px;"><input id="bank-q-${sid}" type="number" inputmode="numeric" placeholder="${isSmtbHybridAcc(a)?'出金可能額（＝SBI証券の日本円買付余力）':'新しい残高'}" style="flex:1;min-width:0;padding:5px 8px;font-size:12px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--text);"><button type="button" class="btn btn-primary" onclick="quickUpdateBankBalance('${sid}')" style="font-size:11px;min-height:30px;">保存</button></div>`:''}
     </div>`;
   }).join('');
 
@@ -15630,7 +15634,7 @@ function renderFxPanel(){
   const hist=(S.fxTrades||[]).slice(-5).reverse().map(r=>`<div style="display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:var(--text2);padding:3px 0;"><span>${bankEsc(r.date)} ${r.dir==='jpy2usd'?'円→ドル':'ドル→円'} ${bankYen(r.jpy)} ⇄ ${bankUsd(r.usd)}（@${Number(r.rate).toFixed(2)}）</span><button type="button" onclick="removeFxTrade('${bankEsc(r.id)}')" style="background:none;border:none;color:var(--text3);font-size:10.5px;cursor:pointer;">取消</button></div>`).join('');
   el.innerHTML=`<div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
     <div style="font-size:12px;font-weight:700;color:var(--text);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>為替取引（円⇄米ドル）</div>
-    <div style="font-size:10px;color:var(--text3);line-height:1.6;">${bankEsc(hy.name)}（${hy.balance==null?'残高未入力':bankYen(hy.balance)}）と米ドル預り金の間で交換します。レートは入力値（初期値は現在の USD/JPY 設定）。</div>
+    <div style="font-size:10px;color:var(--text3);line-height:1.6;">${bankEsc(hy.name)}の出金可能額（${hy.balance==null?'未入力':bankYen(hy.balance)}）と米ドル預り金の間で交換します。レートは入力値（初期値は現在の USD/JPY 設定）。</div>
     <select id="fx-dir" onchange="fxCalc('amt')" style="${inp}"><option value="jpy2usd">円 → 米ドル（買い）</option><option value="usd2jpy">米ドル → 円（売り）</option></select>
     <select id="fx-broker" style="${inp}">${brs.map(b=>`<option value="${bankEsc(b.id)}">${bankEsc(b.name)}（${brokerUsdCashAmt(b)==null?'ドル残高未入力':bankUsd(brokerUsdCashAmt(b))}）</option>`).join('')}</select>
     <input id="fx-date" type="date" value="${_xfToday()}" style="${inp}">
