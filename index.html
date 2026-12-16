@@ -118,7 +118,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;600;700&display=swap');
@@ -750,7 +749,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,select:focu
 #tx-modal{background:var(--card);}
 #toast{border-radius:12px!important;}
 body.ro-on #btn-settings{opacity:1;}
-body.ro-on #btn-gdrive-login,body.ro-on #btn-gdrive-sync,body.ro-on #btn-gdrive-logout,body.ro-on #btn-reset{opacity:.35;}
+body.ro-on #btn-reset{opacity:.35;}
 
 /* ===== PC・タブレット幅: タブを左のナビゲーションレールに（折りたたみスマホ向けアプリ風）。スマホ幅は従来どおり ===== */
 @media (min-width:768px){
@@ -917,7 +916,7 @@ body.dark .mkt-down{background:rgba(255,154,142,.16);color:#ff9a8e;}
 /* プッシュ通知UIは非表示 */
 #finboo-banner-host,.card:has(#finboo-notify-status){display:none!important;}
 </style>
-<style>body.ro-on #btn-gdrive-login,body.ro-on #btn-gdrive-sync,body.ro-on #btn-gdrive-logout,body.ro-on #btn-reset,body.ro-on #btn-edit-budget,body.ro-on #btn-add-tx,body.ro-on #btn-sync-dash,body.ro-on #btn-sync-sync{opacity:.35;}</style>
+<style>body.ro-on #btn-reset,body.ro-on #btn-edit-budget,body.ro-on #btn-add-tx,body.ro-on #btn-sync-dash,body.ro-on #btn-sync-sync{opacity:.35;}</style>
 <style id="fb-pt-motion">
 /* ===== ポイントタブ（Bento統一）===== */
 #pt-hero{background:var(--hero);color:#fff;border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
@@ -1209,7 +1208,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       </div>
     </div>
 
-    <!-- 2行目: ステータスバー（進行状況 / Drive最終同期日時） -->
+    <!-- 2行目: ステータスバー（進行状況） -->
     <div id="header-status-wrap" style="padding:0 0 6px;min-height:0;">
       <div id="header-status">
         <!-- 進行バー（処理中のみ表示） -->
@@ -2113,13 +2112,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div id="rpay-rate-note" style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.6;"></div>
     </div>
 
-    <!-- Supabase 新システム(テスト中・既存のDrive同期とは独立して併存) -->
+    <!-- Supabase クラウド同期 -->
     <div style="border-top:1px solid var(--border);padding-top:20px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;"> Supabase 新システム（テスト中）</div>
-      <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">複数端末のリアルタイム同期に移行するための新しい仕組みです。今はまだ既存のGoogle Drive同期とは独立して動作確認中で、有効にしても今のデータ保存には影響しません。</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">☁️ クラウド同期（Supabase）</div>
+      <div style="font-size:10px;color:var(--text3);margin-bottom:10px;">Googleアカウントでログインすると、複数端末間で取引・設定・資産データをリアルタイムに自動同期します。</div>
       <div id="sb-status" style="font-size:11px;color:var(--text2);margin-bottom:10px;padding:8px 10px;background:var(--card2);border:1px solid var(--border);border-radius:8px;">未ログイン</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="sb-login-btn" onclick="sbLogin()" class="btn btn-primary" style="font-size:11px;">Googleでログイン（新システム）</button>
+        <button id="sb-login-btn" onclick="sbLogin()" class="btn btn-primary" style="font-size:11px;">Googleでログイン</button>
         <button id="sb-logout-btn" onclick="sbLogout()" class="btn" style="font-size:11px;display:none;">ログアウト</button>
         <button id="sb-import-btn" onclick="sbImportCurrentData()" class="btn" style="font-size:11px;display:none;">今のデータをSupabaseへインポート</button>
         <button id="sb-restore-backup-btn" onclick="restoreSettingsBackup()" class="btn btn-ghost" style="font-size:11px;">直前の退避バックアップから設定を復元</button>
@@ -2578,24 +2577,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div style="font-size:11px;color:var(--text3);line-height:1.6;margin-bottom:10px;">好みのデザインにいつでも切り替えられます（ライト／ダークモードと併用可能）。</div>
         <div id="theme-picker-grid" class="theme-picker-grid"></div>
         <button type="button" id="btn-test-tx-anim" class="btn btn-ghost" style="margin-top:10px;width:100%;font-size:11px;justify-content:center;">現在のテーマの完了アニメーションをテスト</button>
-      </section>
-      <section>
-        <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.06em;margin-bottom:8px;">連携・同期</div>
-        <div style="font-size:11px;color:var(--text3);line-height:1.6;margin-bottom:10px;">Googleドライブと連携すると、端末間でデータを同期できます。</div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-<button id="btn-gdrive-login" class="btn btn-ghost" style="font-size:12px;gap:6px;">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M4.433 22.396l2.237-3.873H22.01l-2.238 3.873zm3.982-6.89L6.178 12.25 12.005 2l2.237 3.873zm13.585 3.017H17.35l-5.826-10.09 2.237-3.873z"/></svg>
-          Drive
-        </button>
-<div id="gdrive-status" style="display:none;align-items:center;gap:4px;">
-          <div style="display:flex;align-items:center;gap:3px;background:var(--green-light);border:1px solid var(--border);border-radius:8px;padding:3px 8px;">
-            <span style="width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;flex-shrink:0;"></span>
-            <span id="gdrive-user-name" style="font-size:10px;font-weight:600;color:var(--green);max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">連携中</span>
-          </div>
-          <button id="btn-gdrive-sync" class="btn btn-ghost" style="font-size:12px;">同期</button>
-          <button id="btn-gdrive-logout" class="btn btn-ghost" style="font-size:12px;">切断</button>
-        </div>
-        </div>
       </section>
       <section>
         <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.06em;margin-bottom:8px;">データの取り込み</div>
@@ -6375,7 +6356,7 @@ function setProgress(pct, msg, _logMsg){
     if(pctEl){  pctEl.style.display = 'inline'; pctEl.textContent = Math.round(pct) + '%'; }
 
   } else {
-    // 完了: 成功表示 → 3秒後にDrive最終同期日時表示へ
+    // 完了: 成功表示 → 3秒後にステータスバーを閉じる
     bar.className = 'st-success';
     bar.style.display = 'flex';
     if(barWrap) barWrap.style.display = 'none';
@@ -6385,7 +6366,7 @@ function setProgress(pct, msg, _logMsg){
     if(pctEl)   pctEl.style.display = 'none';
     // top-barをリセット
     setTimeout(() => { if(topFill) topFill.style.width = '0%'; }, 2000);
-    _statusClearTimer = setTimeout(() => showLastSyncTime(), 3000);
+    _statusClearTimer = setTimeout(() => hideStatus(), 3000);
   }
 }
 
@@ -6394,38 +6375,6 @@ function hideStatus(){
   if(bar){ bar.style.display = 'none'; bar.className = ''; }
   const topFill = $('top-fill');
   if(topFill) topFill.style.width = '0%';
-}
-
-// Drive最終同期日時を表示（同期済みの場合のみ）
-function showLastSyncTime(){
-  const ts = localStorage.getItem('finboo_last_sync');
-  const bar   = $('header-status');
-  const icon  = $('hst-icon');
-  const msgEl = $('hst-msg');
-  const pctEl = $('hst-pct');
-  const barWrap = $('hst-bar-wrap');
-  if(!ts || !bar){ hideStatus(); return; }
-  bar.className = 'st-idle';
-  bar.style.display = 'flex';
-  if(barWrap) barWrap.style.display = 'none';
-  if(icon)    icon.textContent = '☁️';
-  if(msgEl)   msgEl.textContent = 'Drive同期: ' + formatSyncTime(ts);
-  if(pctEl)   pctEl.style.display = 'none';
-}
-
-function formatSyncTime(isoStr){
-  try{
-    const d = new Date(isoStr);
-    const now = new Date();
-    const today = now.toDateString() === d.toDateString();
-    const hm = d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-    if(today) return hm;
-    return `${d.getMonth()+1}/${d.getDate()} ${hm}`;
-  }catch(e){ return isoStr; }
-}
-
-function saveSyncTime(){
-  localStorage.setItem('finboo_last_sync', new Date().toISOString());
 }
 
 // ============================================================
@@ -12448,311 +12397,6 @@ function toast(msg,type='info'){
 // 初期化
 // ============================================================
 // ============================================================
-// Google Drive 連携
-// ============================================================
-const GDRIVE_CLIENT_ID = '1091807447825-9d01hq12u7t9s579fkh7o5pfacq42uv2.apps.googleusercontent.com';
-const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file';
-const GDRIVE_FILE_NAME = 'finboo_data.json';
-
-let gdriveToken = null;
-let gdriveFileId = null;
-let gdriveUserName = '';
-
-// トークン初期化（ページロード時）→ 連携済みなら自動ダウンロード
-// 起動時の最初のダウンロード＋マージが終わるまで、自動アップロードを保留する（古い端末が古い内容でクラウドを上書きしないため）
-function stableStringify(v){
-  if(Array.isArray(v)) return '['+v.map(stableStringify).join(',')+']';
-  if(v&&typeof v==='object') return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stableStringify(v[k])).join(',')+'}';
-  return JSON.stringify(v);
-}
-let gdriveInitDone=false;
-let gdrivePendingUpload=false;
-async function gdriveInit(){
-  // Supabase一本化のため、起動時のGoogle Drive自動ログイン復元・自動ダウンロードを停止
-  // （古いDriveデータとの競合による設定巻き戻り、および1時間ごとの期限切れエラーを防ぐため）
-  gdriveToken=null;
-  gdriveInitDone=true;
-  gdrivePendingUpload=false;
-  try{
-    localStorage.removeItem('finboo_gdrive_token');
-  }catch(_){}
-  updateGdriveUI(false);
-}
-
-function updateGdriveUI(loggedIn){
-  const loginBtn=$('btn-gdrive-login');
-  const statusDiv=$('gdrive-status');
-  const nameEl=$('gdrive-user-name');
-  if(loggedIn){
-    if(loginBtn)loginBtn.style.display='none';
-    if(statusDiv)statusDiv.style.display='flex';
-    if(nameEl)nameEl.textContent=gdriveUserName||'連携中';
-  }else{
-    if(loginBtn)loginBtn.style.display='flex';
-    if(statusDiv)statusDiv.style.display='none';
-    gdriveToken=null; gdriveFileId=null;
-    localStorage.removeItem('finboo_gdrive_token');
-    localStorage.removeItem('finboo_gdrive_fileid');
-    localStorage.removeItem('finboo_gdrive_username');
-  }
-}
-
-// Google OAuth ログイン
-function gdriveLogin(){
-  const client = google.accounts.oauth2.initTokenClient({
-    client_id: GDRIVE_CLIENT_ID,
-    scope: GDRIVE_SCOPE,
-    callback: async (resp) => {
-      if(resp.error){ toast('Google認証エラー: '+resp.error, 'error'); return; }
-      gdriveToken = resp.access_token;
-      localStorage.setItem('finboo_gdrive_token', gdriveToken);
-      // ユーザー情報取得
-      try{
-        const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: {'Authorization':'Bearer '+gdriveToken}
-        });
-        const u = await r.json();
-        gdriveUserName = u.name || u.email || 'Googleユーザー';
-        localStorage.setItem('finboo_gdrive_username', gdriveUserName);
-      }catch(e){}
-      updateGdriveUI(true);
-      toast('Google Driveに接続しました！', 'success');
-      // 接続直後にクラウドからデータを読み込む
-      await gdriveDownload();
-    }
-  });
-  client.requestAccessToken();
-}
-
-// Drive上のfinboo_data.jsonのファイルIDを検索
-async function gdriveFindFile(){
-  const r = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=name='${GDRIVE_FILE_NAME}'+and+trashed=false&spaces=appDataFolder,drive&fields=files(id,name,modifiedTime)`,
-    {headers: {'Authorization':'Bearer '+gdriveToken}}
-  );
-  const d = await r.json();
-  if(d.files && d.files.length > 0){
-    gdriveFileId = d.files[0].id;
-    localStorage.setItem('finboo_gdrive_fileid', gdriveFileId);
-    return d.files[0];
-  }
-  return null;
-}
-
-// Drive → ローカルにダウンロード（読み込み）
-async function gdriveDownload(opts){
-  const silent=!!(opts&&opts.silent), skipUpload=!!(opts&&opts.skipUpload);
-  const setProgress=(...a)=>{ if(!silent) window.setProgress(...a); };
-  const toast=(...a)=>{ if(!silent) window.toast(...a); };
-  if(!gdriveToken){ toast('先にDrive連携してください', 'error'); return; }
-  try{
-    setProgress(10, 'Driveからデータを取得中...', 'Drive検索中...');
-    const file = await gdriveFindFile();
-    if(!file){
-      setProgress(0);
-      toast('Drive上にデータがありません。まずアップロードしてください。', 'info');
-      return;
-    }
-    setProgress(40, 'データをダウンロード中...', `ファイル発見: ${file.modifiedTime}`);
-    const r = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${gdriveFileId}?alt=media`,
-      {headers: {'Authorization':'Bearer '+gdriveToken}}
-    );
-    const cloudData = await r.json();
-    setProgress(70, 'データを統合中...', `${Object.keys(cloudData.months||{}).length}ヶ月分のデータを検出`);
-
-    // 削除tombstoneを先にマージ（ローカル・クラウド両方の削除履歴を統合）
-    const mergedDeletedIds=mergeDeletedIds(getDeletedIds(), cloudData.deletedIds||[]);
-    setDeletedIds(mergedDeletedIds);
-    const deletedIdSet=new Set(mergedDeletedIds.map(d=>d.id));
-
-    // 月別取引データ: id単位でマージし、同じidは updatedAt が新しい方を採用する。
-    // 削除tombstoneに載っているidは（どちらにあっても）復活させない。
-    let mergedSomething=false;
-    const allMonthKeys=new Set(Object.keys(cloudData.months||{}));
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k&&k.startsWith('finboo_tx_')) allMonthKeys.add(k.replace('finboo_tx_',''));
-    }
-    const mergedByMonth={};
-    allMonthKeys.forEach(monthKey=>{
-      const cloudTxs=(cloudData.months&&cloudData.months[monthKey])||[];
-      let localTxs=[];
-      try{ localTxs=JSON.parse(localStorage.getItem('finboo_tx_'+monthKey)||'[]'); }catch(e){}
-      ensureTxIds(localTxs);
-      ensureTxIds(cloudTxs);
-
-      const map=new Map();
-      localTxs.forEach(t=>map.set(t.id,t));
-      cloudTxs.forEach(t=>{
-        const cur=map.get(t.id);
-        if(!cur){
-          map.set(t.id,t);
-          mergedSomething=true;
-        }else if(new Date(t.updatedAt||0)>new Date(cur.updatedAt||0)){
-          map.set(t.id,t); // クラウド側の方が新しい編集 → 採用
-          mergedSomething=true;
-        }
-      });
-      // 削除済み（tombstone）idはどちらにあっても除外
-      const merged=Array.from(map.values()).filter(t=>!deletedIdSet.has(t.id));
-      if(merged.length!==localTxs.length) mergedSomething=true;
-      mergedByMonth[monthKey]=merged;
-    });
-    // 同じidが複数の月に存在する場合（日付編集で月をまたいだ後に端末間で同期した等）は、updatedAtが新しい1件だけ残す
-    const bestById=new Map();
-    Object.keys(mergedByMonth).forEach(mk=>{
-      mergedByMonth[mk].forEach(t=>{
-        const cur=bestById.get(t.id);
-        if(!cur||new Date(t.updatedAt||0)>new Date(cur.tx.updatedAt||0)) bestById.set(t.id,{mk,tx:t});
-      });
-    });
-    Object.keys(mergedByMonth).forEach(mk=>{
-      const before=mergedByMonth[mk];
-      const after=before.filter(t=>{ const b=bestById.get(t.id); return b&&b.mk===mk&&b.tx===t; });
-      if(after.length!==before.length) mergedSomething=true;
-      (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem('finboo_tx_'+mk, JSON.stringify(after)));
-    });
-
-    // 設定のマージ:
-    //  ・全体は「ユーザーが最後に編集した時刻」が新しい方を土台にする（起動時の自動処理では時刻を進めない）
-    //  ・予算(budget)・登校日(school)はグループ別の編集時刻で新しい方を採用（片方だけ古い端末で巻き戻らない）
-    //  ・固定費の生成ログ・予算超過トーストログは記録が増えるだけなので和集合
-    if(cloudData.settings){
-      const cloudCfg=cloudData.settings;
-      let localCfg={};
-      try{ localCfg=JSON.parse(localStorage.getItem('finboo_settings')||'{}'); }catch(e){}
-      const localUpdatedAt=localStorage.getItem('finboo_last_local_update');
-      const cloudUpdatedAt=cloudData.updatedAt;
-      const cloudIsNewer=!localUpdatedAt||(cloudUpdatedAt&&new Date(cloudUpdatedAt)>new Date(localUpdatedAt));
-      const merged=Object.assign({}, cloudIsNewer?cloudCfg:localCfg);
-      const lMeta=localCfg.settingsUpdatedAt||{}, cMeta=cloudCfg.settingsUpdatedAt||{};
-      const groups={
-        budget:['budgetLimit','budgetMode','catBudgets','monthlyBudgets','pinnedCats'],
-        school:['schoolDays'],
-        fixedCost:['fixedCostItems','fixedCostIgnoredCandidates'],
-        bank:['bankAccounts','salaryEntries','bankTx','bankAutoRules','bankAutoLog','fxTrades','brokerAccounts','assetHistory','brokerAutoRules','brokerAutoLog','brokerPending','brokerSellPending','brokerPendingCountInTotal','brokerSpots','marketCfg','rpayCash','usdJpyRate'],
-        cats:['customCats','catMinors','catColors']
-      };
-      const meta=Object.assign({}, cMeta);
-      Object.keys(groups).forEach(g=>{
-        const lt=new Date(lMeta[g]||0).getTime(), ct=new Date(cMeta[g]||0).getTime();
-        if(lt===0&&ct===0) return; // 旧データ（時刻なし）は全体ルールに従う
-        const src=(lt>ct)?localCfg:cloudCfg;
-        groups[g].forEach(k=>{ if(src[k]!==undefined) merged[k]=src[k]; });
-        meta[g]=new Date(Math.max(lt,ct)).toISOString();
-      });
-      merged.settingsUpdatedAt=meta;
-      // 空に近い設定で上書きしない: ローカル/クラウドのうち内容の多い方から保護項目を書き戻す
-      [localCfg,cloudCfg].sort((a,b)=>_sgScore(a)-_sgScore(b)).forEach(src=>{ if(settingsLooksWiped(merged,src)) settingsGuardCopy(merged,src); });
-      ['fixedCostAutoLog','fixedCostDeletedIds','budgetOverToastLog'].forEach(k=>{
-        merged[k]=Object.assign({}, cloudCfg[k]||{}, localCfg[k]||{});
-      });
-      if(Array.isArray(merged.fixedCostItems)&&merged.fixedCostDeletedIds){
-        merged.fixedCostItems=merged.fixedCostItems.filter(f=>f&&!merged.fixedCostDeletedIds[f.id]);
-      }
-      if(stableStringify(merged)!==stableStringify(localCfg)) mergedSomething=true;
-      settingsBackupFrom(localStorage.getItem('finboo_settings'));
-      (window._finbooSyncDownWrite||function(fn){return fn();})(()=>localStorage.setItem('finboo_settings', JSON.stringify(merged)));
-    }
-    // 再読み込み（静かな同期では、差分があったときだけ再描画する）
-    if(!silent||mergedSomething){
-      load();
-      buildSelectors();
-      renderAll();
-    }
-    setProgress(100, 'ダウンロード完了！', `✅ Driveから同期しました`);
-    saveSyncTime();
-    toast('Driveからデータを読み込みました！', 'success');
-    // マージにより差分が生じた場合は、統合後の内容をクラウドにも反映しておく
-    if(mergedSomething&&!skipUpload){ await gdriveUpload({merged:true}); }
-  }catch(e){
-    setProgress(0, 'エラー', '❌ '+e.message);
-    toast('Drive読み込みエラー: '+e.message, 'error');
-    throw e; // gdriveInit に伝播させる
-  }
-}
-
-// ローカル → Drive にアップロード（書き込み）
-async function gdriveUpload(opts){
-  if(!gdriveToken){ toast('先にDrive連携してください', 'error'); return; }
-  // 起動時の最初のダウンロード＋マージが終わるまでは保留（古い内容でクラウドを上書きしない）
-  if(!gdriveInitDone){ gdrivePendingUpload=true; return; }
-  try{
-    // 上書きの前に必ずクラウドの最新を取り込んでマージする（他端末の変更・削除記録を消さないため）
-    if(!(opts&&opts.merged)){
-      await gdriveDownload({silent:true, skipUpload:true});
-    }
-    setProgress(10, 'Driveにアップロード中...', 'データを収集中...');
-
-    // 全月データをlocalStorageから収集
-    const months = {};
-    for(let i=0; i<localStorage.length; i++){
-      const key = localStorage.key(i);
-      if(key && key.startsWith('finboo_tx_')){
-        const monthKey = key.replace('finboo_tx_','');
-        try{ months[monthKey] = JSON.parse(localStorage.getItem(key)); }catch(e){}
-      }
-    }
-    const settings = JSON.parse(localStorage.getItem('finboo_settings')||'{}');
-    const deletedIds = pruneDeletedIds(getDeletedIds());
-    const payload = JSON.stringify({months, settings, deletedIds, updatedAt: new Date().toISOString()});
-
-    setProgress(40, 'Driveに送信中...', `${Object.keys(months).length}ヶ月分を送信`);
-
-    const file = await gdriveFindFile();
-    let url, method;
-    if(file){
-      // 既存ファイルを更新
-      url = `https://www.googleapis.com/upload/drive/v3/files/${gdriveFileId}?uploadType=media`;
-      method = 'PATCH';
-    }else{
-      // 新規作成
-      url = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-      method = 'POST';
-      // multipartで名前付きで作成
-      const meta = JSON.stringify({name: GDRIVE_FILE_NAME, mimeType: 'application/json'});
-      const boundary = '-------finboo_boundary';
-      const body = `--${boundary}\r\nContent-Type: application/json\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
-      const r = await fetch(url, {
-        method,
-        headers: {
-          'Authorization':'Bearer '+gdriveToken,
-          'Content-Type': `multipart/related; boundary=${boundary}`
-        },
-        body
-      });
-      const d = await r.json();
-      if(d.id){ gdriveFileId=d.id; localStorage.setItem('finboo_gdrive_fileid',gdriveFileId); }
-      setProgress(100, 'アップロード完了！', `✅ Driveに保存しました`);
-      saveSyncTime();
-      toast('Driveにデータを保存しました！', 'success');
-      return;
-    }
-
-    // 既存ファイル更新
-    await fetch(url, {
-      method,
-      headers: {'Authorization':'Bearer '+gdriveToken, 'Content-Type':'application/json'},
-      body: payload
-    });
-    setProgress(100, 'アップロード完了！', `✅ Driveを更新しました`);
-    saveSyncTime();
-    toast('Driveのデータを更新しました！', 'success');
-  }catch(e){
-    setProgress(0, 'エラー', '❌ '+e.message);
-    toast('Driveアップロードエラー: '+e.message, 'error');
-  }
-}
-
-// 同期ボタン: アップロード → ダウンロードの順で実行
-async function gdriveSync(){
-  await gdriveUpload();
-  await gdriveDownload();
-}
-
-
-// ============================================================
 // 取引追加・編集モーダル
 // ============================================================
 const METHODS_LIST=[
@@ -14578,20 +14222,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   load();
   buildSelectors();
   applyDark(S.darkMode||false);
-  gdriveInit(); // Google Drive トークン復元
-  sbInit(); // Supabase 新システム（テスト中・独立動作）
+  try{ ['finboo_gdrive_token','finboo_gdrive_fileid','finboo_gdrive_username','finboo_last_sync'].forEach(k=>localStorage.removeItem(k)); }catch(_){}
+  sbInit(); // Supabase クラウド同期
 
   // タブを閉じる/バックグラウンドに回す直前に、保留中のアップロードがあれば即実行してデータ消失を防ぐ
   function flushPendingUpload(){
-    if(typeof gdriveToken!=='undefined'&&gdriveToken){
-      const hasPendingSave=!!save._driveTimer;
-      const hasPendingSettings=!!saveSettings._driveTimer;
-      if(hasPendingSave||hasPendingSettings){
-        clearTimeout(save._driveTimer); save._driveTimer=null;
-        clearTimeout(saveSettings._driveTimer); saveSettings._driveTimer=null;
-        gdriveUpload();
-      }
-    }
     if(typeof sbUser!=='undefined'&&sbUser&&saveSettings._sbTimer){
       clearTimeout(saveSettings._sbTimer);
       saveSettings._sbTimer=null;
@@ -14600,8 +14235,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushPendingUpload(); });
   window.addEventListener('pagehide', flushPendingUpload);
-  // 起動時にDrive最終同期日時を表示
-  showLastSyncTime();
 
   // スライダー
   const sl=$('slider-vprog');if(sl)sl.value=S.pointSettings.vProgramRate;
@@ -14623,14 +14256,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('btn-dark').addEventListener('click',()=>{S.darkMode=!S.darkMode;save();applyDark(S.darkMode);});
 
   // デモ初期化
-  // Google Drive ボタン
-  const gdLoginBtn=$('btn-gdrive-login');
-  if(gdLoginBtn)gdLoginBtn.addEventListener('click',gdriveLogin);
-  const gdSyncBtn=$('btn-gdrive-sync');
-  if(gdSyncBtn)gdSyncBtn.addEventListener('click',gdriveSync);
-  const gdLogoutBtn=$('btn-gdrive-logout');
-  if(gdLogoutBtn)gdLogoutBtn.addEventListener('click',()=>{updateGdriveUI(false);toast('Drive連携を切断しました');});
-
   $('btn-reset').addEventListener('click',()=>{
     if(confirm('家計簿データを初期状態に戻しますか？')){
       const y=S.viewYear,m=S.viewMonth,dark=S.darkMode,bgt=S.budgetLimit;
@@ -14768,22 +14393,22 @@ document.addEventListener('DOMContentLoaded',()=>{
 
   // 決済登録・銀行・証券・設定・同期・保存系の全関数を漏れなくブロック
   var names=[
-    'save','saveSettings','saveTx','saveTxModal','saveSyncTime','setTheme','bankTouch','recordAssetSnapshot',
+    'save','saveSettings','saveTx','saveTxModal','setTheme','bankTouch','recordAssetSnapshot',
     'openAddModal','openEditModal','openBalanceModal','openBankModal','openBrokerModal','openBudgetModal','openCardSettingModal','openDupCheckModal','openFixedCostModal','openMarketModal','openRpayCashModal','openTransferModal',
     'deleteTx','bulkDeleteTx','toggleRecovered','deleteSelectedDups','resolveDup','parseCsvAndApply','parseTotalCsv','doSync',
     'saveCardSettingModal','deleteCardSetting','addBankAccount','removeBankAccount','addPurposeAccount','toggleBankExcludeFromAssets','addSalaryEntry','removeSalaryEntry','addLedgerTx','removeLedgerTx','saveTransfer','removeTransfer','saveFxTrade','removeFxTrade','chargeRpayCash','updateRpayCashBalance','removeRpayLog','quickUpdateBankBalance','updateBankBalance','toggleBankEdit',
     'saveBrokerRule','saveBrokerSpot','removeBrokerSpot','addBrokerRuleAlloc','removeBrokerRule','brokerAutoScan','addBroker','addHolding','updateHolding','classifyHolding','removeHolding','removeBroker','removePendingBroker','applyPendingBrokerNow','applySellPendingNow','removeSellPending','updateBrokerUsdCash','saveUsdJpyRate','toggleHoldingCurrency',
     'saveMarketCfg','saveMarketGasUrl','saveMarketOverride','addMarketTicker','quickAddMarketTicker','removeMarketTicker',
     'toggleRakutenOffsetDone','addFixedCostFromCandidate','saveFixedCostModal','deleteFixedCost','deleteFixedCostById','saveBudgetModal','toggleSchoolDay','openRakutenMobileModal','saveRakutenMobileModal',
-    'gdriveSync','gdriveUpload','gdriveLogin','gdriveLogout','sbUpsertTransaction','sbUpsertTransactionsBatch','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData',
+    'sbUpsertTransaction','sbUpsertTransactionsBatch','sbDeleteTransaction','sbSaveSettingsSnapshot','sbImportCurrentData',
     'addStorePointRule','toggleStorePointType','removeStorePointRule','addMinorCat','removeMinorCat','addCustomMethod','removeCustomMethod','addChargePair','removeChargePair','addEntry','addBrand','addSmtbRate','removeSmtbRate',
     'addJcbPartnerShop','addJcbPartnerRate','removeJcbPartnerRate','removeJcbPartnerShop','saveJcbCampaign','addCustomShopBrand','removeMethodLogo','removePointLogo','removeShopLogo','removeBrandLogo','removeCat','syncFixedCostTransactions'
   ];
-  var silent={save:1,saveSettings:1,saveSyncTime:1,bankTouch:1,recordAssetSnapshot:1,brokerAutoScan:1,syncFixedCostTransactions:1,gdriveUpload:1,sbUpsertTransaction:1,sbUpsertTransactionsBatch:1,sbDeleteTransaction:1,sbSaveSettingsSnapshot:1};
+  var silent={save:1,saveSettings:1,bankTouch:1,recordAssetSnapshot:1,brokerAutoScan:1,syncFixedCostTransactions:1,sbUpsertTransaction:1,sbUpsertTransactionsBatch:1,sbDeleteTransaction:1,sbSaveSettingsSnapshot:1};
   names.forEach(function(n){
     var fn=window[n]; if(typeof fn!=='function') return;
     window[n]=function(){
-      if(ro()){ if(!silent[n]) toast(roMsg(),'error'); return (n.indexOf('sb')===0||n.indexOf('gdrive')===0)?Promise.resolve(false):undefined; }
+      if(ro()){ if(!silent[n]) toast(roMsg(),'error'); return (n.indexOf('sb')===0)?Promise.resolve(false):undefined; }
       return fn.apply(this,arguments);
     };
   });
