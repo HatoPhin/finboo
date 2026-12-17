@@ -3874,6 +3874,75 @@ function _settingsLatestTs(obj){
   }
   return best;
 }
+const SB_SETTINGS_GROUPS={
+  bank:['bankAccounts','salaryEntries','bankTx','bankAutoRules','bankAutoLog','fxTrades','brokerAccounts','brokerAutoRules','brokerAutoLog','brokerPending','brokerSellPending','brokerPendingCountInTotal','brokerSpots','marketCfg','assetHistory','rpayCash','usdJpyRate'],
+  budget:['budgetLimit','budgetMode','catBudgets','monthlyBudgets','budgetOverToastLog','pinnedCats'],
+  school:['schoolDays'],
+  fixedCost:['fixedCostItems','fixedCostAutoLog','fixedCostDeletedIds','fixedCostIgnoredCandidates'],
+  ui:['theme','darkMode']
+};
+function _countBrokerHoldings(obj){
+  if(!obj||!Array.isArray(obj.brokerAccounts)) return 0;
+  return obj.brokerAccounts.reduce((s,b)=>s+(b&&Array.isArray(b.holdings)?b.holdings.length:0),0);
+}
+function _groupTs(obj, g){
+  const v=obj&&obj.settingsUpdatedAt&&obj.settingsUpdatedAt[g];
+  const t=v?new Date(v).getTime():0;
+  return isFinite(t)?t:0;
+}
+function mergeSettingsSnapshots(localSnap, remoteSnap){
+  const loc=(localSnap&&typeof localSnap==='object')?localSnap:{};
+  const rem=(remoteSnap&&typeof remoteSnap==='object')?remoteSnap:{};
+  if(settingsLooksWiped(loc, rem)) return Object.assign({}, rem);
+  if(settingsLooksWiped(rem, loc)) return Object.assign({}, loc);
+
+  const groupedSet=new Set();
+  Object.keys(SB_SETTINGS_GROUPS).forEach(g=>SB_SETTINGS_GROUPS[g].forEach(k=>groupedSet.add(k)));
+
+  // 一般設定は _savedAt の新しい方をベースにする
+  const locBaseT=loc._savedAt?new Date(loc._savedAt).getTime():0;
+  const remBaseT=rem._savedAt?new Date(rem._savedAt).getTime():0;
+  const merged=Object.assign({}, (remBaseT>=locBaseT)?rem:loc);
+  // ベースに無い一般キーはもう一方から補完
+  const other=(remBaseT>=locBaseT)?loc:rem;
+  Object.keys(other).forEach(k=>{
+    if(!groupedSet.has(k)&&k!=='settingsUpdatedAt'&&k!=='_savedAt'&&merged[k]===undefined&&other[k]!==undefined){
+      merged[k]=other[k];
+    }
+  });
+
+  // グループ単位で新しい方を採用（テーマ変更等で資産・株式・予算・固定費が巻き戻るのを防止）
+  const nextUpd=Object.assign({}, rem.settingsUpdatedAt||{}, loc.settingsUpdatedAt||{});
+  Object.keys(SB_SETTINGS_GROUPS).forEach(g=>{
+    const lt=_groupTs(loc, g);
+    const rt=_groupTs(rem, g);
+    let pickRemote=(rt>lt);
+    if(rt===lt){
+      if(g==='bank'){
+        const lh=_countBrokerHoldings(loc), rh=_countBrokerHoldings(rem);
+        const lb=Array.isArray(loc.bankTx)?loc.bankTx.length:0, rb=Array.isArray(rem.bankTx)?rem.bankTx.length:0;
+        pickRemote=(rh>lh)||(rh===lh&&rb>lb);
+      }else{
+        pickRemote=(remBaseT>=locBaseT);
+      }
+    }
+    const src=pickRemote?rem:loc;
+    SB_SETTINGS_GROUPS[g].forEach(k=>{
+      if(src[k]!==undefined) merged[k]=src[k];
+    });
+    const bestTs=Math.max(lt, rt);
+    if(bestTs>0) nextUpd[g]=new Date(bestTs).toISOString();
+  });
+  merged.settingsUpdatedAt=nextUpd;
+  const maxSaved=Math.max(isFinite(locBaseT)?locBaseT:0, isFinite(remBaseT)?remBaseT:0);
+  merged._savedAt=maxSaved>0?new Date(maxSaved).toISOString():new Date().toISOString();
+  return merged;
+}
+function _localHasNewerSettingsGroup(loc, rem){
+  if(!loc||!rem) return false;
+  return Object.keys(SB_SETTINGS_GROUPS).some(g=>_groupTs(loc,g)>_groupTs(rem,g));
+}
+
 function sbApplyCloudSettingsToState(remoteData){
   if(!remoteData||typeof remoteData!=='object') return;
   const skip={viewYear:1,viewMonth:1,transactions:1,summary:1,categories:1,paymentMethods:1,foodBreakdown:1};
@@ -4044,14 +4113,19 @@ async function sbSyncDownAll(opts){
           if(isRO){
             if(!settingsLooksWiped(sRow.data,S)){ sbApplyCloudSettingsToState(sRow.data); appliedOrMatched=true; }
           }else{
-            const remoteTs=Math.max(_settingsLatestTs(sRow.data), sRow.updated_at?new Date(sRow.updated_at).getTime():0);
-            const localTs=_settingsLatestTs(S);
-            if(settingsLooksWiped(S,sRow.data)){
+            const localSnap=(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():S;
+            if(settingsLooksWiped(localSnap,sRow.data)){
               sbRestoreWipedFrom(sRow.data); appliedOrMatched=true;
-            }else if(remoteTs>=localTs&&!settingsLooksWiped(sRow.data,S)){
+            }else if(!settingsLooksWiped(sRow.data,localSnap)){
+              const merged=mergeSettingsSnapshots(localSnap, sRow.data);
+              const localNewer=_localHasNewerSettingsGroup(localSnap, sRow.data);
               settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
-              sbApplyCloudSettingsToState(sRow.data);
+              sbApplyCloudSettingsToState(merged);
               appliedOrMatched=true;
+              if(localNewer){
+                clearTimeout(saveSettings._sbTimer);
+                saveSettings._sbTimer=setTimeout(()=>{ saveSettings._sbTimer=null; sbSaveSettingsSnapshot(); }, 600);
+              }
             }
             if(sRow.data.marketCfg&&typeof sRow.data.marketCfg==='object'){
               const cMkt=sRow.data.marketCfg;
@@ -4231,8 +4305,8 @@ async function sbSaveSettingsSnapshot(opts){
     return false;
   }
   if(!(await sbEnsureFreshSession()))return false;
-  const snap=(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():S;
-  // 空に近い設定・またはクラウドより古い未同期状態でクラウドを上書きしない（楽観ロック＋空上書き防止）
+  let snap=(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():S;
+  // 空に近い設定の上書き防止＋他端末の更新と衝突時はグループ別マージして両方の変更を保持
   try{
     const {data:cur}=await sbClient.from('settings').select('data,updated_at').eq('user_id',sbUser.id).maybeSingle();
     if(cur&&cur.data){
@@ -4243,21 +4317,26 @@ async function sbSaveSettingsSnapshot(opts){
       }
       const lastTs=_getSbSettingsTs();
       if(!forceOverwrite&&cur.updated_at&&lastTs&&String(cur.updated_at)!==lastTs){
-        console.warn('sbSaveSettingsSnapshot: クラウド側に未取得の新しい更新があるため上書きを中止しました', cur.updated_at, lastTs);
+        console.warn('sbSaveSettingsSnapshot: 他端末の更新を検知したためグループ別マージして保存します', cur.updated_at, lastTs);
         settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
-        await sbSyncDownAll({force:true});
-        return false;
+        snap=mergeSettingsSnapshots(snap, cur.data);
+        sbApplyCloudSettingsToState(snap);
+        renderAll(); if(typeof renderAssets==='function') renderAssets();
       }
-      // 銀行明細や口座残高がクラウドより大幅に減少・巻き戻りしている場合も自動上書きを防止
+      // 銀行明細や株式保有銘柄数がクラウドより大幅に減少・巻き戻りしている場合は自動上書きを防止（明示的にbank更新済みでない場合）
       const curBankTxLen=Array.isArray(cur.data.bankTx)?cur.data.bankTx.length:0;
       const snapBankTxLen=Array.isArray(snap.bankTx)?snap.bankTx.length:0;
-      if(!forceOverwrite&&curBankTxLen>=5&&snapBankTxLen<=Math.floor(curBankTxLen/3)){
-        console.warn('sbSaveSettingsSnapshot: 銀行明細がクラウドより大幅に少ないため上書きを中止しました', snapBankTxLen, curBankTxLen);
+      const curHoldLen=_countBrokerHoldings(cur.data);
+      const snapHoldLen=_countBrokerHoldings(snap);
+      const bankExplicitlyNewer=_groupTs(snap,'bank')>_groupTs(cur.data,'bank');
+      if(!forceOverwrite&&!bankExplicitlyNewer&&((curBankTxLen>=5&&snapBankTxLen<=Math.floor(curBankTxLen/3))||(curHoldLen>=2&&snapHoldLen<=Math.floor(curHoldLen/3)))){
+        console.warn('sbSaveSettingsSnapshot: 資産・株式データがクラウドより大幅に少ないため自動保護しました', {snapBankTxLen, curBankTxLen, snapHoldLen, curHoldLen});
         settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
-        sbApplyCloudSettingsToState(cur.data);
+        snap=mergeSettingsSnapshots(snap, cur.data);
+        sbApplyCloudSettingsToState(snap);
         if(cur.updated_at) _setSbSettingsTs(cur.updated_at);
         renderAll(); if(typeof renderAssets==='function') renderAssets();
-        toast('クラウド側に新しい資産データがあったため自動保護しました','info');
+        toast('クラウド側に新しい資産・株式データがあったため自動保護しました','info');
         return false;
       }
     }
@@ -4350,7 +4429,9 @@ function sbStartRealtime(){
             return;
           }
           settingsBackupFrom(localStorage.getItem(SETTINGS_KEY));
-          sbApplyCloudSettingsToState(payload.new.data);
+          const _localSnap=(typeof buildSettingsSnapshot==='function')?buildSettingsSnapshot():S;
+          const _mergedRt=mergeSettingsSnapshots(_localSnap, payload.new.data);
+          sbApplyCloudSettingsToState(_mergedRt);
           if(payload.new.updated_at) _setSbSettingsTs(payload.new.updated_at);
           renderAll();
           if(typeof renderAssets==='function') renderAssets();
@@ -14547,7 +14628,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('sel-month').addEventListener('change',function(){switchMonth(S.viewYear,parseInt(this.value));});
 
   // ダークモード
-  $('btn-dark').addEventListener('click',()=>{S.darkMode=!S.darkMode;save();applyDark(S.darkMode);});
+  $('btn-dark').addEventListener('click',()=>{S.darkMode=!S.darkMode;if(typeof touchSettingsGroup==='function')touchSettingsGroup('ui');save();applyDark(S.darkMode);});
 
   // デモ初期化
   $('btn-reset').addEventListener('click',()=>{
@@ -16643,6 +16724,7 @@ body.ro-on #ledger-modal-overlay button[onclick*="removeLedgerTx"]{opacity:.35!i
     }
     var tid=VALID.indexOf(id)>=0?id:'mono';
     if(typeof S!=='undefined') S.theme=tid;
+    if(typeof touchSettingsGroup==='function') touchSettingsGroup('ui');
     applyTheme(tid);
     try{ if(typeof saveSettings==='function') saveSettings(); }catch(e){}
     var meta=FINBOO_THEMES.find(function(t){return t.id===tid;});
