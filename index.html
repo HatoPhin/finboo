@@ -2229,35 +2229,86 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 </div>
 
 <!-- ======= Gemini ======= -->
-<div id="pane-ai" class="tab-pane space-y-6">
-  <div class="card ai-studio">
-    <div class="ai-studio-inner">
-      <div class="ai-studio-hero">
-        <div class="ai-studio-hero-body">
-          <span class="ai-kicker">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
-            MULTI-MODEL AI ANALYST
-          </span>
-          <h2 class="ai-studio-title">AI家計・ポイント最適化コンサル</h2>
-          <p class="ai-studio-desc">Gemini・Claude・Llama・DeepSeekなど複数モデルをGoogle AI Proの月間クレジット（$10/月）内で使い分けながら、図・グラフ付きで家計を多角的に分析します。</p>
-          <div class="ai-studio-acts">
-            <button type="button" class="btn btn-primary ai-act-main" onclick="openAiChatModal()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="margin-right:5px;vertical-align:-2px;"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>AIチャットで直接相談
-            </button>
-            <button id="btn-copy-prompt" type="button" class="btn btn-ghost ai-act-sub">プロンプトをコピー</button>
-          </div>
+<div id="pane-ai" class="tab-pane">
+  <div class="gem-shell">
+    <!-- トップバー -->
+    <div class="gem-topbar">
+      <div class="gem-brand">
+        <span class="gem-star-sm" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+        </span>
+        <span class="gem-brand-name">Gemini</span>
+        <span class="gem-brand-pill" id="gem-mode-badge">家計アナリスト</span>
+      </div>
+      <div class="gem-top-right">
+        <label class="gem-period-wrap" for="gem-range">
+          <span class="gem-period-lbl">対象期間</span>
+          <select id="gem-range" class="gem-range-sel" onchange="onGemRangeChange()">
+            <option value="thisMonth">今月</option>
+            <option value="lastMonth">先月</option>
+            <option value="3m">直近3ヶ月</option>
+            <option value="6m">直近6ヶ月</option>
+            <option value="all">全期間</option>
+            <option value="custom">期間指定...</option>
+          </select>
+        </label>
+        <button type="button" id="gem-new-chat-btn" class="gem-icon-btn" onclick="clearGemChat()" title="新しい会話" style="display:none;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button type="button" id="gem-settings-btn" class="gem-icon-btn" onclick="toggleGemSettings()" title="モデル・クレジット設定" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- カスタム期間指定バー（期間指定選択時のみ表示） -->
+    <div id="gem-custom-range" class="gem-custom-range" style="display:none;">
+      <input id="gem-from" type="date" onchange="syncGemRangeToModal()">
+      <span style="font-size:11px;color:var(--text3);">〜</span>
+      <input id="gem-to" type="date" onchange="syncGemRangeToModal()">
+    </div>
+
+    <!-- モデル・クレジット・プロンプト設定ドロワー（折りたたみ） -->
+    <div id="gem-settings-drawer" class="gem-settings-drawer" style="display:none;">
+      <div class="gem-set-row">
+        <div class="gem-set-field">
+          <label for="gem-model-sel">使用モデル</label>
+          <select id="gem-model-sel" onchange="onGemModelChange()">
+            <optgroup label="Gemini 4（Vertex AI / AI Studio）">
+              <option value="gemini-4-neon">Gemini 4 Neon（標準）</option>
+              <option value="gemini-4-carbon">Gemini 4 Carbon（高推論）</option>
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（軽快）</option>
+            </optgroup>
+            <optgroup label="Gemini 3（省エネ）">
+              <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+              <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+            </optgroup>
+            <optgroup label="他社モデル（Vertex AI MaaS）">
+              <option value="deepseek-ai/deepseek-v4.1-flash-maas">DeepSeek V4.1 Flash</option>
+              <option value="openai/gpt-oss-120b-maas">OpenAI GPT-OSS 120B</option>
+              <option value="zai-org/glm-5.2-maas">Z.ai GLM 5.2</option>
+              <option value="meta/llama-4-maverick-17b-128e-instruct-maas">Meta Llama 4 Maverick</option>
+            </optgroup>
+            <optgroup label="Marketplace / Direct API">
+              <option value="xai/grok-4.7">xAI Grok 4.7</option>
+              <option value="mistralai/mistral-medium-3@001">Mistral Medium 3</option>
+              <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+              <option value="gpt-5.4">OpenAI GPT-5.4</option>
+            </optgroup>
+            <option value="custom">カスタムモデルIDを指定...</option>
+          </select>
         </div>
-        <div class="mn-tab-hero-illu ai-studio-illu" aria-hidden="true"><svg viewBox="0 0 180 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 98H172"/>
-          <path d="M24 26h74a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H54l-14 12v-12H24a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4z"/>
-          <path d="M36 42h44M36 54h30"/>
-          <path d="M138 22c0 16 4 20 20 20-16 0-20 4-20 20 0-16-4-20-20-20 16 0 20-4 20-20z"/>
-          <circle cx="134" cy="78" r="12"/>
-          <path d="M143 87l10 10"/>
-        </svg></div>
+        <label class="gem-set-check">
+          <input id="gem-visual-chk" type="checkbox" checked onchange="onGemVisualChange()">
+          <span>図・グラフを自動生成</span>
+        </label>
+      </div>
+      <div id="gem-custom-model-wrap" style="display:none;margin-top:8px;">
+        <input id="gem-custom-model" type="text" placeholder="Vertex AIモデルID（例: claude-sonnet-4-6）" onchange="onGemModelChange()" style="width:100%;font-size:11.5px;padding:6px 10px;">
       </div>
 
-      <div id="ai-credit-panel" class="ai-credit-panel">
+      <div id="ai-credit-panel" class="ai-credit-panel" style="margin-top:10px;">
         <div class="ai-credit-top">
           <div>
             <div class="ai-credit-lbl">Google AI Pro 月間クレジット目安（Vertex AI）</div>
@@ -2273,47 +2324,68 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
             <button type="button" class="btn btn-ghost" onclick="resetAiCreditUsage()" style="font-size:10px;padding:3px 8px;">今月リセット</button>
           </div>
         </div>
-        <div class="ai-viz-track" style="height:7px;margin-top:8px;"><i id="ai-credit-bar" style="width:0%;background:var(--primary);"></i></div>
+        <div class="ai-viz-track" style="height:6px;margin-top:8px;"><i id="ai-credit-bar" style="width:0%;background:var(--primary);"></i></div>
         <div id="ai-credit-sub" class="ai-credit-sub">今月の利用回数: 0回 ・ 推定消費はトークン単価からの概算値です</div>
-        <details class="ai-setup-guide">
-          <summary>Google AI Proクレジット（月$10）で他社モデルを使う設定手順</summary>
-          <ol>
-            <li><strong>Google Developer Program</strong> で Google AI Pro 特典の月$10 Google Cloud クレジットを有効化し、GCPプロジェクトに紐づける。</li>
-            <li>GCPコンソールで <strong>Vertex AI API</strong> を有効化し、<strong>Model Garden</strong> で使いたいモデル（Claude / Llama 4 / DeepSeek 等）を有効化する。</li>
-            <li>IAMで <code>roles/aiplatform.user</code> 権限のサービスアカウントを作成し、JSON鍵をダウンロードする。</li>
-            <li>Supabaseダッシュボード → <strong>Edge Functions → Secrets</strong> に <code>GCP_SERVICE_ACCOUNT_JSON</code> としてJSON文字列を登録する（任意で <code>GCP_LOCATION=global</code>）。</li>
-          </ol>
-        </details>
       </div>
 
-      <div id="ai-insights-grid" class="ai-insights-grid"></div>
+      <details class="ai-setup-guide" style="margin-top:8px;">
+        <summary>自動生成プロンプトを確認（外部AIコピー用）</summary>
+        <textarea id="gemini-prompt" readonly rows="7" class="ai-prompt-ta" style="margin-top:8px;"></textarea>
+      </details>
+    </div>
 
-      <div class="ai-section-lbl">ワンタップ家計分析（図・グラフ付きでAIチャットへ送信）</div>
-      <div class="ai-presets">
-        <button type="button" class="ai-preset-btn" onclick="quickAskAi('今月の家計を総合診断してください。KPIカード、カテゴリ別シェアのドーナツグラフ、ムダ遣い改善のアクションフロー図を使ってわかりやすくまとめてください')">
-          <span class="ai-preset-ttl">ビジュアル総合診断</span>
-          <span class="ai-preset-sub">KPI・ドーナツ図・改善フロー付き</span>
-        </button>
-        <button type="button" class="ai-preset-btn" onclick="quickAskAi('今月の食費の内訳（外食・コンビニ・大学昼食など）を棒グラフと表で分析して、ムリのない節約プランを図解してください')">
-          <span class="ai-preset-ttl">食費の傾向グラフ分析</span>
-          <span class="ai-preset-sub">内訳グラフ＋節約プラン図解</span>
-        </button>
-        <button type="button" class="ai-preset-btn" onclick="quickAskAi('現在の決済手段の使い分けをグラフで可視化し、ポイント還元率をさらに上げる具体的な使い分けフローを提案してください')">
-          <span class="ai-preset-ttl">ポイント還元最適化</span>
-          <span class="ai-preset-sub">決済比率チャート＋最適フロー</span>
-        </button>
-        <button type="button" class="ai-preset-btn" onclick="quickAskAi('直近の収支推移とカテゴリ構成をグラフで比較し、来月のカテゴリ別おすすめ予算配分を表とグラフで提案してください', '3m')">
-          <span class="ai-preset-ttl">3ヶ月推移＆来月予算</span>
-          <span class="ai-preset-sub">推移グラフ＋予算配分シミュレーション</span>
-        </button>
-      </div>
-
-      <div class="ai-prompt-card">
-        <div class="ai-prompt-head">
-          <span class="ai-prompt-title">自動生成プロンプト（U25特約・収支データ反映）</span>
-          <span class="ai-prompt-badge">READ ONLY</span>
+    <!-- メインステージ（ウェルカム画面 / 会話ストリーム） -->
+    <div id="gem-stage" class="gem-stage">
+      <!-- ウェルカム画面 -->
+      <div id="gem-welcome" class="gem-welcome">
+        <div class="gem-emblem" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
         </div>
-        <textarea id="gemini-prompt" readonly rows="10" class="ai-prompt-ta"></textarea>
+        <h2 class="gem-welcome-title">家計について、何でも聞いてください</h2>
+        <p class="gem-welcome-sub">収支・カテゴリ構成・ポイント還元・資産バランスをもとに分析します</p>
+
+        <div class="gem-cards">
+          <button type="button" class="gem-card" onclick="gemQuickAsk('今月の家計を総合診断してください。KPIカード、カテゴリ別シェアのドーナツグラフ、ムダ遣い改善のアクションフロー図を使ってわかりやすくまとめてください')">
+            <span class="gem-card-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
+            <span class="gem-card-ttl">ビジュアル総合診断</span>
+            <span class="gem-card-sub">KPI・カテゴリ比率・改善アクション</span>
+          </button>
+          <button type="button" class="gem-card" onclick="gemQuickAsk('今月の食費の内訳（外食・コンビニ・大学昼食など）を棒グラフと表で分析して、ムリのない節約プランを図解してください')">
+            <span class="gem-card-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="13" y2="17"/></svg></span>
+            <span class="gem-card-ttl">食費の傾向グラフ分析</span>
+            <span class="gem-card-sub">外食・コンビニ内訳と節約プラン</span>
+          </button>
+          <button type="button" class="gem-card" onclick="gemQuickAsk('現在の決済手段の使い分けをグラフで可視化し、ポイント還元率をさらに上げる具体的な使い分けフローを提案してください')">
+            <span class="gem-card-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L14.2 9.8L21 12L14.2 14.2L12 21L9.8 14.2L3 12L9.8 9.8L12 3Z"/></svg></span>
+            <span class="gem-card-ttl">ポイント還元最適化</span>
+            <span class="gem-card-sub">決済比率と高還元ルート提案</span>
+          </button>
+          <button type="button" class="gem-card" onclick="gemQuickAsk('直近の収支推移とカテゴリ構成をグラフで比較し、来月のカテゴリ別おすすめ予算配分を表とグラフで提案してください', '3m')">
+            <span class="gem-card-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></svg></span>
+            <span class="gem-card-ttl">3ヶ月推移 &amp; 来月予算</span>
+            <span class="gem-card-sub">収支推移比較とおすすめ配分</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 会話ストリーム -->
+      <div id="gem-messages" class="gem-messages" style="display:none;"></div>
+    </div>
+
+    <!-- コンポーザー（入力欄） -->
+    <div class="gem-composer-wrap">
+      <div class="gem-composer" id="gem-composer">
+        <textarea id="gem-input" class="gem-input" rows="2" placeholder="Gemini に家計やポイントの相談を入力…（Ctrl+Enter で送信）" oninput="onGemInputResize(this)" onkeydown="onGemInputKeydown(event)"></textarea>
+        <div class="gem-composer-bar">
+          <div class="gem-composer-pills">
+            <button type="button" class="gem-pill-btn" onclick="gemSendLocal()">ローカル集計で即答</button>
+            <button id="btn-copy-prompt" type="button" class="gem-pill-btn">プロンプトをコピー</button>
+            <button type="button" id="gem-model-pill" class="gem-pill-btn gem-pill-muted" onclick="toggleGemSettings()">Gemini 4 Neon</button>
+          </div>
+          <button type="button" id="gem-send-btn" class="gem-send-btn" onclick="gemSend()" title="送信（Ctrl+Enter）" aria-label="送信">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -5462,8 +5534,8 @@ function collectAiVisualData(from,to){
 }
 
 // AI回答にグラフが含まれなかった場合、Chart.jsで最適な補助グラフを自動添付
-function aiChatAttachVisual(message,reply,from,to){
-  const el=$('ai-chat-messages'); if(!el) return;
+function aiChatAttachVisual(message,reply,from,to,targetEl){
+  const el=targetEl||$('ai-chat-messages'); if(!el) return;
   const q=String(message||'')+' '+String(reply||'');
   const d=collectAiVisualData(from,to);
   if(!d.txs.length&&!d.exp) return;
@@ -5689,6 +5761,481 @@ async function aiChatSend(retryText){
     _aiChatAbort=null;
     if(sendBtn)sendBtn.disabled=false;
     const el=$('ai-chat-messages'); if(el) el.scrollTop=el.scrollHeight;
+  }
+}
+
+// ==================== Geminiタブ（Web/App風インラインチャット＋思考プロセス表示） ====================
+let _gemAbort=null;
+let _gemCharts=[];
+
+function gemModelShortName(id){
+  const map={
+    'gemini-4-neon':'Gemini 4 Neon',
+    'gemini-4-carbon':'Gemini 4 Carbon',
+    'gemini-4-hydrogen':'Gemini 4 Hydrogen',
+    'gemini-3.8-flash':'Gemini 3.8 Flash',
+    'gemini-3.6-flash':'Gemini 3.6 Flash',
+    'gemini-3.5-flash-lite':'Gemini 3.5 Flash-Lite',
+    'deepseek-ai/deepseek-v4.1-flash-maas':'DeepSeek V4.1',
+    'openai/gpt-oss-120b-maas':'GPT-OSS 120B',
+    'zai-org/glm-5.2-maas':'GLM 5.2',
+    'meta/llama-4-maverick-17b-128e-instruct-maas':'Llama 4 Maverick',
+    'xai/grok-4.7':'Grok 4.7',
+    'mistralai/mistral-medium-3@001':'Mistral Medium 3',
+    'claude-sonnet-5-5':'Claude Sonnet 5.5',
+    'gpt-5.4':'GPT-5.4'
+  };
+  return map[id]||id||'Gemini 4 Neon';
+}
+
+function initGemTabUi(){
+  const sel=$('gem-model-sel'), cust=$('gem-custom-model'), cw=$('gem-custom-model-wrap');
+  const vchk=$('gem-visual-chk');
+  if(sel){
+    try{
+      const saved=localStorage.getItem(AI_MODEL_KEY);
+      if(saved==='custom'||AI_PRESET_MODELS.includes(saved)) sel.value=saved;
+      else sel.value='gemini-4-neon';
+      if(cust) cust.value=localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'';
+      if(cw) cw.style.display=sel.value==='custom'?'block':'none';
+    }catch(_){}
+  }
+  if(vchk){
+    try{ vchk.checked=localStorage.getItem(AI_VISUAL_MODE_KEY)!=='0'; }catch(_){}
+  }
+  const mId=getGemModel();
+  setText('gem-model-pill', gemModelShortName(mId));
+  renderAiCreditUI();
+}
+
+function getGemModel(){
+  const sel=$('gem-model-sel'), cust=$('gem-custom-model');
+  if(sel){
+    if(sel.value==='custom') return ((cust&&cust.value)||'').trim()||'gemini-4-neon';
+    if(AI_PRESET_MODELS.includes(sel.value)) return sel.value;
+  }
+  return getAiChatModel();
+}
+
+function onGemModelChange(){
+  const sel=$('gem-model-sel'), cust=$('gem-custom-model'), cw=$('gem-custom-model-wrap');
+  const isCust=!!(sel&&sel.value==='custom');
+  if(cw) cw.style.display=isCust?'block':'none';
+  try{
+    if(sel) localStorage.setItem(AI_MODEL_KEY, sel.value);
+    if(cust&&isCust) localStorage.setItem(AI_CUSTOM_MODEL_KEY, (cust.value||'').trim());
+  }catch(_){}
+  const modalSel=$('ai-chat-model');
+  if(modalSel&&sel) modalSel.value=sel.value;
+  setText('gem-model-pill', gemModelShortName(getGemModel()));
+}
+
+function onGemVisualChange(){
+  const chk=$('gem-visual-chk');
+  try{ if(chk) localStorage.setItem(AI_VISUAL_MODE_KEY, chk.checked?'1':'0'); }catch(_){}
+  const mChk=$('ai-chat-visual-chk');
+  if(mChk&&chk) mChk.checked=chk.checked;
+}
+
+function toggleGemSettings(force){
+  const dr=$('gem-settings-drawer'), btn=$('gem-settings-btn');
+  if(!dr) return;
+  const next=(typeof force==='boolean')?force:(dr.style.display==='none');
+  dr.style.display=next?'block':'none';
+  if(btn){
+    btn.classList.toggle('active', next);
+    btn.setAttribute('aria-expanded', next?'true':'false');
+  }
+  if(next) initGemTabUi();
+}
+
+function onGemRangeChange(){
+  const sel=$('gem-range'), cw=$('gem-custom-range');
+  if(cw&&sel) cw.style.display=(sel.value==='custom')?'flex':'none';
+  syncGemRangeToModal();
+}
+
+function syncGemRangeToModal(){
+  const sel=$('gem-range'), mSel=$('ai-chat-range');
+  if(sel&&mSel){ mSel.value=sel.value; onAiChatRangeChange(); }
+  const f=$('gem-from'), t=$('gem-to'), mf=$('ai-chat-from'), mt=$('ai-chat-to');
+  if(f&&mf) mf.value=f.value;
+  if(t&&mt) mt.value=t.value;
+}
+
+function gemGetRange(){
+  const sel=$('gem-range');
+  const v=sel?sel.value:'thisMonth';
+  const now=new Date();
+  const pad=n=>String(n).padStart(2,'0');
+  const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  if(v==='thisMonth'){
+    return {from:fmt(new Date(S.viewYear,S.viewMonth-1,1)), to:fmt(new Date(S.viewYear,S.viewMonth,0)), label:`${S.viewYear}年${S.viewMonth}月`};
+  }else if(v==='lastMonth'){
+    const py=S.viewMonth===1?S.viewYear-1:S.viewYear, pm=S.viewMonth===1?12:S.viewMonth-1;
+    return {from:fmt(new Date(py,pm-1,1)), to:fmt(new Date(py,pm,0)), label:`${py}年${pm}月`};
+  }else if(v==='3m'){
+    return {from:fmt(new Date(now.getFullYear(),now.getMonth()-2,1)), to:fmt(now), label:'直近3ヶ月'};
+  }else if(v==='6m'){
+    return {from:fmt(new Date(now.getFullYear(),now.getMonth()-5,1)), to:fmt(now), label:'直近6ヶ月'};
+  }else if(v==='custom'){
+    const from=($('gem-from')&&$('gem-from').value)||null, to=($('gem-to')&&$('gem-to').value)||null;
+    return {from, to, label:(from||to)?`${from||''}〜${to||''}`:'期間指定'};
+  }
+  return {from:null, to:null, label:'全期間'};
+}
+
+function onGemInputResize(el){
+  if(!el) return;
+  el.style.height='auto';
+  el.style.height=Math.min(el.scrollHeight, 160)+'px';
+  const btn=$('gem-send-btn');
+  if(btn) btn.classList.toggle('is-ready', el.value.trim().length>0);
+}
+
+function onGemInputKeydown(ev){
+  if((ev.ctrlKey||ev.metaKey)&&ev.key==='Enter'){
+    ev.preventDefault();
+    gemSend();
+  }
+}
+
+function clearGemChat(){
+  if(_gemAbort){ try{_gemAbort.abort('user');}catch(_){} _gemAbort=null; }
+  aiChatHistory=[];
+  while(_gemCharts.length){ try{_gemCharts.pop().destroy();}catch(_){} }
+  const msgs=$('gem-messages'), wel=$('gem-welcome'), nb=$('gem-new-chat-btn');
+  if(msgs){ msgs.innerHTML=''; msgs.style.display='none'; }
+  if(wel) wel.style.display='flex';
+  if(nb) nb.style.display='none';
+}
+
+function gemEnterChatMode(){
+  const msgs=$('gem-messages'), wel=$('gem-welcome'), nb=$('gem-new-chat-btn');
+  if(wel) wel.style.display='none';
+  if(msgs) msgs.style.display='flex';
+  if(nb) nb.style.display='inline-flex';
+}
+
+function gemAppendUserTurn(text){
+  gemEnterChatMode();
+  const msgs=$('gem-messages'); if(!msgs) return;
+  const turn=document.createElement('div');
+  turn.className='gem-turn gem-turn-user';
+  turn.innerHTML=`<div class="gem-user-bubble">${bankEsc(text).replace(/\n/g,'<br>')}</div>`;
+  msgs.appendChild(turn);
+  const st=$('gem-stage'); if(st) st.scrollTop=st.scrollHeight;
+  return turn;
+}
+
+// 質問内容と実データから「今AIが具体的に何を考えているか」のステップ一覧を生成
+function buildGemThoughtSteps(message, rangeInfo, modelName, isLocal){
+  const q=String(message||'');
+  const d=collectAiVisualData(rangeInfo.from, rangeInfo.to);
+  const topCat=Object.entries(d.cats||{}).sort((a,b)=>b[1]-a[1])[0];
+  const catCount=Object.keys(d.cats||{}).length;
+  const payCount=Object.keys(d.pays||{}).length;
+  const monthCount=Object.keys(d.byMonth||{}).length;
+
+  const steps=[];
+  steps.push({
+    title:'家計データの読み込み',
+    detail:`${rangeInfo.label}の取引 ${d.txs.length}件（支出 ¥${Math.round(d.exp).toLocaleString()}・収入 ¥${Math.round(d.inc).toLocaleString()}）を集計`
+  });
+
+  if(/食費|外食|昼食|夕食|カフェ|コンビニ|ランチ/.test(q)){
+    steps.push({
+      title:'食費・外食の傾向分析',
+      detail:`食費合計 ¥${Math.round(d.foodTot).toLocaleString()} の内訳（昼食（大学）・夕食・外食等）と偏りを検証`
+    });
+  }else if(/ポイント|還元|カード|決済|お得|最適/.test(q)){
+    const pc=(typeof calcAllPts==='function')?calcAllPts():{totalPts:0,avgRate:0};
+    steps.push({
+      title:'ポイント還元ルートの照合',
+      detail:`決済手段 ${payCount}種 の利用構成と獲得見込み ${(pc.totalPts||0).toLocaleString()}pt（平均 ${(pc.avgRate||0).toFixed(2)}%）を分析`
+    });
+  }else if(/推移|比較|来月|予算|3ヶ月|6ヶ月|先月/.test(q)){
+    steps.push({
+      title:'月別推移と予算配分の比較',
+      detail:`${Math.max(1,monthCount)}か月分の収支トレンドとカテゴリ構成比の変動を比較`
+    });
+  }else if(/資産|口座|証券|株|NISA|残高/.test(q)){
+    steps.push({
+      title:'口座・保有資産バランスの確認',
+      detail:`登録済みの銀行口座・証券口座・評価額のバランスを整理`
+    });
+  }else{
+    steps.push({
+      title:'カテゴリ構成と予算消化の確認',
+      detail:topCat
+        ? `最多支出「${topCat[0]}」（¥${Math.round(topCat[1]).toLocaleString()}）ほか ${catCount}カテゴリ のバランスを検証`
+        : `${catCount}カテゴリの収支バランスと固定費・変動費の比率を確認`
+    });
+  }
+
+  steps.push({
+    title:'改善ポイントと図表の構成設計',
+    detail:'KPIカード・チャート・具体的な改善アクションの優先度を整理'
+  });
+
+  steps.push({
+    title:isLocal?'ローカル分析レポートを生成':'回答を生成中',
+    detail:isLocal?'端末内の実データから即時サマリーとグラフを構築':`${modelName} へコンテキストを送信して回答を執筆`
+  });
+
+  return steps;
+}
+
+// Gemini風の動的アニメーション＋思考ステップ表示コントローラを作成
+function createGemThinkingTurn(steps, onCancel){
+  gemEnterChatMode();
+  const msgs=$('gem-messages'); if(!msgs) return null;
+  const turn=document.createElement('div');
+  turn.className='gem-turn gem-turn-ai';
+
+  const avatar=document.createElement('div');
+  avatar.className='gem-ai-avatar is-thinking';
+  avatar.innerHTML=`<span class="gem-orb-ring" aria-hidden="true"></span><svg class="gem-orb-star" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>`;
+
+  const col=document.createElement('div');
+  col.className='gem-ai-col';
+
+  const thinkBox=document.createElement('div');
+  thinkBox.className='gem-think-box';
+  thinkBox.innerHTML=`
+    <div class="gem-think-head">
+      <div class="gem-think-head-left">
+        <span class="gem-think-shimmer" data-think-status>考え中…</span>
+        <span class="gem-think-timer" data-think-timer>0.0秒</span>
+      </div>
+      ${onCancel?'<button type="button" class="gem-cancel-btn" data-think-cancel>キャンセル</button>':''}
+    </div>
+    <div class="gem-think-steps">
+      ${steps.map((st,i)=>`
+        <div class="gem-step ${i===0?'is-active':'is-pending'}" data-step-idx="${i}">
+          <span class="gem-step-ico" aria-hidden="true"></span>
+          <div class="gem-step-body">
+            <div class="gem-step-ttl">${bankEsc(st.title)}</div>
+            <div class="gem-step-det">${bankEsc(st.detail)}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  const replySlot=document.createElement('div');
+  replySlot.className='gem-reply-body';
+  replySlot.style.display='none';
+
+  col.appendChild(thinkBox);
+  col.appendChild(replySlot);
+  turn.appendChild(avatar);
+  turn.appendChild(col);
+  msgs.appendChild(turn);
+
+  const stage=$('gem-stage');
+  if(stage) stage.scrollTop=stage.scrollHeight;
+
+  const cancelBtn=thinkBox.querySelector('[data-think-cancel]');
+  if(cancelBtn && onCancel) cancelBtn.onclick=onCancel;
+
+  const startedAt=performance.now();
+  let curStep=0;
+  const setActiveStep=(idx)=>{
+    curStep=Math.min(idx, steps.length-1);
+    thinkBox.querySelectorAll('.gem-step').forEach((el,i)=>{
+      el.classList.toggle('is-done', i<curStep);
+      el.classList.toggle('is-active', i===curStep);
+      el.classList.toggle('is-pending', i>curStep);
+    });
+    const stEl=thinkBox.querySelector('[data-think-status]');
+    if(stEl && steps[curStep]) stEl.textContent=`考え中… ${steps[curStep].title}`;
+  };
+  setActiveStep(0);
+
+  const stepTimer=setInterval(()=>{
+    if(curStep < steps.length-1){
+      setActiveStep(curStep+1);
+      if(stage) stage.scrollTop=stage.scrollHeight;
+    }
+  }, 950);
+
+  const clockTimer=setInterval(()=>{
+    const tEl=thinkBox.querySelector('[data-think-timer]');
+    if(tEl) tEl.textContent=((performance.now()-startedAt)/1000).toFixed(1)+'秒';
+  }, 120);
+
+  const stopTimers=()=>{
+    clearInterval(stepTimer);
+    clearInterval(clockTimer);
+  };
+
+  return {
+    turn,
+    replySlot,
+    setStatusText(txt){
+      const stEl=thinkBox.querySelector('[data-think-status]');
+      if(stEl) stEl.textContent=txt;
+    },
+    finish(extraThoughts){
+      stopTimers();
+      avatar.classList.remove('is-thinking');
+      const sec=((performance.now()-startedAt)/1000).toFixed(1);
+      const det=document.createElement('details');
+      det.className='gem-thought-done';
+      const stepRows=steps.map(st=>`<div class="gem-step is-done"><span class="gem-step-ico" aria-hidden="true"></span><div class="gem-step-body"><div class="gem-step-ttl">${bankEsc(st.title)}</div><div class="gem-step-det">${bankEsc(st.detail)}</div></div></div>`).join('');
+      const rawExtra=extraThoughts?`<div class="gem-thought-extra">${bankEsc(extraThoughts).replace(/\n/g,'<br>')}</div>`:'';
+      det.innerHTML=`
+        <summary class="gem-thought-summary">
+          <span>思考プロセスを表示（${sec}秒）</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="gem-think-steps gem-think-steps-done">${stepRows}${rawExtra}</div>
+      `;
+      thinkBox.replaceWith(det);
+      replySlot.style.display='flex';
+    },
+    fail(errHtml){
+      stopTimers();
+      avatar.classList.remove('is-thinking');
+      thinkBox.remove();
+      replySlot.style.display='flex';
+      replySlot.innerHTML=errHtml;
+    }
+  };
+}
+
+function gemQuickAsk(q, rangePreset){
+  if(rangePreset){
+    const rSel=$('gem-range');
+    if(rSel){ rSel.value=rangePreset; onGemRangeChange(); }
+  }
+  const inp=$('gem-input');
+  if(inp){ inp.value=q; onGemInputResize(inp); }
+  if(typeof sbUser!=='undefined'&&sbUser){
+    gemSend();
+  }else{
+    gemSendLocal();
+  }
+}
+
+async function gemSendLocal(overrideText){
+  const inp=$('gem-input');
+  const message=(overrideText!=null?overrideText:(inp?inp.value:'')).trim() || '今月の家計サマリーをローカル集計で教えてください';
+  if(overrideText==null && inp){ inp.value=''; onGemInputResize(inp); }
+  gemAppendUserTurn(message);
+
+  const rangeInfo=gemGetRange();
+  const steps=buildGemThoughtSteps(message, rangeInfo, 'ローカル集計', true);
+  const ctrl=createGemThinkingTurn(steps, null);
+  const sendBtn=$('gem-send-btn');
+  if(sendBtn) sendBtn.disabled=true;
+
+  // 各思考ステップが視覚的に読める短い間を置いてローカル集計を完了
+  await new Promise(r=>setTimeout(r, 1150));
+
+  const loc=buildLocalAiSummary(rangeInfo.from, rangeInfo.to);
+  const d=collectAiVisualData(rangeInfo.from, rangeInfo.to);
+  const bal=d.inc-d.exp;
+  if(ctrl){
+    ctrl.finish();
+    const kpiItems=[
+      {label:'支出合計', value:'¥'+Math.round(d.exp).toLocaleString(), tone:'neutral'},
+      {label:'収入合計', value:'¥'+Math.round(d.inc).toLocaleString(), tone:'good'},
+      {label:'収支バランス', value:(bal>=0?'+':'−')+'¥'+Math.abs(Math.round(bal)).toLocaleString(), tone:bal>=0?'good':'bad'}
+    ];
+    mountAiKpiGrid(ctrl.replySlot, kpiItems);
+    const txtDiv=document.createElement('div');
+    txtDiv.className='ai-rich-text';
+    txtDiv.innerHTML=formatAiReplyHtml(loc);
+    ctrl.replySlot.appendChild(txtDiv);
+    aiChatAttachVisual(message, loc, rangeInfo.from, rangeInfo.to, ctrl.replySlot);
+    const foot=document.createElement('div');
+    foot.className='ai-msg-meta';
+    foot.textContent='ローカル即時集計 · クレジット消費なし';
+    ctrl.replySlot.appendChild(foot);
+  }
+  if(sendBtn) sendBtn.disabled=false;
+  const st=$('gem-stage'); if(st) st.scrollTop=st.scrollHeight;
+}
+
+async function gemSend(retryText){
+  const inp=$('gem-input');
+  const message=(retryText!=null?retryText:(inp?inp.value:'')).trim();
+  if(!message) return;
+  if(!sbUser){
+    toast('未ログインのためローカル集計で回答します','info');
+    gemSendLocal(message);
+    return;
+  }
+  const creditSt=getAiCreditState();
+  const creditLim=getAiCreditLimit();
+  if(isAiCreditGuardOn()&&creditSt.usedUsd>=creditLim){
+    toast(`今月のクレジット上限（$${creditLim.toFixed(2)}）に達しています。設定から上限を変更するかローカル集計をご利用ください。`,'error');
+    return;
+  }
+  if(_gemAbort){ try{_gemAbort.abort('user');}catch(_){} _gemAbort=null; }
+  if(retryText==null){
+    if(inp){ inp.value=''; onGemInputResize(inp); }
+    gemAppendUserTurn(message);
+  }
+
+  const rangeInfo=gemGetRange();
+  const model=getGemModel();
+  const modelName=gemModelShortName(model);
+  const steps=buildGemThoughtSteps(message, rangeInfo, modelName, false);
+  const ctrl=createGemThinkingTurn(steps, ()=>{
+    if(_gemAbort){ try{_gemAbort.abort('user');}catch(_){} }
+  });
+
+  const sendBtn=$('gem-send-btn');
+  if(sendBtn) sendBtn.disabled=true;
+  const visualMode=isAiVisualModeOn();
+
+  try{
+    const res=await callGeminiEdgeFunction(
+      {from:rangeInfo.from, to:rangeInfo.to, message, history:aiChatHistory.slice(-8), model, visualMode},
+      {
+        timeoutMs:60000,
+        returnMeta:true,
+        onController:(c)=>{ _gemAbort=c; },
+        onRetry:()=>{ if(ctrl) ctrl.setStatusText('再接続中… サーバー応答を待っています'); }
+      }
+    );
+    const reply=res.reply||'';
+    const extraThoughts=res.thoughts||res.reasoning||'';
+    if(ctrl){
+      ctrl.finish(extraThoughts);
+      const rendered=renderAiReplyRich(ctrl.replySlot, reply, res);
+      const wantsVisual=/グラフ|チャート|図解|可視化|ドーナツ|折れ線|棒グラフ/.test(message);
+      if(visualMode && wantsVisual && !rendered.hasChart){
+        aiChatAttachVisual(message, reply, rangeInfo.from, rangeInfo.to, ctrl.replySlot);
+      }
+    }
+    aiChatHistory.push({role:'user', text:message});
+    aiChatHistory.push({role:'model', text:reply});
+  }catch(e){
+    console.error('gemSend error:', e);
+    const msg=(e&&e.message)||'通信エラーが発生しました';
+    if(ctrl){
+      ctrl.fail(`
+        <div class="gem-err-box">
+          <div class="gem-err-msg">${bankEsc(msg)}</div>
+          <div class="gem-err-acts">
+            <button type="button" class="gem-err-retry">再試行</button>
+            <button type="button" class="gem-err-local">ローカル集計で即答</button>
+          </div>
+        </div>
+      `);
+      const rb=ctrl.replySlot.querySelector('.gem-err-retry');
+      const lb=ctrl.replySlot.querySelector('.gem-err-local');
+      if(rb) rb.onclick=()=>{ ctrl.turn.remove(); gemSend(message); };
+      if(lb) lb.onclick=()=>{ ctrl.turn.remove(); gemSendLocal(message); };
+    }
+  }finally{
+    _gemAbort=null;
+    if(sendBtn) sendBtn.disabled=false;
+    const st=$('gem-stage'); if(st) st.scrollTop=st.scrollHeight;
   }
 }
 // ==================== /AI家計分析チャット ====================
@@ -13336,6 +13883,7 @@ function switchTab(id){
   if(id==='points'){renderPtTab();if(window.ptHeroReplay)window.ptHeroReplay();}
   if(id==='assets')renderAssets();
   if(id==='custom')renderCustomTab();
+  if(id==='ai'){ if(typeof initGemTabUi==='function') initGemTabUi(); renderGemini(); }
   if(id==='campaign')renderCampaignSummary();
   window.scrollTo({top:0,behavior:'smooth'});
   if(id==='sync'){renderCatList();renderMinorCatSettings();renderMethodList();renderPointLogoList();renderChargePairList();renderStorePointRules();renderJcbPartnerList();renderJcbCampaignSettings();renderBrandList();renderShopLogoList();renderCardSettingList();sbRenderStatus();}
@@ -15358,8 +15906,27 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
 
   // コピー
-  $('btn-copy-prompt').addEventListener('click',()=>{
-    const ta=$('gemini-prompt');if(ta){ta.select();try{document.execCommand('copy');toast('プロンプトをコピーしました！','success');}catch(e){toast('長押しして手動コピーしてください');}}
+  const copyPromptBtn=$('btn-copy-prompt');
+  if(copyPromptBtn) copyPromptBtn.addEventListener('click',async()=>{
+    renderGemini();
+    const ta=$('gemini-prompt');
+    const txt=ta?ta.value:'';
+    if(!txt){toast('コピーするプロンプトがありません','error');return;}
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(txt);
+        toast('プロンプトをコピーしました','success');
+        return;
+      }
+    }catch(_){}
+    try{
+      const tmp=document.createElement('textarea');
+      tmp.value=txt; tmp.style.cssText='position:fixed;opacity:0;pointer-events:none;';
+      document.body.appendChild(tmp); tmp.select();
+      document.execCommand('copy');
+      tmp.remove();
+      toast('プロンプトをコピーしました','success');
+    }catch(e){toast('設定パネルからプロンプトを手動コピーしてください');}
   });
 
   document.querySelectorAll('#card-setting-modal-overlay button').forEach(btn=>{
@@ -16518,7 +17085,7 @@ body.dark .hb-d.has{background:var(--card2);}
   /* メニューシート */
   var btn=document.getElementById('tab-menu-btn'), sheet=document.getElementById('mn-sheet');
   if(btn&&sheet){
-    var MENU=['calendar','ai','campaign','sync'];
+    var MENU=['custom','calendar','ai','campaign','sync'];
     function setOpen(o){ sheet.classList.toggle('open',o); sheet.setAttribute('aria-hidden',o?'false':'true'); btn.setAttribute('aria-expanded',o?'true':'false'); }
     btn.addEventListener('click',function(e){ e.stopPropagation(); setOpen(!sheet.classList.contains('open')); });
     document.getElementById('mn-scrim').addEventListener('click',function(){ setOpen(false); });
@@ -17412,6 +17979,156 @@ body[data-theme="paytent"] .cust-bar-fill{background:var(--accent,#fc4c02);}
 body[data-theme="paytent"] .cust-bar-fill.cust-bar-net{background:var(--green,#22a55b);}
 body[data-theme="paytent"] .cust-bar-fill[data-tier="over"]{background:var(--red);}
 body[data-theme="paytent"] .cust-seg-btn.active{background:var(--primary);color:var(--primary-text);}
+
+/* ===== Geminiタブ（Web/App風チャット＋思考アニメーション・3テーマ統一） ===== */
+.gem-shell{display:flex;flex-direction:column;min-height:calc(100vh - 148px);max-width:920px;margin:0 auto;gap:14px;}
+@media (max-width:767px){.gem-shell{min-height:calc(100vh - 180px);}}
+
+.gem-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 2px 10px;border-bottom:1px solid var(--border2);}
+.gem-brand{display:flex;align-items:center;gap:8px;min-width:0;}
+.gem-star-sm{display:inline-flex;align-items:center;justify-content:center;color:var(--text);}
+.gem-brand-name{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.02em;line-height:1;}
+.gem-brand-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;color:var(--text2);background:var(--card2);border:1px solid var(--border2);}
+
+.gem-top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.gem-period-wrap{display:inline-flex;align-items:center;gap:8px;}
+.gem-period-lbl{font-size:11.5px;font-weight:600;color:var(--text3);white-space:nowrap;}
+.gem-range-sel{font-size:12px;font-weight:600;padding:6px 28px 6px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;min-width:104px;}
+.gem-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text2);cursor:pointer;transition:background .15s,color .15s,border-color .15s;}
+.gem-icon-btn:hover,.gem-icon-btn.active{background:var(--primary);color:var(--primary-text);border-color:var(--primary);}
+
+.gem-custom-range{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
+.gem-custom-range input{font-size:11.5px;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);}
+
+.gem-settings-drawer{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 16px;}
+.gem-set-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.gem-set-field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:210px;}
+.gem-set-field label{font-size:10.5px;font-weight:700;color:var(--text3);}
+.gem-set-field select{font-size:12px;padding:7px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);}
+.gem-set-check{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--text2);cursor:pointer;padding:6px 2px;}
+
+.gem-stage{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:8px 0 12px;}
+.gem-welcome{margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 6px 18px;}
+.gem-emblem{width:58px;height:58px;border-radius:50%;border:1px solid var(--border);background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--text);margin-bottom:18px;box-shadow:0 2px 10px rgba(0,0,0,.04);}
+.gem-welcome-title{font-size:clamp(22px,3.2vw,30px);font-weight:800;color:var(--text);letter-spacing:-.025em;line-height:1.3;margin:0;}
+.gem-welcome-sub{font-size:13px;color:var(--text2);margin:10px 0 0;max-width:560px;line-height:1.6;}
+
+.gem-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;width:100%;margin-top:28px;text-align:left;}
+@media (max-width:860px){.gem-cards{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:480px){.gem-cards{grid-template-columns:1fr;gap:10px;margin-top:20px;}}
+.gem-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:15px 16px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;text-align:left;transition:border-color .16s,transform .16s,background .16s;}
+.gem-card:hover{border-color:var(--text);transform:translateY(-2px);background:var(--card2);}
+.gem-card-ico{display:inline-flex;align-items:center;justify-content:center;color:var(--text3);margin-bottom:4px;}
+.gem-card-ttl{font-size:13px;font-weight:800;color:var(--text);line-height:1.35;}
+.gem-card-sub{font-size:11px;color:var(--text3);line-height:1.45;}
+
+/* 会話ストリーム */
+.gem-messages{display:flex;flex-direction:column;gap:20px;width:100%;padding:4px 2px 12px;}
+.gem-turn{display:flex;gap:12px;width:100%;align-items:flex-start;}
+.gem-turn-user{justify-content:flex-end;}
+.gem-user-bubble{max-width:min(82%,640px);padding:11px 16px;border-radius:18px 18px 4px 18px;background:var(--card2);border:1px solid var(--border);color:var(--text);font-size:13.5px;line-height:1.65;word-break:break-word;}
+
+.gem-turn-ai{justify-content:flex-start;}
+.gem-ai-avatar{position:relative;width:32px;height:32px;border-radius:50%;background:var(--card);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;color:var(--text);flex:none;margin-top:2px;}
+.gem-orb-ring{display:none;position:absolute;inset:-3px;border-radius:50%;padding:2px;background:conic-gradient(from 0deg,var(--primary),var(--accent,var(--primary)),transparent 65%,var(--primary));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:gemOrbitSpin 1.15s linear infinite;}
+.gem-ai-avatar.is-thinking{border-color:transparent;}
+.gem-ai-avatar.is-thinking .gem-orb-ring{display:block;}
+.gem-ai-avatar.is-thinking .gem-orb-star{animation:gemStarPulse 1.3s ease-in-out infinite;}
+@keyframes gemOrbitSpin{to{transform:rotate(360deg);}}
+@keyframes gemStarPulse{0%,100%{transform:scale(.88);opacity:.7;}50%{transform:scale(1.12);opacity:1;}}
+
+.gem-ai-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;}
+.gem-reply-body{display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.72;color:var(--text);}
+
+/* 考え中パネル＆思考プロセス */
+.gem-think-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+.gem-think-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.gem-think-head-left{display:flex;align-items:center;gap:8px;min-width:0;}
+.gem-think-shimmer{font-size:12.5px;font-weight:700;background:linear-gradient(90deg,var(--text) 0%,var(--text3) 45%,var(--text) 90%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gemShimmer 1.6s linear infinite;}
+@keyframes gemShimmer{0%{background-position:120% 0;}100%{background-position:-100% 0;}}
+.gem-think-timer{font-size:11px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums;}
+.gem-cancel-btn{font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;}
+.gem-cancel-btn:hover{border-color:var(--red);color:var(--red);}
+
+.gem-think-steps{display:flex;flex-direction:column;gap:8px;}
+.gem-step{display:flex;align-items:flex-start;gap:9px;transition:opacity .25s ease;}
+.gem-step.is-pending{opacity:.42;}
+.gem-step.is-active{opacity:1;}
+.gem-step.is-done{opacity:.82;}
+.gem-step-ico{width:14px;height:14px;border-radius:50%;margin-top:3px;flex:none;position:relative;border:1.5px solid var(--border);background:transparent;}
+.gem-step.is-active .gem-step-ico{border-color:var(--primary);background:var(--primary);animation:gemStepPulse 1.1s ease-in-out infinite;}
+.gem-step.is-done .gem-step-ico{border-color:var(--green);background:var(--green);}
+.gem-step.is-done .gem-step-ico::after{content:"";position:absolute;left:3px;top:1px;width:4px;height:7px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);}
+@keyframes gemStepPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--primary) 45%,transparent);}50%{box-shadow:0 0 0 5px transparent;}}
+.gem-step-body{min-width:0;flex:1;}
+.gem-step-ttl{font-size:12px;font-weight:700;color:var(--text);line-height:1.35;}
+.gem-step-det{font-size:11px;color:var(--text3);line-height:1.45;margin-top:1px;}
+
+.gem-thought-done{border:1px solid var(--border2);border-radius:12px;background:var(--card2);padding:8px 12px;}
+.gem-thought-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-size:11.5px;font-weight:700;color:var(--text2);list-style:none;user-select:none;}
+.gem-thought-summary::-webkit-details-marker{display:none;}
+.gem-thought-summary svg{transition:transform .18s ease;}
+.gem-thought-done[open] .gem-thought-summary svg{transform:rotate(180deg);}
+.gem-think-steps-done{margin-top:10px;padding-top:8px;border-top:1px solid var(--border2);}
+.gem-thought-extra{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:11px;color:var(--text2);line-height:1.6;}
+
+.gem-err-box{padding:12px 14px;border-radius:12px;background:var(--red-light);border:1px solid color-mix(in srgb,var(--red) 35%,transparent);}
+.gem-err-msg{font-size:12.5px;font-weight:600;color:var(--red);line-height:1.5;}
+.gem-err-acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.gem-err-retry{font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid var(--text);background:var(--text);color:var(--bg);cursor:pointer;}
+.gem-err-local{font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;}
+
+/* コンポーザー（入力欄） */
+.gem-composer-wrap{position:sticky;bottom:0;padding:8px 0 4px;background:linear-gradient(to top,var(--bg) 78%,transparent);}
+.gem-composer{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px;transition:border-color .16s,box-shadow .16s;}
+.gem-composer:focus-within{border-color:var(--text);}
+.gem-input{width:100%;border:none!important;background:transparent!important;color:var(--text);font-size:14px;line-height:1.6;resize:none;outline:none;padding:2px 4px;min-height:44px;max-height:160px;font-family:inherit;}
+.gem-input::placeholder{color:var(--text3);}
+.gem-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.gem-composer-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.gem-pill-btn{padding:6px 12px;border-radius:999px;border:1px solid var(--border2);background:var(--card2);color:var(--text2);font-size:11.5px;font-weight:600;cursor:pointer;transition:background .15s,color .15s,border-color .15s;white-space:nowrap;}
+.gem-pill-btn:hover{border-color:var(--text);color:var(--text);}
+.gem-pill-muted{background:transparent;color:var(--text3);}
+.gem-send-btn{width:36px;height:36px;border-radius:50%!important;border:none;background:var(--border);color:var(--card);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:background .15s,transform .12s,opacity .15s;}
+.gem-send-btn.is-ready{background:var(--primary);color:var(--primary-text);}
+.gem-send-btn:hover:not(:disabled){transform:scale(1.04);}
+.gem-send-btn:disabled{opacity:.45;cursor:not-allowed;}
+
+/* Geminiタブ テーマ別調整 */
+body[data-theme="mono"] .gem-card,
+body[data-theme="mono"] .gem-composer,
+body[data-theme="mono"] .gem-think-box,
+body[data-theme="mono"] .gem-thought-done,
+body[data-theme="mono"] .gem-settings-drawer,
+body[data-theme="mono"] .gem-range-sel,
+body[data-theme="mono"] .gem-icon-btn{border-radius:4px;}
+body[data-theme="mono"] .gem-pill-btn,
+body[data-theme="mono"] .gem-brand-pill,
+body[data-theme="mono"] .gem-cancel-btn{border-radius:2px;}
+body[data-theme="mono"] .gem-user-bubble{border-radius:4px;}
+
+body[data-theme="nothing"] .gem-card,
+body[data-theme="nothing"] .gem-composer,
+body[data-theme="nothing"] .gem-think-box,
+body[data-theme="nothing"] .gem-thought-done,
+body[data-theme="nothing"] .gem-settings-drawer{border:1px dashed var(--border);border-radius:18px;}
+body[data-theme="nothing"] .gem-brand-name,
+body[data-theme="nothing"] .gem-welcome-title{font-family:'DotGothic16','Space Mono','Noto Sans JP',monospace;letter-spacing:.03em;}
+body[data-theme="nothing"] .gem-think-timer{font-family:'Space Mono',monospace;}
+body[data-theme="nothing"] .gem-orb-ring{background:conic-gradient(from 0deg,#d71921,var(--text),transparent 65%,#d71921);}
+body[data-theme="nothing"] .gem-step.is-active .gem-step-ico{border-color:#d71921;background:#d71921;}
+body[data-theme="nothing"] .gem-send-btn.is-ready{background:#d71921;color:#ffffff;}
+
+body[data-theme="paytent"] .gem-welcome-title,
+body[data-theme="paytent"] .gem-brand-name{font-family:'Faculty Glyphic','Geist','Noto Sans JP',sans-serif;font-weight:400;letter-spacing:-.02em;}
+body[data-theme="paytent"] .gem-card{border-radius:18px;}
+body[data-theme="paytent"] .gem-composer{border-radius:24px;}
+body[data-theme="paytent"] .gem-orb-ring{background:conic-gradient(from 0deg,#fc4c02,#22a55b,transparent 65%,#fc4c02);}
+body[data-theme="paytent"] .gem-step.is-active .gem-step-ico{border-color:#fc4c02;background:#fc4c02;}
+
+@media (prefers-reduced-motion:reduce){
+  .gem-orb-ring,.gem-orb-star,.gem-think-shimmer,.gem-step.is-active .gem-step-ico{animation:none!important;}
+}
 
 /* ===== 閲覧専用モード時：設定・編集系UIの明確な無効化 ===== */
 body.ro-on #btn-settings{opacity:.35!important;}
