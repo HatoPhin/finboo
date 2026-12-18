@@ -1262,6 +1262,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
         資産
       </button>
+      <button class="tab-t" data-tab="custom">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+        カスタム
+      </button>
       <button class="tab-t" data-tab="sync">
         <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         設定
@@ -2388,6 +2392,160 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
   </div>
 </div>
 
+<!-- ======= カスタム分析 ======= -->
+<div id="pane-custom" class="tab-pane space-y-5">
+  <!-- ヘッダー -->
+  <div id="custom-hero" class="card cust-hero p-5">
+    <div class="cust-hero-row">
+      <div>
+        <div class="cust-hero-eyebrow" id="cust-month-label">--年--月時点</div>
+        <h2 class="cust-hero-title">カスタム分析</h2>
+        <p class="cust-hero-sub">昼食（大学）の累計予算充足率（前月繰越込み）と決済手段の割合を一覧で確認できます。</p>
+      </div>
+      <button type="button" class="cust-edit-btn" onclick="openBudgetModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        予算を編集
+      </button>
+    </div>
+  </div>
+
+  <!-- 昼食（大学）累計予算充足率（通常 & 実質・繰越込み） -->
+  <div class="card cust-card p-5 space-y-4">
+    <div class="cust-sec-head cust-sec-head-wrap">
+      <div>
+        <div class="pt-title" style="margin:0;">
+          <span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span>
+          昼食（大学）の累計予算充足率
+        </div>
+        <div id="cust-period-note" class="cust-period-note">集計期間を読み込み中...</div>
+      </div>
+      <span id="cust-lunch-status" class="cust-pill">集計中</span>
+    </div>
+
+    <!-- 通常ベース（累計・繰越込み） -->
+    <div class="cust-rate-block">
+      <div class="cust-rate-top">
+        <div>
+          <div class="cust-rate-label">累計予算充足率（通常・繰越込み）</div>
+          <div class="cust-rate-pct-row">
+            <span id="cust-gross-pct" class="cust-big-num">0.0%</span>
+            <span id="cust-gross-remain" class="cust-meta-inline">累計残り ¥0</span>
+          </div>
+        </div>
+        <div class="cust-amt-col">
+          <div class="cust-amt-main" id="cust-gross-amt">累計 ¥0</div>
+          <div class="cust-amt-sub" id="cust-budget-label">累計予算 未設定</div>
+        </div>
+      </div>
+      <div class="cust-bar-track" aria-label="昼食（大学）の通常累計予算充足率">
+        <div id="cust-gross-bar" class="cust-bar-fill" style="width:0%;"></div>
+      </div>
+      <div id="cust-gross-breakdown" class="cust-chip-row"></div>
+    </div>
+
+    <!-- 実質ベース（ポイント還元等考慮・累計） -->
+    <div class="cust-rate-block cust-rate-net">
+      <div class="cust-rate-top">
+        <div>
+          <div class="cust-rate-label">
+            実質累計予算充足率（ポイント還元等考慮）
+            <span id="cust-net-diff-badge" class="cust-diff-badge" style="display:none;">-0.0pt</span>
+          </div>
+          <div class="cust-rate-pct-row">
+            <span id="cust-net-pct" class="cust-big-num">0.0%</span>
+            <span id="cust-net-remain" class="cust-meta-inline">実質累計残り ¥0</span>
+          </div>
+        </div>
+        <div class="cust-amt-col">
+          <div class="cust-amt-main" id="cust-net-amt">実質累計 ¥0</div>
+          <div class="cust-amt-sub" id="cust-net-saving">累計還元・充当 -¥0</div>
+        </div>
+      </div>
+      <div class="cust-bar-track" aria-label="昼食（大学）の実質累計予算充足率">
+        <div id="cust-net-bar" class="cust-bar-fill cust-bar-net" style="width:0%;"></div>
+      </div>
+      <div id="cust-net-breakdown" class="cust-chip-row"></div>
+    </div>
+
+    <!-- 補足KPI -->
+    <div class="cust-kpi-grid">
+      <div class="cust-kpi-tile">
+        <div class="cust-kpi-lbl" id="cust-kpi-daily-lbl">残り登校日 / 1日目安（繰越込み）</div>
+        <div class="cust-kpi-val" id="cust-kpi-daily-val">--</div>
+        <div class="cust-kpi-sub" id="cust-kpi-daily-sub">カレンダーで登校日を設定可能</div>
+      </div>
+      <div class="cust-kpi-tile">
+        <div class="cust-kpi-lbl">累計利用回数 / 1回平均</div>
+        <div class="cust-kpi-val" id="cust-kpi-avg-val">0回</div>
+        <div class="cust-kpi-sub" id="cust-kpi-avg-sub">実質平均 --</div>
+      </div>
+      <div class="cust-kpi-tile">
+        <div class="cust-kpi-lbl">昼食の累計獲得ポイント</div>
+        <div class="cust-kpi-val" id="cust-kpi-pts-val">0 pt</div>
+        <div class="cust-kpi-sub" id="cust-kpi-pts-sub">実質還元率 0.0%</div>
+      </div>
+    </div>
+
+    <!-- 月別の予算・繰越履歴 -->
+    <details class="cust-history-details">
+      <summary class="cust-history-summary">
+        <span>月別の予算・繰越履歴を見る</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </summary>
+      <div id="cust-monthly-history" class="cust-history-wrap"></div>
+    </details>
+  </div>
+
+  <!-- 決済手段別の利用割合（円グラフ） -->
+  <div class="card cust-card p-5 space-y-4">
+    <div class="cust-sec-head cust-sec-head-wrap">
+      <div class="pt-title" style="margin:0;">
+        <span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span>
+        決済手段別の利用割合
+      </div>
+      <div class="cust-seg" role="tablist" aria-label="集計範囲">
+        <button type="button" class="cust-seg-btn active" id="cust-scope-lunch-cum" data-cust-scope="lunch_cum" onclick="setCustomPayScope('lunch_cum')">昼食（累計）</button>
+        <button type="button" class="cust-seg-btn" id="cust-scope-lunch-month" data-cust-scope="lunch_month" onclick="setCustomPayScope('lunch_month')">昼食（今月）</button>
+        <button type="button" class="cust-seg-btn" id="cust-scope-all" data-cust-scope="all" onclick="setCustomPayScope('all')">今月の全支出</button>
+      </div>
+    </div>
+
+    <div class="cust-chart-grid">
+      <div class="cust-chart-wrap">
+        <canvas id="chart-custom-pay"></canvas>
+        <div class="cust-chart-center">
+          <div class="cust-chart-center-lbl" id="cust-chart-center-lbl">合計</div>
+          <div class="cust-chart-center-val" id="cust-chart-center-val">¥0</div>
+          <div class="cust-chart-center-sub" id="cust-chart-center-sub">0件</div>
+        </div>
+      </div>
+      <div id="custom-pay-list" class="cust-pay-list"></div>
+    </div>
+  </div>
+
+  <!-- 便利情報：よく使う店舗 & 昼食明細 -->
+  <div class="cust-extra-grid">
+    <div class="card cust-card p-5 space-y-3">
+      <div class="pt-title" style="margin:0;">
+        <span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+        よく使う昼食スポット（累計）
+      </div>
+      <div id="custom-lunch-shops" class="cust-list"></div>
+    </div>
+
+    <div class="card cust-card p-5 space-y-3">
+      <div class="cust-sec-head">
+        <div class="pt-title" style="margin:0;">
+          <span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
+          今月の昼食（大学）明細
+        </div>
+        <span id="cust-lunch-tx-count" class="cust-count-badge">0件</span>
+      </div>
+      <div id="custom-lunch-txs" class="cust-list cust-tx-scroll"></div>
+    </div>
+  </div>
+</div>
+
 </main>
 
 <!-- ボトムナビ（スマホ） -->
@@ -2433,6 +2591,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
 <div id="mn-sheet" class="md:hidden" aria-hidden="true">
   <div id="mn-scrim"></div>
   <div id="mn-panel" role="menu">
+    <button type="button" class="mn-item" data-tab="custom"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg><span>カスタム</span></button>
     <button type="button" class="mn-item" data-tab="calendar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>カレンダー</span></button>
     <button type="button" class="mn-item" data-tab="ai"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span>Gemini</span></button>
     <button type="button" class="mn-item tab-campaign" data-tab="campaign" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg><span>キャンペーン</span></button>
@@ -7162,7 +7321,7 @@ async function parsePdfFile(arrayBuffer){
 // ============================================================
 // UI描画
 // ============================================================
-function renderAll(){renderStats();renderPayChart();renderCatChart();renderCalendar();if(selDate)selectDay(selDate);renderTable();renderPtTab();renderGemini();}
+function renderAll(){renderStats();renderPayChart();renderCatChart();renderCalendar();if(selDate)selectDay(selDate);renderTable();renderPtTab();renderGemini();if(typeof renderCustomTab==='function'&&$('pane-custom')&&$('pane-custom').classList.contains('active'))renderCustomTab();}
 
 // ============================================================
 // PDF生成・ダウンロード（jsPDFネイティブ描画 → テキスト・表として抽出可能なPDF）
@@ -11976,6 +12135,7 @@ function saveBudgetModal(){
   hideModal('budget-modal-overlay');
   renderBudgetCard();
   updateBudgetUnsetHint();
+  if(typeof renderCustomTab==='function'&&$('pane-custom')&&$('pane-custom').classList.contains('active')) renderCustomTab();
   toast(monthOnly?`${S.viewMonth}月だけの予算として保存しました！`:'予算を保存しました！','success');
 }
 
@@ -11988,6 +12148,7 @@ function clearMonthBudgetOverride(){
   openBudgetModal();
   renderBudgetCard();
   updateBudgetUnsetHint();
+  if(typeof renderCustomTab==='function'&&$('pane-custom')&&$('pane-custom').classList.contains('active')) renderCustomTab();
   toast('この月の予算設定を解除し、基本予算に戻しました','success');
 }
 
@@ -12045,6 +12206,469 @@ function renderCatChart(){
   }else{
     const acs=CATS.filter(c=>(S.categories[c]||0)>0);
     catChart=new Chart(ctx,{type:'doughnut',data:{labels:acs.length?acs:['データなし'],datasets:[{data:acs.length?acs.map(c=>S.categories[c]):[0],backgroundColor:getCatChartColors(acs.length?acs:['データなし']),borderWidth:spec.doughnutBorder||2,borderColor:cardBg,borderRadius:spec.doughnutRadius,spacing:spec.doughnutSpacing||0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:spec.font,size:10},boxWidth:10,usePointStyle:true,color:textColor}},tooltip:{backgroundColor:spec.tooltipBg,titleColor:spec.tooltipTxt,bodyColor:spec.tooltipTxt,cornerRadius:spec.tooltipRadius,titleFont:{family:spec.font},bodyFont:{family:spec.font}}},cutout:spec.cutout}});
+  }
+}
+
+// ============================================================
+// カスタムタブ（昼食（大学）累計予算充足率・繰越・実質充足率・決済手段割合）
+// ============================================================
+let customPayChart=null;
+let customPayScope='lunch_cum';
+
+function setCustomPayScope(scope){
+  customPayScope=(scope==='lunch_month'||scope==='all')?scope:'lunch_cum';
+  document.querySelectorAll('[data-cust-scope]').forEach(btn=>{
+    btn.classList.toggle('active', btn.getAttribute('data-cust-scope')===customPayScope);
+  });
+  renderCustomTab();
+}
+
+function isUnivLunchTx(t){
+  if(!t||t.type==='income'||isKaetate(t)||isExcludedFromAggregate(t)) return false;
+  const cat=CATS.find(c=>(t.categoryMajor||'').includes(c))||'その他';
+  return cat==='食費' && (t.categoryMinor||'')==='昼食（大学）';
+}
+
+function calcUnivLunchPointsForMonth(monthTxs, lunchTxs){
+  const allTxs=monthTxs||[];
+  if(!lunchTxs.length) return {earnedPts:0,olivePts:0,jcbPts:0,otherPts:0,storePts:0};
+  const lunchSet=new Set(lunchTxs);
+  const withoutLunch=allTxs.filter(t=>!lunchSet.has(t));
+  const olivePts=Math.max(0, calcOliveBreakdown(allTxs).total - calcOliveBreakdown(withoutLunch).total);
+  const jcbPts=Math.max(0, calcJcbCycle(allTxs).total - calcJcbCycle(withoutLunch).total);
+  const isOliveM=m=>m==='三井住友カード(Olive)'||m==='三井住友カード(Olive デビット)';
+  let otherPts=0, storePts=0;
+  lunchTxs.forEach(t=>{
+    if(!isOliveM(t.method)&&t.method!=='JCBカードW') otherPts+=(calcPt(t).pt||0);
+    if(t.chargeBonusMethod&&!isOliveM(t.chargeBonusMethod)&&t.chargeBonusMethod!=='JCBカードW') otherPts+=(calcBonusPt(t)||0);
+    if(typeof pcCalc==='function') storePts+=(pcCalc(t)||0);
+  });
+  return {
+    earnedPts:Math.round(olivePts+jcbPts+otherPts+storePts),
+    olivePts:Math.round(olivePts),
+    jcbPts:Math.round(jcbPts),
+    otherPts:Math.round(otherPts),
+    storePts:Math.round(storePts)
+  };
+}
+
+// 表示中の年月(S.viewYear, S.viewMonth)までの昼食（大学）累計・前月繰越を集計
+function collectCumulativeUnivLunch(targetY, targetM){
+  const targetNum=targetY*12+targetM;
+  const candSet=new Set();
+  candSet.add(`${targetY}-${String(targetM).padStart(2,'0')}`);
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i)||'';
+      const mm=/^finboo_tx_(\d{4})_(\d{2})$/.exec(k);
+      if(mm){
+        const y=parseInt(mm[1],10), m=parseInt(mm[2],10);
+        if(y*12+m<=targetNum) candSet.add(`${y}-${String(m).padStart(2,'0')}`);
+      }
+    }
+  }catch(_){}
+  if(S.monthlyBudgets){
+    Object.keys(S.monthlyBudgets).forEach(k=>{
+      const mm=/^(\d{4})-(\d{2})$/.exec(k);
+      if(mm){
+        const y=parseInt(mm[1],10), m=parseInt(mm[2],10);
+        if(y*12+m<=targetNum) candSet.add(`${y}-${String(m).padStart(2,'0')}`);
+      }
+    });
+  }
+  const sortedKeys=Array.from(candSet).sort();
+
+  // 昼食（大学）の取引、または明示的な月別予算が初めて現れた月を開始月とする
+  let startYM=null;
+  for(let i=0;i<sortedKeys.length;i++){
+    const k=sortedKeys[i];
+    const [ys,ms]=k.split('-');
+    const y=parseInt(ys,10), m=parseInt(ms,10);
+    const txs=(y===S.viewYear&&m===S.viewMonth)?(S.transactions||[]):(loadTx(y,m)||[]);
+    const hasLunch=txs.some(isUnivLunchTx);
+    const hasExplicitBudget=!!(S.monthlyBudgets&&S.monthlyBudgets[k]&&S.monthlyBudgets[k].cat&&Number(S.monthlyBudgets[k].cat['昼食（大学）'])>0);
+    if(hasLunch||hasExplicitBudget){ startYM={y,m}; break; }
+  }
+  if(!startYM) startYM={y:targetY,m:targetM};
+
+  // 開始月〜表示月まで連続して月別集計（余剰・超過を翌月へ繰り越し）
+  const months=[];
+  const allLunchTxs=[];
+  let curLunchTxs=[];
+  let cy=startYM.y, cm=startYM.m;
+  let runBudget=0, runGross=0, runNet=0, runPts=0, runPtPaid=0, runStorePts=0;
+  let prevBudget=0, prevGross=0, prevNet=0;
+
+  while(cy<targetY||(cy===targetY&&cm<=targetM)){
+    const isCur=(cy===targetY&&cm===targetM);
+    const mTxs=(cy===S.viewYear&&cm===S.viewMonth)?(S.transactions||[]):(loadTx(cy,cm)||[]);
+    const mLunch=mTxs.filter(isUnivLunchTx);
+    const mBudget=Number((getEffectiveCatBudgets(cy,cm)||{})['昼食（大学）'])||0;
+    const mGross=mLunch.reduce((s,t)=>s+(t.amount||0),0);
+    let mPtPaid=0;
+    mLunch.forEach(t=>{
+      if(isPointPayment(t)) mPtPaid+=(t.amount||0);
+      else{ const sp=rpaySplitOf(t); if(sp) mPtPaid+=(sp.point||0); }
+    });
+    const ptInfo=calcUnivLunchPointsForMonth(mTxs, mLunch);
+    const mPts=ptInfo.earnedPts;
+    const mNet=Math.max(0, mGross - mPts - mPtPaid);
+
+    const carryInGross=runBudget - runGross;
+    const carryInNet=runBudget - runNet;
+    if(isCur){
+      prevBudget=runBudget;
+      prevGross=runGross;
+      prevNet=runNet;
+      curLunchTxs=mLunch;
+    }
+
+    runBudget+=mBudget;
+    runGross+=mGross;
+    runNet+=mNet;
+    runPts+=mPts;
+    runPtPaid+=mPtPaid;
+    runStorePts+=ptInfo.storePts;
+    mLunch.forEach(t=>allLunchTxs.push(t));
+
+    months.push({
+      y:cy, m:cm, label:`${cy}年${cm}月`, shortLabel:`${cy}/${String(cm).padStart(2,'0')}`,
+      budget:mBudget, gross:mGross, net:mNet, pts:mPts, ptPaid:mPtPaid,
+      count:mLunch.length,
+      carryInGross, carryInNet,
+      cumBudget:runBudget, cumGross:runGross, cumNet:runNet,
+      cumRemainGross:runBudget - runGross,
+      cumRemainNet:runBudget - runNet
+    });
+
+    cm++; if(cm>12){ cm=1; cy++; }
+  }
+
+  const curMonth=months[months.length-1]||{budget:0,gross:0,net:0,pts:0,ptPaid:0,count:0};
+  return {
+    months,
+    startMonth:months[0]||null,
+    curMonth,
+    allLunchTxs,
+    curLunchTxs,
+    cumBudget:runBudget,
+    cumGross:runGross,
+    cumNet:runNet,
+    cumPts:runPts,
+    cumPtPaid:runPtPaid,
+    cumStorePts:runStorePts,
+    carryoverGross:prevBudget - prevGross,
+    carryoverNet:prevBudget - prevNet,
+    effectiveCurBudgetGross:curMonth.budget + (prevBudget - prevGross),
+    effectiveCurBudgetNet:curMonth.budget + (prevBudget - prevNet)
+  };
+}
+
+function renderCustomTab(){
+  const pane=$('pane-custom');
+  if(!pane) return;
+
+  setText('cust-month-label',`${S.viewYear}年${S.viewMonth}月時点`);
+
+  const allTxs=S.transactions||[];
+  const agg=collectCumulativeUnivLunch(S.viewYear, S.viewMonth);
+  const {months, startMonth, curMonth, allLunchTxs, curLunchTxs, cumBudget, cumGross, cumNet, cumPts, cumPtPaid, cumStorePts, carryoverGross, carryoverNet, effectiveCurBudgetGross} = agg;
+
+  const totalSaving=cumPts+cumPtPaid;
+  const grossPct=cumBudget>0 ? (cumGross/cumBudget)*100 : 0;
+  const netPct=cumBudget>0 ? (cumNet/cumBudget)*100 : 0;
+  const grossBarW=Math.min(grossPct,100);
+  const netBarW=Math.min(netPct,100);
+  const grossTier=cumBudget>0 ? budgetTier(grossPct) : 'unset';
+  const netTier=cumBudget>0 ? budgetTier(netPct) : 'unset';
+  const diffPt=Math.max(0, grossPct - netPct);
+
+  // 集計期間ラベル
+  const periodTxt=(months.length>1 && startMonth)
+    ? `集計期間: ${startMonth.label}〜${S.viewYear}年${S.viewMonth}月（${months.length}か月累計・前月残高を翌月繰越）`
+    : `集計期間: ${S.viewYear}年${S.viewMonth}月（1か月・余剰は翌月へ繰越）`;
+  setText('cust-period-note', periodTxt);
+
+  // ステータスピル
+  const statusEl=$('cust-lunch-status');
+  if(statusEl){
+    statusEl.className='cust-pill '+(grossTier==='over'?'is-over':grossTier==='warn'?'is-warn':grossTier==='ok'?'is-ok':'is-unset');
+    statusEl.textContent=grossTier==='over'?'累計超過':grossTier==='warn'?'残りわずか':grossTier==='ok'?'順調':'予算未設定';
+  }
+
+  // 通常ベース（累計・繰越込み）
+  setText('cust-gross-pct', cumBudget>0 ? `${grossPct.toFixed(1)}%` : '--%');
+  setText('cust-gross-amt', `累計 ¥${cumGross.toLocaleString()}`);
+  setText('cust-budget-label', cumBudget>0 ? `累計予算 ¥${cumBudget.toLocaleString()}` : '累計予算 未設定');
+  const gRemEl=$('cust-gross-remain');
+  if(gRemEl){
+    if(cumBudget<=0){ gRemEl.textContent='予算を設定すると充足率を計算します'; gRemEl.className='cust-meta-inline'; }
+    else if(cumGross>cumBudget){ gRemEl.textContent=`累計超過 ¥${(cumGross-cumBudget).toLocaleString()}`; gRemEl.className='cust-meta-inline is-over'; }
+    else{ gRemEl.textContent=`累計残り ¥${Math.max(cumBudget-cumGross,0).toLocaleString()}`; gRemEl.className='cust-meta-inline'; }
+  }
+  const gBar=$('cust-gross-bar');
+  if(gBar){
+    gBar.style.width=grossBarW.toFixed(1)+'%';
+    gBar.dataset.tier=grossTier;
+  }
+
+  // 通常ベース内訳チップ（繰越・今月予算・今月支出）
+  const gBdEl=$('cust-gross-breakdown');
+  if(gBdEl){
+    const gChips=[];
+    if(months.length>1){
+      const coSign=carryoverGross>=0?'+':'-';
+      const coCls=carryoverGross>0?' is-good':(carryoverGross<0?' is-over':'');
+      gChips.push(`<span class="cust-chip${coCls}">前月繰越 <strong>${coSign}¥${Math.abs(carryoverGross).toLocaleString()}</strong></span>`);
+      gChips.push(`<span class="cust-chip">今月利用可能枠 <strong>¥${effectiveCurBudgetGross.toLocaleString()}</strong></span>`);
+    }
+    gChips.push(`<span class="cust-chip">今月予算 <strong>¥${curMonth.budget.toLocaleString()}</strong></span>`);
+    gChips.push(`<span class="cust-chip">今月支出 <strong>¥${curMonth.gross.toLocaleString()}</strong></span>`);
+    gBdEl.innerHTML=gChips.join('');
+  }
+
+  // 実質ベース（ポイント還元等考慮・累計）
+  setText('cust-net-pct', cumBudget>0 ? `${netPct.toFixed(1)}%` : '--%');
+  setText('cust-net-amt', `実質累計 ¥${cumNet.toLocaleString()}`);
+  setText('cust-net-saving', totalSaving>0 ? `累計還元・充当 -¥${totalSaving.toLocaleString()}` : '累計還元・充当 ¥0');
+  const diffBadge=$('cust-net-diff-badge');
+  if(diffBadge){
+    if(cumBudget>0 && diffPt>=0.05){
+      diffBadge.style.display='inline-flex';
+      diffBadge.textContent=`-${diffPt.toFixed(1)}pt`;
+    }else{
+      diffBadge.style.display='none';
+    }
+  }
+  const nRemEl=$('cust-net-remain');
+  if(nRemEl){
+    if(cumBudget<=0){ nRemEl.textContent=`実質累計負担 ¥${cumNet.toLocaleString()}`; nRemEl.className='cust-meta-inline'; }
+    else if(cumNet>cumBudget){ nRemEl.textContent=`実質累計超過 ¥${(cumNet-cumBudget).toLocaleString()}`; nRemEl.className='cust-meta-inline is-over'; }
+    else{ nRemEl.textContent=`実質累計残り ¥${Math.max(cumBudget-cumNet,0).toLocaleString()}`; nRemEl.className='cust-meta-inline is-good'; }
+  }
+  const nBar=$('cust-net-bar');
+  if(nBar){
+    nBar.style.width=netBarW.toFixed(1)+'%';
+    nBar.dataset.tier=netTier;
+  }
+
+  // 実質内訳チップ
+  const bdEl=$('cust-net-breakdown');
+  if(bdEl){
+    const cashSpent=Math.max(0, cumGross - cumPtPaid);
+    const effRate=cashSpent>0 ? (cumPts/cashSpent)*100 : 0;
+    const chips=[];
+    chips.push(`<span class="cust-chip">累計ポイント還元 <strong>-${cumPts.toLocaleString()} pt</strong>（還元率 ${effRate.toFixed(1)}%）</span>`);
+    if(months.length>1){
+      const nSign=carryoverNet>=0?'+':'-';
+      const nCls=carryoverNet>0?' is-good':(carryoverNet<0?' is-over':'');
+      chips.push(`<span class="cust-chip${nCls}">実質前月繰越 <strong>${nSign}¥${Math.abs(carryoverNet).toLocaleString()}</strong></span>`);
+    }
+    if(cumPtPaid>0) chips.push(`<span class="cust-chip">累計ポイント払い <strong>-¥${cumPtPaid.toLocaleString()}</strong></span>`);
+    if(cumStorePts>0) chips.push(`<span class="cust-chip">店舗ポイントカード <strong>+${cumStorePts.toLocaleString()} pt</strong></span>`);
+    bdEl.innerHTML=chips.join('');
+  }
+
+  // KPI 1: 残り登校日 / 1日目安（繰越込み残高ベース）
+  const dailyGross=calcDailyAllowance(cumGross,cumBudget,'昼食（大学）');
+  const dailyNet=calcDailyAllowance(cumNet,cumBudget,'昼食（大学）');
+  if(dailyGross){
+    setText('cust-kpi-daily-lbl',`残り${dailyGross.daysLeft}登校日 / 1日目安（繰越込み）`);
+    setText('cust-kpi-daily-val',`¥${dailyGross.perDay.toLocaleString()}/日`);
+    setText('cust-kpi-daily-sub', (dailyNet && dailyNet.perDay!==dailyGross.perDay) ? `実質ベース ¥${dailyNet.perDay.toLocaleString()}/日` : '繰越込みの1日あたり上限目安');
+  }else{
+    setText('cust-kpi-daily-lbl','残り登校日 / 1日目安（繰越込み）');
+    setText('cust-kpi-daily-val','--');
+    setText('cust-kpi-daily-sub', cumBudget<=0 ? '昼食（大学）の予算を設定してください' : '当月の残り登校日がありません');
+  }
+
+  // KPI 2: 累計利用回数 / 1回平均
+  const cnt=allLunchTxs.length;
+  const avg=cnt>0 ? Math.round(cumGross/cnt) : 0;
+  const netAvg=cnt>0 ? Math.round(cumNet/cnt) : 0;
+  setText('cust-kpi-avg-val', cnt>0 ? `${cnt}回 / ¥${avg.toLocaleString()}` : '0回');
+  setText('cust-kpi-avg-sub', cnt>0 ? `実質平均 ¥${netAvg.toLocaleString()}/回（今月 ${curLunchTxs.length}回）` : '昼食（大学）の記録はまだありません');
+
+  // KPI 3: 累計獲得ポイント
+  const cashSpentAll=Math.max(0, cumGross - cumPtPaid);
+  const effRateAll=cashSpentAll>0 ? (cumPts/cashSpentAll)*100 : 0;
+  setText('cust-kpi-pts-val', `${cumPts.toLocaleString()} pt`);
+  setText('cust-kpi-pts-sub', `実質還元率 ${effRateAll.toFixed(2)}%（今月 ${curMonth.pts.toLocaleString()} pt）`);
+
+  // 月別の予算・繰越履歴テーブル
+  const histEl=$('cust-monthly-history');
+  if(histEl){
+    if(!months.length){
+      histEl.innerHTML='<div class="cust-empty">履歴データがありません。</div>';
+    }else{
+      const rowsHtml=months.slice().reverse().map(m=>{
+        const remSign=m.cumRemainGross>=0?'+':'-';
+        const remCls=m.cumRemainGross>0?'is-good':(m.cumRemainGross<0?'is-over':'');
+        const sav=m.pts+m.ptPaid;
+        return `<tr>
+          <td>${bankEsc(m.shortLabel)}</td>
+          <td class="num">¥${m.budget.toLocaleString()}</td>
+          <td class="num">¥${m.gross.toLocaleString()}</td>
+          <td class="num">${sav>0?'-¥'+sav.toLocaleString():'¥0'}</td>
+          <td class="num ${remCls}">${remSign}¥${Math.abs(m.cumRemainGross).toLocaleString()}</td>
+        </tr>`;
+      }).join('');
+      histEl.innerHTML=`<table class="cust-hist-tbl">
+        <thead><tr><th>年月</th><th class="num">月間予算</th><th class="num">支出</th><th class="num">還元等</th><th class="num">繰越残高</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+    }
+  }
+
+  // 決済手段別の利用割合（円グラフ）
+  document.querySelectorAll('[data-cust-scope]').forEach(btn=>{
+    btn.classList.toggle('active', btn.getAttribute('data-cust-scope')===customPayScope);
+  });
+  const scopeTxs=(customPayScope==='lunch_cum')
+    ? allLunchTxs
+    : (customPayScope==='lunch_month'
+      ? curLunchTxs
+      : allTxs.filter(t=>t&&t.type!=='income'&&!isKaetate(t)&&!isExcludedFromAggregate(t)));
+
+  const payMap={};
+  const payCount={};
+  let payTotal=0;
+  scopeTxs.forEach(t=>{
+    const m=(t.method||'その他').replace('（ポイント払い）','');
+    payMap[m]=(payMap[m]||0)+(t.amount||0);
+    payCount[m]=(payCount[m]||0)+1;
+    payTotal+=(t.amount||0);
+  });
+  const payEntries=Object.keys(payMap)
+    .filter(k=>payMap[k]>0)
+    .map(k=>({method:k, amount:payMap[k], count:payCount[k]||0, pct:payTotal>0?(payMap[k]/payTotal)*100:0}))
+    .sort((a,b)=>b.amount-a.amount);
+
+  setText('cust-chart-center-lbl', customPayScope==='lunch_cum'?'昼食累計':customPayScope==='lunch_month'?'今月の昼食':'今月の全支出');
+  setText('cust-chart-center-val', `¥${payTotal.toLocaleString()}`);
+  setText('cust-chart-center-sub', `${scopeTxs.length}件`);
+
+  const ctx=$('chart-custom-pay');
+  if(ctx){
+    if(customPayChart){ customPayChart.destroy(); customPayChart=null; }
+    const cc=chartColors();
+    const spec=(typeof getThemeChartSpec==='function')?getThemeChartSpec():{font:"'Figtree','Noto Sans JP',sans-serif",cutout:'68%',doughnutRadius:0,doughnutBorder:2,doughnutSpacing:0,tooltipBg:'#111',tooltipTxt:'#fff',tooltipRadius:8};
+    const cardBg=getComputedStyle(document.body).getPropertyValue('--card').trim()||'#fff';
+    const hasData=payEntries.length>0;
+    const labels=hasData?payEntries.map(e=>e.method):['データなし'];
+    const vals=hasData?payEntries.map(e=>e.amount):[1];
+    const colors=hasData?getMethodChartColors(labels):[getComputedStyle(document.body).getPropertyValue('--border').trim()||'#e5e5e5'];
+    customPayChart=new Chart(ctx,{
+      type:'doughnut',
+      data:{labels,datasets:[{data:vals,backgroundColor:colors,borderWidth:spec.doughnutBorder||2,borderColor:cardBg,borderRadius:spec.doughnutRadius||0,spacing:spec.doughnutSpacing||0}]},
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        cutout:spec.cutout||'68%',
+        plugins:{
+          legend:{display:false},
+          tooltip:{
+            enabled:hasData,
+            backgroundColor:spec.tooltipBg,
+            titleColor:spec.tooltipTxt,
+            bodyColor:spec.tooltipTxt,
+            cornerRadius:spec.tooltipRadius,
+            titleFont:{family:spec.font,size:11},
+            bodyFont:{family:spec.font,size:11},
+            callbacks:{
+              label:function(c){
+                const v=c.parsed||0;
+                const p=payTotal>0?((v/payTotal)*100).toFixed(1):'0.0';
+                return ` ¥${v.toLocaleString()} (${p}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // 決済手段ランキングリスト
+  const payListEl=$('custom-pay-list');
+  if(payListEl){
+    if(!payEntries.length){
+      payListEl.innerHTML='<div class="cust-empty">対象の支出データがありません。</div>';
+    }else{
+      payListEl.innerHTML=payEntries.map(e=>{
+        const col=getMethodColor(e.method);
+        const logo=(typeof getMethodLogoHtml==='function')?getMethodLogoHtml(e.method,{size:20,brandSize:0}):'';
+        return `<div class="cust-pay-row">
+          <div class="cust-pay-top">
+            <div class="cust-pay-name-wrap">
+              <span class="cust-dot" style="background:${col};"></span>
+              ${logo}
+              <span class="cust-pay-name">${bankEsc(e.method)}</span>
+              <span class="cust-pay-cnt">${e.count}件</span>
+            </div>
+            <div class="cust-pay-nums">
+              <span class="cust-pay-amt">¥${e.amount.toLocaleString()}</span>
+              <span class="cust-pay-pct">${e.pct.toFixed(1)}%</span>
+            </div>
+          </div>
+          <div class="cust-mini-bar"><div style="width:${Math.min(e.pct,100).toFixed(1)}%;background:${col};"></div></div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // よく使う昼食スポット TOP 5（累計）
+  const shopsEl=$('custom-lunch-shops');
+  if(shopsEl){
+    if(!allLunchTxs.length){
+      shopsEl.innerHTML='<div class="cust-empty">昼食（大学）の記録がありません。</div>';
+    }else{
+      const shopMap={};
+      allLunchTxs.forEach(t=>{
+        const name=(t.shop||'利用先不明').trim()||'利用先不明';
+        if(!shopMap[name]) shopMap[name]={shop:name,amount:0,count:0};
+        shopMap[name].amount+=(t.amount||0);
+        shopMap[name].count+=1;
+      });
+      const topShops=Object.values(shopMap).sort((a,b)=>b.amount-a.amount).slice(0,5);
+      shopsEl.innerHTML=topShops.map(s=>{
+        const sAvg=Math.round(s.amount/s.count);
+        const sLogo=(typeof getShopLogoHtml==='function')?getShopLogoHtml(s.shop,{size:26}):'';
+        return `<div class="cust-item-row">
+          ${sLogo}
+          <div class="cust-item-body">
+            <div class="cust-item-title">${bankEsc(s.shop)}</div>
+            <div class="cust-item-sub">${s.count}回利用 ・ 平均 ¥${sAvg.toLocaleString()}</div>
+          </div>
+          <div class="cust-item-amt">¥${s.amount.toLocaleString()}</div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // 今月の昼食（大学）明細
+  setText('cust-lunch-tx-count',`${curLunchTxs.length}件`);
+  const txListEl=$('custom-lunch-txs');
+  if(txListEl){
+    if(!curLunchTxs.length){
+      txListEl.innerHTML='<div class="cust-empty">今月の昼食（大学）の明細はありません。</div>';
+    }else{
+      const sorted=curLunchTxs.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+      txListEl.innerHTML=sorted.map(t=>{
+        const parts=(t.date||'').split('/');
+        const md=parts.length>=3?`${parseInt(parts[1],10)}/${parseInt(parts[2],10)}`:(t.date||'');
+        const dPt=calcTxDisplayPt(t)+(typeof pcCalc==='function'?pcCalc(t):0);
+        const ptBadge=dPt>0?`<span class="cust-pt-mini">+${dPt}pt</span>`:'';
+        const ptPayTag=isPointPayment(t)?'<span class="cust-pt-mini is-pay">ポイント払</span>':'';
+        return `<button type="button" class="cust-item-row cust-tx-btn" onclick="openTxDetailModal('${t.id}')">
+          <span class="cust-tx-date">${bankEsc(md)}</span>
+          <div class="cust-item-body">
+            <div class="cust-item-title">${bankEsc(t.shop||'利用先不明')}</div>
+            <div class="cust-item-sub">${bankEsc(t.method||'')} ${ptPayTag}${ptBadge}</div>
+          </div>
+          <div class="cust-item-amt">¥${(t.amount||0).toLocaleString()}</div>
+        </button>`;
+      }).join('');
+    }
   }
 }
 
@@ -12717,6 +13341,7 @@ function switchTab(id){
   if(id==='calendar'){renderCalendar();if(selDate)selectDay(selDate);}
   if(id==='points'){renderPtTab();if(window.ptHeroReplay)window.ptHeroReplay();}
   if(id==='assets')renderAssets();
+  if(id==='custom')renderCustomTab();
   if(id==='campaign')renderCampaignSummary();
   window.scrollTo({top:0,behavior:'smooth'});
   if(id==='sync'){renderCatList();renderMinorCatSettings();renderMethodList();renderPointLogoList();renderChargePairList();renderStorePointRules();renderJcbPartnerList();renderJcbCampaignSettings();renderBrandList();renderShopLogoList();renderCardSettingList();sbRenderStatus();}
@@ -12739,7 +13364,7 @@ function applyDark(on){
     if(media.includes('dark'))m.setAttribute('content','#000000');
     else m.setAttribute('content',on?'#000000':'#f6f6f6');
   });
-  setTimeout(()=>{renderPayChart();renderCatChart();if(S.activeTab==='assets')renderAssets();},50);
+  setTimeout(()=>{renderPayChart();renderCatChart();if(S.activeTab==='assets')renderAssets();if($('pane-custom')&&$('pane-custom').classList.contains('active'))renderCustomTab();},50);
 }
 
 // ============================================================
@@ -16649,10 +17274,156 @@ body[data-theme="mono"] .ai-credit-panel,body[data-theme="mono"] .ai-chart-card,
 body[data-theme="nothing"] .ai-credit-panel,body[data-theme="nothing"] .ai-chart-card,body[data-theme="nothing"] .ai-diag-card{border:1px dashed var(--border);border-radius:18px;}
 body[data-theme="paytent"] .ai-credit-panel,body[data-theme="paytent"] .ai-chart-card,body[data-theme="paytent"] .ai-diag-card,body[data-theme="paytent"] .ai-kpi-item{border-radius:18px;border-color:var(--border);}
 
+/* ===== カスタムタブ（3テーマ共通ベース＋テーマ別調整） ===== */
+.cust-hero-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.cust-hero-eyebrow{font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.06em;margin-bottom:4px;}
+.cust-hero-title{font-size:20px;font-weight:800;color:var(--text);line-height:1.25;margin:0;}
+.cust-hero-sub{font-size:12px;color:var(--text2);margin:4px 0 0;line-height:1.5;}
+.cust-edit-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s;}
+.cust-edit-btn:hover{border-color:var(--text);background:var(--primary);color:var(--primary-text);}
+
+.cust-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.cust-sec-head-wrap{flex-wrap:wrap;}
+.cust-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:var(--card2);color:var(--text2);border:1px solid var(--border);}
+.cust-pill.is-ok{background:var(--green-light);color:var(--green);border-color:color-mix(in srgb,var(--green) 35%,transparent);}
+.cust-pill.is-warn{background:var(--amber-light);color:var(--amber);border-color:color-mix(in srgb,var(--amber) 40%,transparent);}
+.cust-pill.is-over{background:var(--red-light);color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);}
+
+.cust-rate-block{padding:14px 16px;border-radius:14px;background:var(--card2);border:1px solid var(--border2);display:flex;flex-direction:column;gap:10px;}
+.cust-rate-net{background:color-mix(in srgb,var(--green-light) 42%,var(--card2));border-color:color-mix(in srgb,var(--green) 24%,var(--border2));}
+.cust-rate-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.cust-rate-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;font-weight:700;color:var(--text2);margin-bottom:4px;}
+.cust-diff-badge{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;background:var(--green-light);color:var(--green);border:1px solid color-mix(in srgb,var(--green) 35%,transparent);}
+.cust-rate-pct-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+.cust-big-num{font-size:30px;font-weight:800;color:var(--text);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
+.cust-meta-inline{font-size:11.5px;font-weight:700;color:var(--text2);font-variant-numeric:tabular-nums;}
+.cust-meta-inline.is-over{color:var(--red);}
+.cust-meta-inline.is-good{color:var(--green);}
+.cust-amt-col{text-align:right;margin-left:auto;}
+.cust-amt-main{font-size:16px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.2;}
+.cust-amt-sub{font-size:11px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums;margin-top:2px;}
+
+.cust-bar-track{width:100%;height:10px;border-radius:999px;background:var(--border);overflow:hidden;}
+.cust-bar-fill{height:100%;border-radius:999px;background:var(--primary);transition:width .45s cubic-bezier(.2,.8,.2,1);}
+.cust-bar-fill[data-tier="warn"]{background:var(--amber);}
+.cust-bar-fill[data-tier="over"]{background:var(--red);}
+.cust-bar-fill.cust-bar-net{background:var(--green);}
+.cust-bar-fill.cust-bar-net[data-tier="warn"]{background:var(--amber);}
+.cust-bar-fill.cust-bar-net[data-tier="over"]{background:var(--red);}
+
+.cust-chip-row{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px;}
+.cust-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--border);font-size:10.5px;color:var(--text2);font-variant-numeric:tabular-nums;}
+.cust-chip strong{color:var(--text);font-weight:800;}
+.cust-chip.is-good strong{color:var(--green);}
+.cust-chip.is-over strong{color:var(--red);}
+.cust-period-note{font-size:11px;color:var(--text3);margin-top:4px;font-variant-numeric:tabular-nums;}
+.cust-history-details{border-top:1px solid var(--border2);padding-top:10px;}
+.cust-history-summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:11.5px;font-weight:700;color:var(--text2);list-style:none;user-select:none;}
+.cust-history-summary::-webkit-details-marker{display:none;}
+.cust-history-details[open] .cust-history-summary svg{transform:rotate(180deg);}
+.cust-history-summary svg{transition:transform .18s ease;}
+.cust-history-wrap{margin-top:10px;overflow-x:auto;}
+.cust-hist-tbl{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;}
+.cust-hist-tbl th,.cust-hist-tbl td{padding:7px 8px;border-bottom:1px solid var(--border2);white-space:nowrap;text-align:left;color:var(--text);}
+.cust-hist-tbl th{font-size:10.5px;font-weight:700;color:var(--text3);}
+.cust-hist-tbl .num{text-align:right;}
+.cust-hist-tbl td.is-good{color:var(--green);font-weight:700;}
+.cust-hist-tbl td.is-over{color:var(--red);font-weight:700;}
+.cust-hist-tbl tr:last-child td{border-bottom:none;}
+
+.cust-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+@media (max-width:639px){.cust-kpi-grid{grid-template-columns:1fr;}}
+.cust-kpi-tile{padding:12px 14px;border-radius:12px;background:var(--card2);border:1px solid var(--border2);display:flex;flex-direction:column;gap:3px;}
+.cust-kpi-lbl{font-size:10.5px;font-weight:700;color:var(--text3);}
+.cust-kpi-val{font-size:16px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.25;}
+.cust-kpi-sub{font-size:10.5px;color:var(--text2);font-variant-numeric:tabular-nums;}
+
+.cust-seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--card2);border:1px solid var(--border);gap:2px;}
+.cust-seg-btn{padding:5px 12px;border-radius:999px;border:none;background:transparent;color:var(--text2);font-size:11px;font-weight:700;cursor:pointer;transition:background .15s,color .15s;}
+.cust-seg-btn.active{background:var(--primary);color:var(--primary-text);}
+
+.cust-chart-grid{display:grid;grid-template-columns:minmax(200px,240px) 1fr;gap:20px;align-items:center;}
+@media (max-width:720px){.cust-chart-grid{grid-template-columns:1fr;}}
+.cust-chart-wrap{position:relative;height:216px;width:100%;max-width:240px;margin:0 auto;}
+.cust-chart-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;padding:0 16px;}
+.cust-chart-center-lbl{font-size:10px;font-weight:700;color:var(--text3);}
+.cust-chart-center-val{font-size:17px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px;}
+.cust-chart-center-sub{font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums;margin-top:2px;}
+
+.cust-pay-list{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.cust-pay-row{display:flex;flex-direction:column;gap:5px;}
+.cust-pay-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.cust-pay-name-wrap{display:flex;align-items:center;gap:7px;min-width:0;}
+.cust-dot{width:8px;height:8px;border-radius:50%;flex:none;}
+.cust-pay-name{font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cust-pay-cnt{font-size:10px;color:var(--text3);flex:none;font-variant-numeric:tabular-nums;}
+.cust-pay-nums{display:flex;align-items:baseline;gap:8px;flex:none;font-variant-numeric:tabular-nums;}
+.cust-pay-amt{font-size:12.5px;font-weight:800;color:var(--text);}
+.cust-pay-pct{font-size:11px;font-weight:700;color:var(--text2);min-width:40px;text-align:right;}
+.cust-mini-bar{width:100%;height:5px;border-radius:999px;background:var(--border);overflow:hidden;}
+.cust-mini-bar > div{height:100%;border-radius:999px;transition:width .4s ease;}
+
+.cust-extra-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;align-items:start;}
+@media (max-width:860px){.cust-extra-grid{grid-template-columns:1fr;}}
+.cust-list{display:flex;flex-direction:column;}
+.cust-tx-scroll{max-height:320px;overflow-y:auto;}
+.cust-item-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--border2);width:100%;text-align:left;background:transparent;border-left:none;border-right:none;border-top:none;}
+.cust-item-row:last-child{border-bottom:none;}
+.cust-tx-btn{cursor:pointer;border-radius:8px;padding:9px 8px;transition:background .12s;}
+.cust-tx-btn:hover{background:var(--card2);}
+.cust-tx-date{font-size:11px;font-weight:700;color:var(--text3);min-width:34px;flex:none;font-variant-numeric:tabular-nums;}
+.cust-item-body{flex:1;min-width:0;}
+.cust-item-title{font-size:12.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cust-item-sub{font-size:10.5px;color:var(--text3);margin-top:2px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.cust-item-amt{font-size:13px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;flex:none;}
+.cust-count-badge{font-size:11px;font-weight:700;color:var(--text3);font-variant-numeric:tabular-nums;}
+.cust-pt-mini{display:inline-flex;align-items:center;padding:0 6px;border-radius:999px;font-size:9.5px;font-weight:700;background:var(--green-light);color:var(--green);}
+.cust-pt-mini.is-pay{background:var(--amber-light);color:var(--amber);}
+.cust-empty{padding:20px 8px;text-align:center;font-size:12px;color:var(--text3);}
+
+/* テーマ別オーバーライド: 1. みんなの銀行ライク (mono) */
+body[data-theme="mono"] .cust-rate-block,
+body[data-theme="mono"] .cust-kpi-tile{border-radius:4px;}
+body[data-theme="mono"] .cust-edit-btn,
+body[data-theme="mono"] .cust-seg,
+body[data-theme="mono"] .cust-seg-btn,
+body[data-theme="mono"] .cust-pill,
+body[data-theme="mono"] .cust-chip,
+body[data-theme="mono"] .cust-diff-badge{border-radius:2px;}
+body[data-theme="mono"] .cust-bar-track,
+body[data-theme="mono"] .cust-bar-fill,
+body[data-theme="mono"] .cust-mini-bar,
+body[data-theme="mono"] .cust-mini-bar > div{border-radius:1px;}
+
+/* テーマ別オーバーライド: 2. Nothing OS ライク (nothing) */
+body[data-theme="nothing"] .cust-rate-block,
+body[data-theme="nothing"] .cust-kpi-tile{border:1px dashed var(--border);border-radius:16px;}
+body[data-theme="nothing"] .cust-hero-eyebrow,
+body[data-theme="nothing"] .cust-big-num,
+body[data-theme="nothing"] .cust-chart-center-val,
+body[data-theme="nothing"] .cust-kpi-val{font-family:'Space Mono','DotGothic16',monospace;}
+body[data-theme="nothing"] .cust-hero-title{font-family:'DotGothic16','Figtree','Noto Sans JP',sans-serif;letter-spacing:.03em;}
+body[data-theme="nothing"] .cust-seg{border:1px dashed var(--border);}
+body[data-theme="nothing"] .cust-seg-btn.active{background:#d71921;color:#ffffff;}
+body[data-theme="nothing"] .cust-bar-track,
+body[data-theme="nothing"] .cust-bar-fill{border-radius:3px;}
+
+/* テーマ別オーバーライド: 3. Paytent ライク (paytent) */
+body[data-theme="paytent"] .cust-hero-title,
+body[data-theme="paytent"] .cust-big-num,
+body[data-theme="paytent"] .cust-chart-center-val{font-family:'Faculty Glyphic','Geist','Noto Sans JP',sans-serif;font-weight:400;letter-spacing:-.02em;}
+body[data-theme="paytent"] .cust-rate-block,
+body[data-theme="paytent"] .cust-kpi-tile{border-radius:18px;border-color:var(--border);}
+body[data-theme="paytent"] .cust-bar-fill{background:var(--accent,#fc4c02);}
+body[data-theme="paytent"] .cust-bar-fill.cust-bar-net{background:var(--green,#22a55b);}
+body[data-theme="paytent"] .cust-bar-fill[data-tier="over"]{background:var(--red);}
+body[data-theme="paytent"] .cust-seg-btn.active{background:var(--primary);color:var(--primary-text);}
+
 /* ===== 閲覧専用モード時：設定・編集系UIの明確な無効化 ===== */
 body.ro-on #btn-settings{opacity:.35!important;}
 body.ro-on #home-hero .hh-btn,
-body.ro-on #asset-hero .ah-btn{opacity:.38!important;cursor:not-allowed!important;}
+body.ro-on #asset-hero .ah-btn,
+body.ro-on #custom-hero .cust-edit-btn{opacity:.38!important;cursor:not-allowed!important;}
 body.ro-on #pane-sync button:not(#sb-login-btn):not(#sb-logout-btn),
 body.ro-on #pane-sync input,
 body.ro-on #pane-sync select,
@@ -16711,6 +17482,7 @@ body.ro-on #ledger-modal-overlay button[onclick*="removeLedgerTx"]{opacity:.35!i
         }
         if(typeof renderPayChart==='function') renderPayChart();
         if(typeof renderCatChart==='function') renderCatChart();
+        if(typeof renderCustomTab==='function' && document.getElementById('pane-custom') && document.getElementById('pane-custom').classList.contains('active')) renderCustomTab();
         if(typeof renderAssets==='function' && document.getElementById('pane-assets') && document.getElementById('pane-assets').classList.contains('active')) renderAssets();
         if(typeof renderMarketCard==='function' && document.getElementById('pane-assets') && document.getElementById('pane-assets').classList.contains('active')) renderMarketCard();
       }catch(e){}
