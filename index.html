@@ -2400,11 +2400,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div>
         <div class="cust-hero-eyebrow" id="cust-month-label">--年--月時点</div>
         <h2 class="cust-hero-title">カスタム分析</h2>
-        <p class="cust-hero-sub">昼食（大学）の累計予算充足率（前月繰越込み）と決済手段の割合を一覧で確認できます。</p>
+        <p class="cust-hero-sub">昼食（大学）の支給累計に対する予算充足率（前月繰越込み）と決済手段の割合を確認できます。</p>
       </div>
-      <button type="button" class="cust-edit-btn" onclick="openBudgetModal()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
-        予算を編集
+      <button type="button" class="cust-edit-btn" onclick="openAddModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        取引を追加
       </button>
     </div>
   </div>
@@ -2415,7 +2415,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div>
         <div class="pt-title" style="margin:0;">
           <span class="pt-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span>
-          昼食（大学）の累計予算充足率
+          昼食（大学）の予算充足率（支給累計）
         </div>
         <div id="cust-period-note" class="cust-period-note">集計期間を読み込み中...</div>
       </div>
@@ -2426,18 +2426,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
     <div class="cust-rate-block">
       <div class="cust-rate-top">
         <div>
-          <div class="cust-rate-label">累計予算充足率（通常・繰越込み）</div>
+          <div class="cust-rate-label">予算充足率（通常・支給累計比）</div>
           <div class="cust-rate-pct-row">
             <span id="cust-gross-pct" class="cust-big-num">0.0%</span>
             <span id="cust-gross-remain" class="cust-meta-inline">累計残り ¥0</span>
           </div>
         </div>
         <div class="cust-amt-col">
-          <div class="cust-amt-main" id="cust-gross-amt">累計 ¥0</div>
-          <div class="cust-amt-sub" id="cust-budget-label">累計予算 未設定</div>
+          <div class="cust-amt-main" id="cust-gross-amt">累計支出 ¥0</div>
+          <div class="cust-amt-sub" id="cust-budget-label">累計支給 ¥0</div>
         </div>
       </div>
-      <div class="cust-bar-track" aria-label="昼食（大学）の通常累計予算充足率">
+      <div class="cust-bar-track" aria-label="昼食（大学）の通常予算充足率">
         <div id="cust-gross-bar" class="cust-bar-fill" style="width:0%;"></div>
       </div>
       <div id="cust-gross-breakdown" class="cust-chip-row"></div>
@@ -2448,7 +2448,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <div class="cust-rate-top">
         <div>
           <div class="cust-rate-label">
-            実質累計予算充足率（ポイント還元等考慮）
+            実質予算充足率（ポイント還元等考慮）
             <span id="cust-net-diff-badge" class="cust-diff-badge" style="display:none;">-0.0pt</span>
           </div>
           <div class="cust-rate-pct-row">
@@ -2461,7 +2461,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
           <div class="cust-amt-sub" id="cust-net-saving">累計還元・充当 -¥0</div>
         </div>
       </div>
-      <div class="cust-bar-track" aria-label="昼食（大学）の実質累計予算充足率">
+      <div class="cust-bar-track" aria-label="昼食（大学）の実質予算充足率">
         <div id="cust-net-bar" class="cust-bar-fill cust-bar-net" style="width:0%;"></div>
       </div>
       <div id="cust-net-breakdown" class="cust-chip-row"></div>
@@ -2486,10 +2486,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       </div>
     </div>
 
-    <!-- 月別の予算・繰越履歴 -->
+    <!-- 月別の支給・支出・繰越履歴 -->
     <details class="cust-history-details">
       <summary class="cust-history-summary">
-        <span>月別の予算・繰越履歴を見る</span>
+        <span>月別の支給・支出・繰越履歴を見る</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
       </summary>
       <div id="cust-monthly-history" class="cust-history-wrap"></div>
@@ -12229,6 +12229,13 @@ function isUnivLunchTx(t){
   return cat==='食費' && (t.categoryMinor||'')==='昼食（大学）';
 }
 
+// 昼食（大学）の支給分（収入取引で名称等に「昼食（大学）」または「昼食(大学)」を含むもの）
+function isUnivLunchGrantTx(t){
+  if(!t||t.type!=='income'||isKaetate(t)||isExcludedFromAggregate(t)) return false;
+  const rx=/昼食[\s（(]*大学[\s）)]*/;
+  return rx.test(t.shop||'') || rx.test(t.categoryMinor||'') || rx.test(t.memo||'');
+}
+
 function calcUnivLunchPointsForMonth(monthTxs, lunchTxs){
   const allTxs=monthTxs||[];
   if(!lunchTxs.length) return {earnedPts:0,olivePts:0,jcbPts:0,otherPts:0,storePts:0};
@@ -12252,7 +12259,7 @@ function calcUnivLunchPointsForMonth(monthTxs, lunchTxs){
   };
 }
 
-// 表示中の年月(S.viewYear, S.viewMonth)までの昼食（大学）累計・前月繰越を集計
+// 表示中の年月(S.viewYear, S.viewMonth)までの昼食（大学）支給累計・支出累計・前月繰越を集計
 function collectCumulativeUnivLunch(targetY, targetM){
   const targetNum=targetY*12+targetM;
   const candSet=new Set();
@@ -12267,43 +12274,26 @@ function collectCumulativeUnivLunch(targetY, targetM){
       }
     }
   }catch(_){}
-  if(S.monthlyBudgets){
-    Object.keys(S.monthlyBudgets).forEach(k=>{
-      const mm=/^(\d{4})-(\d{2})$/.exec(k);
-      if(mm){
-        const y=parseInt(mm[1],10), m=parseInt(mm[2],10);
-        if(y*12+m<=targetNum) candSet.add(`${y}-${String(m).padStart(2,'0')}`);
-      }
-    });
-  }
   const sortedKeys=Array.from(candSet).sort();
 
-  // 昼食（大学）の取引、または明示的な月別予算が初めて現れた月を開始月とする
-  let startYM=null;
-  for(let i=0;i<sortedKeys.length;i++){
-    const k=sortedKeys[i];
-    const [ys,ms]=k.split('-');
-    const y=parseInt(ys,10), m=parseInt(ms,10);
-    const txs=(y===S.viewYear&&m===S.viewMonth)?(S.transactions||[]):(loadTx(y,m)||[]);
-    const hasLunch=txs.some(isUnivLunchTx);
-    const hasExplicitBudget=!!(S.monthlyBudgets&&S.monthlyBudgets[k]&&S.monthlyBudgets[k].cat&&Number(S.monthlyBudgets[k].cat['昼食（大学）'])>0);
-    if(hasLunch||hasExplicitBudget){ startYM={y,m}; break; }
-  }
-  if(!startYM) startYM={y:targetY,m:targetM};
-
-  // 開始月〜表示月まで連続して月別集計（余剰・超過を翌月へ繰り越し）
   const months=[];
   const allLunchTxs=[];
+  const allGrantTxs=[];
   let curLunchTxs=[];
-  let cy=startYM.y, cm=startYM.m;
-  let runBudget=0, runGross=0, runNet=0, runPts=0, runPtPaid=0, runStorePts=0;
-  let prevBudget=0, prevGross=0, prevNet=0;
+  let runGrant=0, runGross=0, runNet=0, runPts=0, runPtPaid=0, runStorePts=0;
+  let prevGrant=0, prevGross=0, prevNet=0;
+  let curMonth=null;
 
-  while(cy<targetY||(cy===targetY&&cm<=targetM)){
-    const isCur=(cy===targetY&&cm===targetM);
-    const mTxs=(cy===S.viewYear&&cm===S.viewMonth)?(S.transactions||[]):(loadTx(cy,cm)||[]);
+  sortedKeys.forEach(k=>{
+    const [ys,ms]=k.split('-');
+    const y=parseInt(ys,10), m=parseInt(ms,10);
+    const isCur=(y===targetY&&m===targetM);
+    const mTxs=(y===S.viewYear&&m===S.viewMonth)?(S.transactions||[]):(loadTx(y,m)||[]);
     const mLunch=mTxs.filter(isUnivLunchTx);
-    const mBudget=Number((getEffectiveCatBudgets(cy,cm)||{})['昼食（大学）'])||0;
+    const mGrants=mTxs.filter(isUnivLunchGrantTx);
+    if(!isCur && !mLunch.length && !mGrants.length) return;
+
+    const mGrant=mGrants.reduce((s,t)=>s+(t.amount||0),0);
     const mGross=mLunch.reduce((s,t)=>s+(t.amount||0),0);
     let mPtPaid=0;
     mLunch.forEach(t=>{
@@ -12314,53 +12304,56 @@ function collectCumulativeUnivLunch(targetY, targetM){
     const mPts=ptInfo.earnedPts;
     const mNet=Math.max(0, mGross - mPts - mPtPaid);
 
-    const carryInGross=runBudget - runGross;
-    const carryInNet=runBudget - runNet;
+    const carryInGross=runGrant - runGross;
+    const carryInNet=runGrant - runNet;
     if(isCur){
-      prevBudget=runBudget;
+      prevGrant=runGrant;
       prevGross=runGross;
       prevNet=runNet;
       curLunchTxs=mLunch;
     }
 
-    runBudget+=mBudget;
+    runGrant+=mGrant;
     runGross+=mGross;
     runNet+=mNet;
     runPts+=mPts;
     runPtPaid+=mPtPaid;
     runStorePts+=ptInfo.storePts;
     mLunch.forEach(t=>allLunchTxs.push(t));
+    mGrants.forEach(t=>allGrantTxs.push(t));
 
-    months.push({
-      y:cy, m:cm, label:`${cy}年${cm}月`, shortLabel:`${cy}/${String(cm).padStart(2,'0')}`,
-      budget:mBudget, gross:mGross, net:mNet, pts:mPts, ptPaid:mPtPaid,
+    const entry={
+      y, m, label:`${y}年${m}月`, shortLabel:`${y}/${String(m).padStart(2,'0')}`,
+      grant:mGrant, grantCount:mGrants.length,
+      gross:mGross, net:mNet, pts:mPts, ptPaid:mPtPaid,
       count:mLunch.length,
       carryInGross, carryInNet,
-      cumBudget:runBudget, cumGross:runGross, cumNet:runNet,
-      cumRemainGross:runBudget - runGross,
-      cumRemainNet:runBudget - runNet
-    });
+      cumGrant:runGrant, cumGross:runGross, cumNet:runNet,
+      cumRemainGross:runGrant - runGross,
+      cumRemainNet:runGrant - runNet
+    };
+    months.push(entry);
+    if(isCur) curMonth=entry;
+  });
 
-    cm++; if(cm>12){ cm=1; cy++; }
-  }
-
-  const curMonth=months[months.length-1]||{budget:0,gross:0,net:0,pts:0,ptPaid:0,count:0};
+  if(!curMonth) curMonth={grant:0,grantCount:0,gross:0,net:0,pts:0,ptPaid:0,count:0};
   return {
     months,
     startMonth:months[0]||null,
     curMonth,
     allLunchTxs,
+    allGrantTxs,
     curLunchTxs,
-    cumBudget:runBudget,
+    cumGrant:runGrant,
     cumGross:runGross,
     cumNet:runNet,
     cumPts:runPts,
     cumPtPaid:runPtPaid,
     cumStorePts:runStorePts,
-    carryoverGross:prevBudget - prevGross,
-    carryoverNet:prevBudget - prevNet,
-    effectiveCurBudgetGross:curMonth.budget + (prevBudget - prevGross),
-    effectiveCurBudgetNet:curMonth.budget + (prevBudget - prevNet)
+    carryoverGross:prevGrant - prevGross,
+    carryoverNet:prevGrant - prevNet,
+    effectiveCurGrantGross:curMonth.grant + (prevGrant - prevGross),
+    effectiveCurGrantNet:curMonth.grant + (prevGrant - prevNet)
   };
 }
 
@@ -12372,39 +12365,39 @@ function renderCustomTab(){
 
   const allTxs=S.transactions||[];
   const agg=collectCumulativeUnivLunch(S.viewYear, S.viewMonth);
-  const {months, startMonth, curMonth, allLunchTxs, curLunchTxs, cumBudget, cumGross, cumNet, cumPts, cumPtPaid, cumStorePts, carryoverGross, carryoverNet, effectiveCurBudgetGross} = agg;
+  const {months, startMonth, curMonth, allLunchTxs, allGrantTxs, curLunchTxs, cumGrant, cumGross, cumNet, cumPts, cumPtPaid, cumStorePts, carryoverGross, carryoverNet, effectiveCurGrantGross} = agg;
 
   const totalSaving=cumPts+cumPtPaid;
-  const grossPct=cumBudget>0 ? (cumGross/cumBudget)*100 : 0;
-  const netPct=cumBudget>0 ? (cumNet/cumBudget)*100 : 0;
+  const grossPct=cumGrant>0 ? (cumGross/cumGrant)*100 : 0;
+  const netPct=cumGrant>0 ? (cumNet/cumGrant)*100 : 0;
   const grossBarW=Math.min(grossPct,100);
   const netBarW=Math.min(netPct,100);
-  const grossTier=cumBudget>0 ? budgetTier(grossPct) : 'unset';
-  const netTier=cumBudget>0 ? budgetTier(netPct) : 'unset';
+  const grossTier=cumGrant>0 ? budgetTier(grossPct) : 'unset';
+  const netTier=cumGrant>0 ? budgetTier(netPct) : 'unset';
   const diffPt=Math.max(0, grossPct - netPct);
 
   // 集計期間ラベル
   const periodTxt=(months.length>1 && startMonth)
-    ? `集計期間: ${startMonth.label}〜${S.viewYear}年${S.viewMonth}月（${months.length}か月累計・前月残高を翌月繰越）`
-    : `集計期間: ${S.viewYear}年${S.viewMonth}月（1か月・余剰は翌月へ繰越）`;
+    ? `集計期間: ${startMonth.label}〜${S.viewYear}年${S.viewMonth}月（支給 ${allGrantTxs.length}件・支出 ${allLunchTxs.length}件・残高は翌月へ繰越）`
+    : `集計期間: ${S.viewYear}年${S.viewMonth}月（支給 ${allGrantTxs.length}件・支出 ${allLunchTxs.length}件）`;
   setText('cust-period-note', periodTxt);
 
   // ステータスピル
   const statusEl=$('cust-lunch-status');
   if(statusEl){
     statusEl.className='cust-pill '+(grossTier==='over'?'is-over':grossTier==='warn'?'is-warn':grossTier==='ok'?'is-ok':'is-unset');
-    statusEl.textContent=grossTier==='over'?'累計超過':grossTier==='warn'?'残りわずか':grossTier==='ok'?'順調':'予算未設定';
+    statusEl.textContent=grossTier==='over'?'支給額超過':grossTier==='warn'?'残りわずか':grossTier==='ok'?'順調':'支給記録なし';
   }
 
   // 通常ベース（累計・繰越込み）
-  setText('cust-gross-pct', cumBudget>0 ? `${grossPct.toFixed(1)}%` : '--%');
-  setText('cust-gross-amt', `累計 ¥${cumGross.toLocaleString()}`);
-  setText('cust-budget-label', cumBudget>0 ? `累計予算 ¥${cumBudget.toLocaleString()}` : '累計予算 未設定');
+  setText('cust-gross-pct', cumGrant>0 ? `${grossPct.toFixed(1)}%` : '--%');
+  setText('cust-gross-amt', `累計支出 ¥${cumGross.toLocaleString()}`);
+  setText('cust-budget-label', cumGrant>0 ? `累計支給 ¥${cumGrant.toLocaleString()}` : '累計支給 ¥0');
   const gRemEl=$('cust-gross-remain');
   if(gRemEl){
-    if(cumBudget<=0){ gRemEl.textContent='予算を設定すると充足率を計算します'; gRemEl.className='cust-meta-inline'; }
-    else if(cumGross>cumBudget){ gRemEl.textContent=`累計超過 ¥${(cumGross-cumBudget).toLocaleString()}`; gRemEl.className='cust-meta-inline is-over'; }
-    else{ gRemEl.textContent=`累計残り ¥${Math.max(cumBudget-cumGross,0).toLocaleString()}`; gRemEl.className='cust-meta-inline'; }
+    if(cumGrant<=0){ gRemEl.textContent='収入に「昼食（大学）」支給分を登録すると充足率を計算します'; gRemEl.className='cust-meta-inline'; }
+    else if(cumGross>cumGrant){ gRemEl.textContent=`累計超過 ¥${(cumGross-cumGrant).toLocaleString()}`; gRemEl.className='cust-meta-inline is-over'; }
+    else{ gRemEl.textContent=`累計残り ¥${Math.max(cumGrant-cumGross,0).toLocaleString()}`; gRemEl.className='cust-meta-inline'; }
   }
   const gBar=$('cust-gross-bar');
   if(gBar){
@@ -12412,7 +12405,7 @@ function renderCustomTab(){
     gBar.dataset.tier=grossTier;
   }
 
-  // 通常ベース内訳チップ（繰越・今月予算・今月支出）
+  // 通常ベース内訳チップ（繰越・今月支給・今月支出）
   const gBdEl=$('cust-gross-breakdown');
   if(gBdEl){
     const gChips=[];
@@ -12420,20 +12413,20 @@ function renderCustomTab(){
       const coSign=carryoverGross>=0?'+':'-';
       const coCls=carryoverGross>0?' is-good':(carryoverGross<0?' is-over':'');
       gChips.push(`<span class="cust-chip${coCls}">前月繰越 <strong>${coSign}¥${Math.abs(carryoverGross).toLocaleString()}</strong></span>`);
-      gChips.push(`<span class="cust-chip">今月利用可能枠 <strong>¥${effectiveCurBudgetGross.toLocaleString()}</strong></span>`);
+      gChips.push(`<span class="cust-chip">今月利用可能枠 <strong>¥${effectiveCurGrantGross.toLocaleString()}</strong></span>`);
     }
-    gChips.push(`<span class="cust-chip">今月予算 <strong>¥${curMonth.budget.toLocaleString()}</strong></span>`);
+    gChips.push(`<span class="cust-chip">今月支給 <strong>¥${curMonth.grant.toLocaleString()}</strong></span>`);
     gChips.push(`<span class="cust-chip">今月支出 <strong>¥${curMonth.gross.toLocaleString()}</strong></span>`);
     gBdEl.innerHTML=gChips.join('');
   }
 
   // 実質ベース（ポイント還元等考慮・累計）
-  setText('cust-net-pct', cumBudget>0 ? `${netPct.toFixed(1)}%` : '--%');
+  setText('cust-net-pct', cumGrant>0 ? `${netPct.toFixed(1)}%` : '--%');
   setText('cust-net-amt', `実質累計 ¥${cumNet.toLocaleString()}`);
   setText('cust-net-saving', totalSaving>0 ? `累計還元・充当 -¥${totalSaving.toLocaleString()}` : '累計還元・充当 ¥0');
   const diffBadge=$('cust-net-diff-badge');
   if(diffBadge){
-    if(cumBudget>0 && diffPt>=0.05){
+    if(cumGrant>0 && diffPt>=0.05){
       diffBadge.style.display='inline-flex';
       diffBadge.textContent=`-${diffPt.toFixed(1)}pt`;
     }else{
@@ -12442,9 +12435,9 @@ function renderCustomTab(){
   }
   const nRemEl=$('cust-net-remain');
   if(nRemEl){
-    if(cumBudget<=0){ nRemEl.textContent=`実質累計負担 ¥${cumNet.toLocaleString()}`; nRemEl.className='cust-meta-inline'; }
-    else if(cumNet>cumBudget){ nRemEl.textContent=`実質累計超過 ¥${(cumNet-cumBudget).toLocaleString()}`; nRemEl.className='cust-meta-inline is-over'; }
-    else{ nRemEl.textContent=`実質累計残り ¥${Math.max(cumBudget-cumNet,0).toLocaleString()}`; nRemEl.className='cust-meta-inline is-good'; }
+    if(cumGrant<=0){ nRemEl.textContent=`実質累計負担 ¥${cumNet.toLocaleString()}`; nRemEl.className='cust-meta-inline'; }
+    else if(cumNet>cumGrant){ nRemEl.textContent=`実質累計超過 ¥${(cumNet-cumGrant).toLocaleString()}`; nRemEl.className='cust-meta-inline is-over'; }
+    else{ nRemEl.textContent=`実質累計残り ¥${Math.max(cumGrant-cumNet,0).toLocaleString()}`; nRemEl.className='cust-meta-inline is-good'; }
   }
   const nBar=$('cust-net-bar');
   if(nBar){
@@ -12470,8 +12463,8 @@ function renderCustomTab(){
   }
 
   // KPI 1: 残り登校日 / 1日目安（繰越込み残高ベース）
-  const dailyGross=calcDailyAllowance(cumGross,cumBudget,'昼食（大学）');
-  const dailyNet=calcDailyAllowance(cumNet,cumBudget,'昼食（大学）');
+  const dailyGross=calcDailyAllowance(cumGross,cumGrant,'昼食（大学）');
+  const dailyNet=calcDailyAllowance(cumNet,cumGrant,'昼食（大学）');
   if(dailyGross){
     setText('cust-kpi-daily-lbl',`残り${dailyGross.daysLeft}登校日 / 1日目安（繰越込み）`);
     setText('cust-kpi-daily-val',`¥${dailyGross.perDay.toLocaleString()}/日`);
@@ -12479,7 +12472,7 @@ function renderCustomTab(){
   }else{
     setText('cust-kpi-daily-lbl','残り登校日 / 1日目安（繰越込み）');
     setText('cust-kpi-daily-val','--');
-    setText('cust-kpi-daily-sub', cumBudget<=0 ? '昼食（大学）の予算を設定してください' : '当月の残り登校日がありません');
+    setText('cust-kpi-daily-sub', cumGrant<=0 ? '支給分の収入明細を登録してください' : '当月の残り登校日がありません');
   }
 
   // KPI 2: 累計利用回数 / 1回平均
@@ -12495,7 +12488,7 @@ function renderCustomTab(){
   setText('cust-kpi-pts-val', `${cumPts.toLocaleString()} pt`);
   setText('cust-kpi-pts-sub', `実質還元率 ${effRateAll.toFixed(2)}%（今月 ${curMonth.pts.toLocaleString()} pt）`);
 
-  // 月別の予算・繰越履歴テーブル
+  // 月別の支給・支出・繰越履歴テーブル
   const histEl=$('cust-monthly-history');
   if(histEl){
     if(!months.length){
@@ -12507,16 +12500,17 @@ function renderCustomTab(){
         const sav=m.pts+m.ptPaid;
         return `<tr>
           <td>${bankEsc(m.shortLabel)}</td>
-          <td class="num">¥${m.budget.toLocaleString()}</td>
+          <td class="num">¥${m.grant.toLocaleString()}</td>
           <td class="num">¥${m.gross.toLocaleString()}</td>
           <td class="num">${sav>0?'-¥'+sav.toLocaleString():'¥0'}</td>
           <td class="num ${remCls}">${remSign}¥${Math.abs(m.cumRemainGross).toLocaleString()}</td>
         </tr>`;
       }).join('');
       histEl.innerHTML=`<table class="cust-hist-tbl">
-        <thead><tr><th>年月</th><th class="num">月間予算</th><th class="num">支出</th><th class="num">還元等</th><th class="num">繰越残高</th></tr></thead>
+        <thead><tr><th>年月</th><th class="num">支給額</th><th class="num">支出</th><th class="num">還元等</th><th class="num">繰越残高</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
-      </table>`;
+      </table>
+      <div style="font-size:10px;color:var(--text3);margin-top:8px;line-height:1.5;">収入取引のうち名称等に「昼食（大学）」または「昼食(大学)」を含む明細を支給額として自動集計しています。</div>`;
     }
   }
 
