@@ -1719,6 +1719,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
       <button type="button" id="wc-next" class="wc-arrow wc-next" aria-label="次のカードへ" hidden onclick="walletCardsScrollBy(1)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
     </div>
     <div id="wallet-cards-dots" style="display:none;justify-content:center;gap:6px;margin-top:10px;"></div>
+    <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+      <button type="button" onclick="openInstallmentSimModal()" class="btn btn-ghost" style="font-size:11px;padding:6px 12px;border-radius:99px;">📊 分割払い手数料を調べる・比較</button>
+    </div>
   </div>
 
   <!-- 取引明細一覧（もっと見る で展開） -->
@@ -3386,6 +3389,26 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div id="tx-fixedcost-desc" style="font-size:9px;color:var(--text3);margin-top:5px;margin-left:24px;">この日付を基準に、翌月以降も自動的に取引として計上されます。「サブスクリプション」カテゴリを選ぶと自動でオンになります</div>
       </div>
 
+      <!-- 分割払い（クレジットカード払いのみ表示） -->
+      <div id="tx-installment-wrap" style="margin-bottom:14px;display:none;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <label style="font-size:11px;font-weight:700;color:var(--text2);margin:0;">支払い回数（分割払い）</label>
+          <button type="button" onclick="openInstallmentSimModal((document.getElementById('tx-method')||{}).value, (document.getElementById('tx-amount')||{}).value)" class="btn btn-ghost" style="font-size:10px;padding:3px 9px;border-radius:99px;">📊 手数料を調べる・比較</button>
+        </div>
+        <select id="tx-installments" onchange="updateTxInstallmentUi()" style="width:100%;padding:9px 12px;font-size:12px;border-radius:10px;">
+          <option value="1">1回払い（一括・手数料無料）</option>
+        </select>
+        <div id="tx-inst-mode-wrap" style="display:none;margin-top:8px;">
+          <label style="font-size:10px;font-weight:700;color:var(--text2);display:block;margin-bottom:3px;">分割の指定方法（楽天カード）</label>
+          <select id="tx-inst-mode" onchange="updateTxInstallmentUi()" style="width:100%;padding:7px 10px;font-size:11.5px;border-radius:8px;">
+            <option value="normal">購入時に指定（実質年率 12.25%〜15.00%）</option>
+            <option value="after">あとから分割に変更（実質年率 17.64%）</option>
+          </select>
+        </div>
+        <div id="tx-inst-preview" style="display:none;margin-top:8px;padding:8px 10px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:11px;line-height:1.6;"></div>
+        <div style="font-size:9.5px;color:var(--text3);margin-top:5px;line-height:1.5;">2回以上を選ぶと、登録カードの手数料率で計算した毎月の請求額が各月のカード請求に自動で振り分けられます。</div>
+      </div>
+
       <!-- 引き落とし月の調整（クレジットカード払いのみ表示） -->
       <div id="tx-billdelay-wrap" style="margin-bottom:14px;display:none;">
         <label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px;">引き落とし月の調整（任意）</label>
@@ -3436,6 +3459,73 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <button id="tx-modal-cancel" type="button" class="btn btn-ghost" style="flex:1;min-height:42px;font-size:12px;">キャンセル</button>
         <button id="tx-modal-save" type="button" class="btn btn-primary" style="flex:2;min-height:42px;font-size:12px;">保存する</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 分割払い手数料シミュレーター・比較モーダル ==================== -->
+<div id="installment-sim-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:8400;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)hideModal('installment-sim-modal-overlay')">
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;width:min(540px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div>
+        <div style="font-size:15px;font-weight:800;color:var(--text);">📊 分割払い手数料シミュレーター</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:2px;">登録されているクレジットカードの手数料・月額を調べて比較できます</div>
+      </div>
+      <button type="button" onclick="hideModal('installment-sim-modal-overlay')" class="btn btn-ghost" style="padding:5px 10px;font-size:12px;border-radius:99px;">✕</button>
+    </div>
+    <div style="padding:16px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;">
+      <!-- 金額入力 -->
+      <div>
+        <label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px;">利用金額（円）</label>
+        <input id="inst-sim-amount" type="number" min="0" step="100" value="50000" oninput="renderInstallmentSim()" style="width:100%;padding:9px 12px;font-size:14px;font-weight:700;font-family:monospace;border-radius:10px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+          <button type="button" onclick="$('inst-sim-amount').value=10000;renderInstallmentSim();" class="btn btn-ghost" style="font-size:10px;padding:3px 9px;border-radius:99px;">¥10,000</button>
+          <button type="button" onclick="$('inst-sim-amount').value=30000;renderInstallmentSim();" class="btn btn-ghost" style="font-size:10px;padding:3px 9px;border-radius:99px;">¥30,000</button>
+          <button type="button" onclick="$('inst-sim-amount').value=50000;renderInstallmentSim();" class="btn btn-ghost" style="font-size:10px;padding:3px 9px;border-radius:99px;">¥50,000</button>
+          <button type="button" onclick="$('inst-sim-amount').value=100000;renderInstallmentSim();" class="btn btn-ghost" style="font-size:10px;padding:3px 9px;border-radius:99px;">¥100,000</button>
+          <button type="button" onclick="$('inst-sim-amount').value=200000;renderInstallmentSim();" class="btn btn-ghost" style="font-size:10px;padding:3px 9px;border-radius:99px;">¥200,000</button>
+        </div>
+      </div>
+      <!-- タブ切替 -->
+      <div style="display:flex;gap:6px;background:var(--card2);padding:4px;border-radius:12px;border:1px solid var(--border);">
+        <button id="inst-sim-tab-card" type="button" onclick="setInstSimTab('card')" style="flex:1;padding:7px 10px;font-size:11.5px;font-weight:700;border-radius:9px;border:none;cursor:pointer;background:var(--primary);color:var(--primary-text);">カード別の回数表</button>
+        <button id="inst-sim-tab-compare" type="button" onclick="setInstSimTab('compare')" style="flex:1;padding:7px 10px;font-size:11.5px;font-weight:700;border-radius:9px;border:none;cursor:pointer;background:transparent;color:var(--text2);">登録カード間で比較</button>
+      </div>
+      <!-- カード別選択 -->
+      <div id="inst-sim-card-controls" style="display:flex;flex-direction:column;gap:8px;">
+        <div>
+          <label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px;">クレジットカードを選択</label>
+          <select id="inst-sim-card" onchange="renderInstallmentSim()" style="width:100%;padding:9px 12px;font-size:12px;border-radius:10px;"></select>
+        </div>
+        <div id="inst-sim-mode-wrap" style="display:none;">
+          <label style="font-size:10.5px;font-weight:700;color:var(--text2);display:block;margin-bottom:3px;">分割の指定方法（楽天カード）</label>
+          <select id="inst-sim-mode" onchange="renderInstallmentSim()" style="width:100%;padding:7px 10px;font-size:11.5px;border-radius:8px;">
+            <option value="normal">購入時に指定（実質年率 12.25%〜15.00%）</option>
+            <option value="after">あとから分割に変更（実質年率 17.64%）</option>
+          </select>
+        </div>
+      </div>
+      <!-- 比較用回数選択 -->
+      <div id="inst-sim-compare-controls" style="display:none;">
+        <label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px;">比較する支払い回数</label>
+        <select id="inst-sim-compare-count" onchange="renderInstallmentSim()" style="width:100%;padding:9px 12px;font-size:12px;border-radius:10px;">
+          <option value="2">2回払い</option>
+          <option value="3">3回払い</option>
+          <option value="5">5回払い</option>
+          <option value="6" selected>6回払い</option>
+          <option value="10">10回払い</option>
+          <option value="12">12回払い</option>
+          <option value="15">15回払い</option>
+          <option value="18">18回払い</option>
+          <option value="20">20回払い</option>
+          <option value="24">24回払い</option>
+          <option value="30">30回払い</option>
+          <option value="36">36回払い</option>
+        </select>
+      </div>
+      <!-- 結果表示 -->
+      <div id="inst-sim-result"></div>
+      <div style="font-size:9.5px;color:var(--text3);line-height:1.5;">※ 各カード会社の公式「100円あたりの分割払手数料」をもとに試算しています。端数処理（初回調整）や加盟店・キャンペーン条件により実際の請求額と数円〜数十円前後する場合があります。</div>
     </div>
   </div>
 </div>
@@ -3663,6 +3753,268 @@ function rpaySplitOf(t){ if(!t||t.method!=='楽天ペイ'||!t.rpaySplit) return 
 function rpaySourceLabel(t){ const sp=rpaySplitOf(t); if(!sp) return RPAY_SOURCE_LABELS[rpaySourceOf(t)];
   return '併用（'+[sp.charge?'チャージ¥'+sp.charge.toLocaleString():'',sp.card?'カード¥'+sp.card.toLocaleString():'',sp.point?'ポイント¥'+sp.point.toLocaleString():''].filter(Boolean).join('・')+'）'; }
 function billMethodOf(t){ return (t.method==='楽天ペイ'&&t.rpaySource==='card') ? '楽天カード' : t.method; }
+
+// ===== クレジットカード分割払い：カード別手数料テーブル＆計算ヘルパー =====
+const CARD_INSTALLMENT_DEFAULT_RATES={
+  2:{per100:0,apr:0},
+  3:{per100:3.01,apr:18.0},
+  5:{per100:4.54,apr:18.0},
+  6:{per100:5.32,apr:18.0},
+  10:{per100:8.43,apr:18.0},
+  12:{per100:10.02,apr:18.0},
+  15:{per100:12.42,apr:18.0},
+  18:{per100:14.85,apr:18.0},
+  20:{per100:16.49,apr:18.0},
+  24:{per100:19.82,apr:18.0},
+  30:{per100:24.92,apr:18.0},
+  36:{per100:30.15,apr:18.0}
+};
+const CARD_INSTALLMENT_PRESETS={
+  '三井住友カード(Olive)':{
+    label:'三井住友カード(Olive)',
+    note:'2回払いは手数料無料。3回以上は実質年率14.70%〜17.91%（100円あたり2.46円〜29.52円）。',
+    rates:{
+      2:{per100:0,apr:0},
+      3:{per100:2.46,apr:14.70},
+      4:{per100:3.28,apr:15.64},
+      5:{per100:4.10,apr:16.25},
+      6:{per100:4.92,apr:16.68},
+      10:{per100:8.20,apr:17.51},
+      12:{per100:9.84,apr:17.69},
+      15:{per100:12.30,apr:17.84},
+      18:{per100:14.76,apr:17.90},
+      20:{per100:16.40,apr:17.91},
+      24:{per100:19.68,apr:17.88},
+      30:{per100:24.60,apr:17.79},
+      36:{per100:29.52,apr:17.65}
+    }
+  },
+  '楽天カード':{
+    label:'楽天カード',
+    note:'2回払いは手数料無料。購入時指定は実質年率12.25%〜15.00%、「あとから分割」は実質年率17.64%。',
+    rates:{
+      2:{per100:0,apr:0},
+      3:{per100:2.04,apr:12.25},
+      5:{per100:3.40,apr:13.50},
+      6:{per100:4.08,apr:13.75},
+      10:{per100:6.80,apr:14.50},
+      12:{per100:8.16,apr:14.75},
+      15:{per100:10.20,apr:15.00},
+      18:{per100:12.24,apr:15.00},
+      20:{per100:13.60,apr:15.00},
+      24:{per100:16.32,apr:15.00},
+      30:{per100:20.40,apr:15.00},
+      36:{per100:24.48,apr:15.00}
+    },
+    afterRates:{
+      3:{per100:2.95,apr:17.64},
+      5:{per100:4.45,apr:17.64},
+      6:{per100:5.20,apr:17.64},
+      10:{per100:8.26,apr:17.64},
+      12:{per100:9.81,apr:17.64},
+      15:{per100:12.16,apr:17.64},
+      18:{per100:14.54,apr:17.64},
+      20:{per100:16.14,apr:17.64},
+      24:{per100:19.40,apr:17.64},
+      30:{per100:24.38,apr:17.64},
+      36:{per100:29.49,apr:17.64}
+    }
+  },
+  'PayPayクレジット':{
+    label:'PayPayカード / PayPayクレジット',
+    note:'2回払いは手数料無料。3回以上は実質年率18.0%（100円あたり3.01円〜41.00円）。',
+    rates:Object.assign({},CARD_INSTALLMENT_DEFAULT_RATES,{48:{per100:41.00,apr:18.0}})
+  },
+  'JCBカードW':{
+    label:'JCBカードW',
+    note:'2回払いは手数料無料。3回以上は実質年率18.0%（100円あたり3.01円〜30.15円）。',
+    rates:CARD_INSTALLMENT_DEFAULT_RATES
+  },
+  'EPOSカード':{
+    label:'EPOSカード',
+    note:'2回払いは手数料無料。3回以上は実質年率18.0%（2025年10月改定後・100円あたり3.01円〜30.15円）。',
+    rates:CARD_INSTALLMENT_DEFAULT_RATES
+  }
+};
+function getCardInstallmentPreset(method){
+  const base=(method||'').replace('（ポイント払い）','');
+  if(CARD_INSTALLMENT_PRESETS[base]) return CARD_INSTALLMENT_PRESETS[base];
+  // 紐づけカードから親カードを探す
+  const cs=(S.cardSettings||[]).find(c=>!isDebitMethod(c.method)&&(c.method===base||getCardLinkedMethods(c).includes(base)));
+  if(cs&&CARD_INSTALLMENT_PRESETS[cs.method]) return CARD_INSTALLMENT_PRESETS[cs.method];
+  return {
+    label:base||'クレジットカード（標準）',
+    note:'一般的なクレジットカードの分割手数料（実質年率18.0%目安・2回払い無料）で試算しています。',
+    rates:CARD_INSTALLMENT_DEFAULT_RATES
+  };
+}
+function getInstallmentRateInfo(method, count, mode){
+  const n=parseInt(count,10)||1;
+  if(n<=1) return {per100:0,apr:0};
+  const preset=getCardInstallmentPreset(method);
+  const table=(mode==='after'&&preset.afterRates)?preset.afterRates:preset.rates;
+  if(table&&table[n]) return table[n];
+  if(CARD_INSTALLMENT_DEFAULT_RATES[n]) return CARD_INSTALLMENT_DEFAULT_RATES[n];
+  // テーブルにない回数は実質年率18%相当で近似
+  const per100=Math.round((n*0.84)*100)/100;
+  return {per100,apr:18.0};
+}
+function calcInstallmentPlan(amount, count, method, mode, customFee){
+  const amt=Math.max(0,Math.round(Number(amount)||0));
+  const n=parseInt(count,10)||1;
+  if(n<=1) return {count:1,amount:amt,fee:0,total:amt,first:amt,monthly:amt,per100:0,apr:0};
+  const info=getInstallmentRateInfo(method,n,mode);
+  const fee=(customFee!=null&&!isNaN(customFee)&&customFee>=0)?Math.round(Number(customFee)):Math.floor(amt*(info.per100/100));
+  const total=amt+fee;
+  const monthly=Math.floor(total/n);
+  const first=total-monthly*(n-1);
+  return {count:n,amount:amt,fee,total,first,monthly,per100:info.per100,apr:info.apr};
+}
+function addMonthsSafe(dateObj, addM){
+  const d=new Date(dateObj);
+  if(!addM||isNaN(d)) return d;
+  const r=new Date(d.getFullYear(),d.getMonth()+addM,1);
+  r.setDate(Math.min(d.getDate(),daysInMonth(r.getFullYear(),r.getMonth()+1)));
+  return r;
+}
+function getRegisteredCreditCardMethods(){
+  const fromSettings=(S.cardSettings||[]).filter(c=>c&&!isDebitMethod(c.method)).map(c=>c.method);
+  if(fromSettings.length>0) return [...new Set(fromSettings)];
+  return Object.keys(CARD_INSTALLMENT_PRESETS);
+}
+function updateTxInstallmentUi(){
+  const instSel=document.getElementById('tx-installments');
+  const modeWrap=document.getElementById('tx-inst-mode-wrap');
+  const modeSel=document.getElementById('tx-inst-mode');
+  const preview=document.getElementById('tx-inst-preview');
+  const method=(document.getElementById('tx-method')||{}).value||'';
+  const amount=parseFloat((document.getElementById('tx-amount')||{}).value)||0;
+  if(!instSel||!preview) return;
+  const count=parseInt(instSel.value,10)||1;
+  const isRakuten=method==='楽天カード'&&count>=3;
+  if(modeWrap) modeWrap.style.display=isRakuten?'block':'none';
+  if(count<=1){ preview.style.display='none'; return; }
+  const mode=(isRakuten&&modeSel&&modeSel.value==='after')?'after':'normal';
+  const plan=calcInstallmentPlan(amount,count,method,mode);
+  preview.style.display='block';
+  if(amount<=0){
+    preview.innerHTML=`<span style="color:var(--text3);">金額を入力すると、${method}（${count}回払い・実質年率${plan.apr}%）の手数料と月額が表示されます。</span>`;
+    return;
+  }
+  const monthlyLine=plan.first===plan.monthly
+    ? `毎月 <b>¥${plan.monthly.toLocaleString()}</b> × ${plan.count}回`
+    : `初回 <b>¥${plan.first.toLocaleString()}</b> ／ 2回目以降 <b>¥${plan.monthly.toLocaleString()}</b> × ${plan.count-1}回`;
+  preview.innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+      <span style="color:var(--text2);font-weight:700;">${count}回払い（実質年率 ${plan.apr}% / 100円あたり${plan.per100.toFixed(2)}円）</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:2px 0;"><span style="color:var(--text3);">分割手数料合計</span><span style="font-family:monospace;font-weight:700;color:${plan.fee>0?'var(--red)':'var(--green)'};">${plan.fee>0?'+¥'+plan.fee.toLocaleString():'¥0（無料）'}</span></div>
+    <div style="display:flex;justify-content:space-between;padding:2px 0;"><span style="color:var(--text3);">お支払い総額</span><span style="font-family:monospace;font-weight:800;color:var(--text);">¥${plan.total.toLocaleString()}</span></div>
+    <div style="padding-top:4px;margin-top:4px;border-top:1px solid var(--border);color:var(--text2);">${monthlyLine}</div>
+  `;
+}
+window.addEventListener('DOMContentLoaded',()=>{
+  const amtEl=document.getElementById('tx-amount');
+  if(amtEl) amtEl.addEventListener('input',()=>{ if(typeof updateTxInstallmentUi==='function') updateTxInstallmentUi(); });
+});
+
+let _instSimTab='card';
+function openInstallmentSimModal(defaultMethod, defaultAmount){
+  const cardSel=$('inst-sim-card');
+  const amtEl=$('inst-sim-amount');
+  if(amtEl&&defaultAmount&&parseFloat(defaultAmount)>0) amtEl.value=Math.round(parseFloat(defaultAmount));
+  if(cardSel){
+    const cards=getRegisteredCreditCardMethods();
+    const allCards=[...new Set([...cards,...Object.keys(CARD_INSTALLMENT_PRESETS)])];
+    const regSet=new Set(cards);
+    cardSel.innerHTML=allCards.map(m=>`<option value="${m}">${m}${regSet.has(m)?'（登録カード）':''}</option>`).join('');
+    if(defaultMethod&&allCards.includes(defaultMethod)) cardSel.value=defaultMethod;
+    else if(cards.length>0) cardSel.value=cards[0];
+  }
+  setInstSimTab('card');
+  showModal('installment-sim-modal-overlay');
+}
+function setInstSimTab(tab){
+  _instSimTab=tab==='compare'?'compare':'card';
+  const tCard=$('inst-sim-tab-card'), tCmp=$('inst-sim-tab-compare');
+  const cCard=$('inst-sim-card-controls'), cCmp=$('inst-sim-compare-controls');
+  if(tCard){ tCard.style.background=_instSimTab==='card'?'var(--primary)':'transparent'; tCard.style.color=_instSimTab==='card'?'var(--primary-text)':'var(--text2)'; }
+  if(tCmp){ tCmp.style.background=_instSimTab==='compare'?'var(--primary)':'transparent'; tCmp.style.color=_instSimTab==='compare'?'var(--primary-text)':'var(--text2)'; }
+  if(cCard) cCard.style.display=_instSimTab==='card'?'flex':'none';
+  if(cCmp) cCmp.style.display=_instSimTab==='compare'?'block':'none';
+  renderInstallmentSim();
+}
+function renderInstallmentSim(){
+  const res=$('inst-sim-result'); if(!res) return;
+  const amount=Math.max(0,Math.round(parseFloat(($('inst-sim-amount')||{}).value)||0));
+  if(_instSimTab==='card'){
+    const method=($('inst-sim-card')||{}).value||'';
+    const preset=getCardInstallmentPreset(method);
+    const modeWrap=$('inst-sim-mode-wrap');
+    const isRakuten=method==='楽天カード';
+    if(modeWrap) modeWrap.style.display=isRakuten?'block':'none';
+    const mode=(isRakuten&&($('inst-sim-mode')||{}).value==='after')?'after':'normal';
+    const table=(mode==='after'&&preset.afterRates)?preset.afterRates:preset.rates;
+    const counts=Object.keys(table).map(Number).sort((a,b)=>a-b);
+    res.innerHTML=`
+      <div style="font-size:10.5px;color:var(--text2);background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:8px;line-height:1.5;">${preset.note}</div>
+      <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;">
+        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+          <thead>
+            <tr style="background:var(--card2);color:var(--text2);border-bottom:1px solid var(--border);">
+              <th style="padding:8px 6px;text-align:left;">回数</th>
+              <th style="padding:8px 6px;text-align:right;">年率</th>
+              <th style="padding:8px 6px;text-align:right;">手数料</th>
+              <th style="padding:8px 6px;text-align:right;">支払総額</th>
+              <th style="padding:8px 6px;text-align:right;">月々目安</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${counts.map(n=>{
+              const p=calcInstallmentPlan(amount,n,method,mode);
+              return `<tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:7px 6px;font-weight:700;color:var(--text);">${n}回</td>
+                <td style="padding:7px 6px;text-align:right;font-family:monospace;color:var(--text3);">${p.apr.toFixed(2)}%</td>
+                <td style="padding:7px 6px;text-align:right;font-family:monospace;font-weight:700;color:${p.fee>0?'var(--red)':'var(--green)'};">${p.fee>0?'+¥'+p.fee.toLocaleString():'無料'}</td>
+                <td style="padding:7px 6px;text-align:right;font-family:monospace;font-weight:700;color:var(--text);">¥${p.total.toLocaleString()}</td>
+                <td style="padding:7px 6px;text-align:right;font-family:monospace;color:var(--text2);">¥${p.monthly.toLocaleString()}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }else{
+    const count=parseInt(($('inst-sim-compare-count')||{}).value,10)||6;
+    const cards=getRegisteredCreditCardMethods();
+    const rows=cards.map(m=>{
+      const p=calcInstallmentPlan(amount,count,m,'normal');
+      return {method:m,plan:p};
+    }).sort((a,b)=>a.plan.fee-b.plan.fee);
+    const minFee=rows.length?rows[0].plan.fee:0;
+    res.innerHTML=`
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${rows.map(r=>{
+          const isBest=rows.length>1&&r.plan.fee===minFee;
+          return `<div style="padding:10px 12px;border-radius:12px;background:var(--card2);border:1.5px solid ${isBest?'var(--primary)':'var(--border)'};">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                ${getMethodLogoHtml(r.method,{size:20,brandSize:10})}
+                <span style="font-size:12px;font-weight:700;color:var(--text);">${r.method}</span>
+                ${isBest?'<span class="fb-bdg fb-bdg-sm fb-bdg-pt">最安</span>':''}
+              </div>
+              <span style="font-size:12.5px;font-weight:800;font-family:monospace;color:${r.plan.fee>0?'var(--red)':'var(--green)'};">${r.plan.fee>0?'手数料 +¥'+r.plan.fee.toLocaleString():'手数料無料'}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10.5px;color:var(--text2);">
+              <span>実質年率 ${r.plan.apr}%（100円あたり${r.plan.per100.toFixed(2)}円）</span>
+              <span style="font-family:monospace;font-weight:700;">総額 ¥${r.plan.total.toLocaleString()}（月 ¥${r.plan.monthly.toLocaleString()}）</span>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  }
+}
 // 楽天ペイの還元率(%)：月別設定(S.rpayRates["YYYY-MM"])。その月の設定が無ければ、直近の過去月の設定を引き継ぐ（全く無ければ0.5%）
 const RPAY_DEFAULT_RATE=0.5;
 function getRpayRate(y,m){
@@ -9064,7 +9416,22 @@ function txBillDate(t){
   r.setDate(Math.min(d.getDate(),daysInMonth(r.getFullYear(),r.getMonth()+1)));
   return r;
 }
-function billScanStart(s){ return new Date(s.getFullYear(),s.getMonth()-3,1); } // 後ろ倒し(最大3か月)の取引も拾うため、3か月前から走査
+function billScanStart(s){
+  const minD=new Date(s.getFullYear(),s.getMonth()-3,1);
+  const limitD=new Date(s.getFullYear(),s.getMonth()-48,1);
+  let earliest=minD;
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      const m=k&&k.match(/^finboo_tx_(\d{4})_(\d{2})$/);
+      if(m){
+        const d=new Date(parseInt(m[1],10),parseInt(m[2],10)-1,1);
+        if(d>=limitD&&d<earliest) earliest=d;
+      }
+    }
+  }catch(_){}
+  return earliest;
+}
 
 function getMethodUsageInRange(method, startDate, endDate){
   const s=new Date(startDate); s.setHours(0,0,0,0);
@@ -9077,8 +9444,19 @@ function getMethodUsageInRange(method, startDate, endDate){
     const txs=isCurrentMonth ? S.transactions : (loadTx(cy,cm)||[]);
     txs.forEach(t=>{
       if(t.type==='income') return;
-      const td=txBillDate(t);
-      if(td<s||td>e) return;
+      const baseTd=txBillDate(t);
+      const instN=parseInt(t.installments,10)||1;
+      if(instN>=2){
+        if(billMethodOf(t)===method&&!isPointPayment(t)&&!isBillingOffset(t)){
+          const plan=calcInstallmentPlan(t.amount,instN,billMethodOf(t),t.installmentMode,t.installmentFee);
+          for(let k=0;k<plan.count;k++){
+            const td=addMonthsSafe(baseTd,k);
+            if(td>=s&&td<=e) sum+=(k===0?plan.first:plan.monthly);
+          }
+        }
+        return;
+      }
+      if(baseTd<s||baseTd>e) return;
       // カード請求集計は「実際にそのカードで支払われた金額」なので立替も含める（支出集計や統計は別途isKaetate()で除外している）
       { const sp=rpaySplitOf(t);
         if(sp){ if(method==='楽天カード'&&!isBillingOffset(t)) sum+=sp.card; }
@@ -11854,9 +12232,28 @@ function openCardDetailModal(csId){
     const isCurrentMonth=(cy===S.viewYear&&cmo===S.viewMonth);
     const txs=isCurrentMonth ? S.transactions : (loadTx(cy,cmo)||[]);
     txs.forEach(t=>{
-      const td=txBillDate(t);
-      if(td<s||td>e) return;
       if(t.type==='income') return;
+      const baseTd=txBillDate(t);
+      const instN=parseInt(t.installments,10)||1;
+      if(instN>=2){
+        const _bm=billMethodOf(t);
+        if(linkedMethods.includes(_bm)){
+          const plan=calcInstallmentPlan(t.amount,instN,_bm,t.installmentMode,t.installmentFee);
+          for(let k=0;k<plan.count;k++){
+            const td=addMonthsSafe(baseTd,k);
+            if(td>=s&&td<=e){
+              if(k===0){
+                cycleAllTxs.push(t);
+                const {pt}=calcPt(t);
+                if(!isPointPayment(t)) pointByMethod[_bm]=(pointByMethod[_bm]||0)+pt;
+              }
+              txInCycle.push(Object.assign({},t,{_instPart:{idx:k+1,count:plan.count,partAmt:k===0?plan.first:plan.monthly,fee:plan.fee,total:plan.total}}));
+            }
+          }
+        }
+        return;
+      }
+      if(baseTd<s||baseTd>e) return;
       cycleAllTxs.push(t);
       // 紐づけ先の決済手段そのものでの利用分
       const _sp=rpaySplitOf(t), _bm=_sp?(_sp.card>0?'楽天カード':'楽天ペイ'):billMethodOf(t);
@@ -12022,10 +12419,10 @@ function openCardDetailModal(csId){
             ${getShopLogoHtml(t.shop||'?',{size:26})}
             <div style="flex:1;min-width:0;">
               <div style="font-size:12px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.shop||'利用先不明'}</div>
-              <div style="font-size:10px;color:var(--text3);margin-top:1px;">${dateLabel}　${t.method||''}${t.method==='楽天ペイ'?`　<span class="fb-bdg fb-bdg-sm fb-bdg-muted">${rpaySourceLabel(t)}</span>`:''}${isPointOffset(t)?(t.method==='楽天カード'?`　<span class="fb-bdg fb-bdg-sm fb-bdg-pt">💠 ポイント充当${t.pointOffsetDone?'（処理済み・請求から差引）':'（未処理・請求に含む）'}</span>`:`　<span class="fb-bdg fb-bdg-sm fb-bdg-pt">💠 ポイント充当（請求に含めず）</span>`):''}${t.billDelay?`　<span class="fb-bdg fb-bdg-sm fb-bdg-muted">請求 +${t.billDelay}か月</span>`:''}</div>
+              <div style="font-size:10px;color:var(--text3);margin-top:1px;">${dateLabel}　${t.method||''}${t.method==='楽天ペイ'?`　<span class="fb-bdg fb-bdg-sm fb-bdg-muted">${rpaySourceLabel(t)}</span>`:''}${t._instPart?`　<span class="fb-bdg fb-bdg-sm fb-bdg-pt">分割 ${t._instPart.idx}/${t._instPart.count}回${t._instPart.fee>0?`（手数料計 ¥${t._instPart.fee.toLocaleString()}）`:'（手数料無料）'}</span>`:''}${isPointOffset(t)?(t.method==='楽天カード'?`　<span class="fb-bdg fb-bdg-sm fb-bdg-pt">💠 ポイント充当${t.pointOffsetDone?'（処理済み・請求から差引）':'（未処理・請求に含む）'}</span>`:`　<span class="fb-bdg fb-bdg-sm fb-bdg-pt">💠 ポイント充当（請求に含めず）</span>`):''}${t.billDelay?`　<span class="fb-bdg fb-bdg-sm fb-bdg-muted">請求 +${t.billDelay}か月</span>`:''}</div>
               ${(t.method==='三井住友カード(Olive)'||t.method==='JCBカードW')?`<div style="font-size:9px;color:var(--text3);margin-top:1px;">${calcPt(t).rule}</div>`:''}
             </div>
-            <span style="font-size:12.5px;font-weight:700;color:var(--text);font-family:monospace;white-space:nowrap;">¥${(t.amount||0).toLocaleString()}</span>
+            <span style="font-size:12.5px;font-weight:700;color:var(--text);font-family:monospace;white-space:nowrap;">¥${((t._instPart?t._instPart.partAmt:t.amount)||0).toLocaleString()}</span>
             ${(t.method==='楽天カード'&&t.pointOffset)?`<label onclick="event.stopPropagation();" style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;font-weight:700;color:var(--text2);cursor:pointer;padding-left:4px;"><input type="checkbox" class="rk-offset-done" ${t.pointOffsetDone?'checked':''} onchange="toggleRakutenOffsetDone('${t.id}',this.checked,'${csId}')" style="width:18px;height:18px;accent-color:var(--primary);">処理済み</label>`:''}
           </div>`;
         }).join('')}
@@ -13994,6 +14391,7 @@ function copyTxToNew(key){
   if(fcElC) fcElC.checked=false;
   onMethodChange(t.chargeBonusMethod||'');
   document.getElementById('tx-amount').value=t.amount||'';
+  if(typeof updateTxInstallmentUi==='function') updateTxInstallmentUi();
   const memoElC=document.getElementById('tx-memo');
   if(memoElC) memoElC.value='';
   showModal('tx-modal-overlay');
@@ -14029,6 +14427,10 @@ function openAddModal(){
   if(memoElA) memoElA.value='';
   const bdElA=document.getElementById('tx-billdelay');
   if(bdElA) bdElA.value='0';
+  const instElA=document.getElementById('tx-installments');
+  if(instElA) instElA.value='1';
+  const instModeElA=document.getElementById('tx-inst-mode');
+  if(instModeElA) instModeElA.value='normal';
   const poElA=document.getElementById('tx-pointoffset');
   if(poElA) poElA.checked=false;
   const rktElA=document.getElementById('tx-rk-touch');
@@ -14072,6 +14474,10 @@ function openEditModal(key){
   if(moElE) moElE.checked=!!t.mobileOrder;
   const bdElE=document.getElementById('tx-billdelay');
   if(bdElE) bdElE.value=String(parseInt(t.billDelay,10)||0);
+  const instElE=document.getElementById('tx-installments');
+  if(instElE) instElE.dataset.pendingVal=String(parseInt(t.installments,10)||1);
+  const instModeElE=document.getElementById('tx-inst-mode');
+  if(instModeElE) instModeElE.value=t.installmentMode||'normal';
   const poElE=document.getElementById('tx-pointoffset');
   if(poElE) poElE.checked=!!t.pointOffset;
   const rktElE=document.getElementById('tx-rk-touch');
@@ -14083,6 +14489,7 @@ function openEditModal(key){
   const vcInputE=document.getElementById('tx-vcoupon');
   if(vcInputE) vcInputE.value=(t.vCoupon!=null)?t.vCoupon:'';
   document.getElementById('tx-amount').value=t.amount||'';
+  if(typeof updateTxInstallmentUi==='function') updateTxInstallmentUi();
   const memoElE=document.getElementById('tx-memo');
   if(memoElE) memoElE.value=t.memo||'';
   showModal('tx-modal-overlay');
@@ -14226,10 +14633,31 @@ function onMethodChange(presetChargeSource){
     if(rpW) rpW.style.display=(txCurrentType!=='income'&&method==='楽天ペイ')?'block':'none'; updateRpaySplitUi(); }
   updatePointCardUi();
   const bdWrap=document.getElementById('tx-billdelay-wrap');
-  if(bdWrap){
+  const instWrap=document.getElementById('tx-installment-wrap');
+  if(bdWrap||instWrap){
     const baseM=(method||'').replace('（ポイント払い）','');
-    const isCredit=(S.cardSettings||[]).some(cs=>!isDebitMethod(cs.method)&&getCardLinkedMethods(cs).includes(baseM));
-    bdWrap.style.display=(isCredit&&txCurrentType!=='income')?'block':'none';
+    const isCredit=(S.cardSettings||[]).some(cs=>!isDebitMethod(cs.method)&&getCardLinkedMethods(cs).includes(baseM))||Object.prototype.hasOwnProperty.call(CARD_INSTALLMENT_PRESETS,baseM);
+    const showCredit=isCredit&&txCurrentType!=='income';
+    if(bdWrap) bdWrap.style.display=showCredit?'block':'none';
+    if(instWrap){
+      instWrap.style.display=showCredit?'block':'none';
+      if(showCredit){
+        const instSel=document.getElementById('tx-installments');
+        if(instSel){
+          const preset=getCardInstallmentPreset(baseM);
+          const wantVal=instSel.dataset.pendingVal||instSel.value||'1';
+          delete instSel.dataset.pendingVal;
+          const counts=Object.keys(preset.rates||CARD_INSTALLMENT_DEFAULT_RATES).map(Number).sort((a,b)=>a-b);
+          instSel.innerHTML='<option value="1">1回払い（一括・手数料無料）</option>'+counts.map(n=>{
+            const r=preset.rates[n];
+            const feeTag=r.per100===0?'手数料無料':`100円あたり${r.per100.toFixed(2)}円 / 年率${r.apr}%`;
+            return `<option value="${n}">${n}回払い（${feeTag}）</option>`;
+          }).join('');
+          instSel.value=counts.includes(parseInt(wantVal,10))?String(wantVal):'1';
+        }
+        updateTxInstallmentUi();
+      }
+    }
   }
   updateJcbTxInfo();
   updateOliveTxInfo();
@@ -14476,6 +14904,17 @@ function saveTxModal(){
   const bdElS=document.getElementById('tx-billdelay');
   const billDelay=(bdWrapS&&bdWrapS.style.display!=='none'&&bdElS)?(parseInt(bdElS.value,10)||0):0;
   if(type==='expense'&&billDelay>=1&&billDelay<=3) newTx.billDelay=billDelay;
+  const instWrapS=document.getElementById('tx-installment-wrap');
+  const instElS=document.getElementById('tx-installments');
+  const instCount=(instWrapS&&instWrapS.style.display!=='none'&&instElS)?(parseInt(instElS.value,10)||1):1;
+  if(type==='expense'&&instCount>=2){
+    const instModeElS=document.getElementById('tx-inst-mode');
+    const instMode=(methodBase==='楽天カード'&&instModeElS&&instModeElS.value==='after')?'after':'normal';
+    const plan=calcInstallmentPlan(amount,instCount,methodBase,instMode);
+    newTx.installments=instCount;
+    if(instMode==='after') newTx.installmentMode='after';
+    newTx.installmentFee=plan.fee;
+  }
   if(excludeFromAggregate) newTx.excludeFromAggregate=true;
   // JCBカードW 新規入会キャンペーン：スマホ決済チェック（欄が表示されている＝期間内の場合のみ判定）
   const jcbSpEl=document.getElementById('tx-jcb-smartpay');
