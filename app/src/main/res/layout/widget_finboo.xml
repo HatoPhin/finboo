@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_canvas_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_content_description"
+        android:scaleType="fitXY" />
+
+    <!-- Transparent interactive hotspots respecting 48dp minimum touch targets -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="58">
+
+            <View
+                android:id="@+id/widget_tap_dashboard"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/widget_open_dashboard" />
+
+            <View
+                android:id="@+id/widget_tap_refresh"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="top|end"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/widget_refresh" />
+        </FrameLayout>
+
+        <View
+            android:id="@+id/widget_tap_wallet"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="42"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_open_wallet" />
+    </LinearLayout>
+</FrameLayout>

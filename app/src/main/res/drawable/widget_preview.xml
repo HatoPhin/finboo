@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="168dp"
+    android:viewportWidth="320"
+    android:viewportHeight="168">
+
+    <!-- Outer Google Health soft mint card -->
+    <path
+        android:fillColor="#EEF6F3"
+        android:pathData="M26,1 L294,1 A25,25 0 0,1 319,26 L319,142 A25,25 0 0,1 294,167 L26,167 A25,25 0 0,1 1,142 L1,26 A25,25 0 0,1 26,1 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#D4E6E0" />
+
+    <!-- Header brand dot + month pill -->
+    <path
+        android:fillColor="#00897B"
+        android:pathData="M18,22 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#18302B"
+        android:pathData="M29,18 h36 v8 h-36 z" />
+    <path
+        android:fillColor="#00897B"
+        android:pathData="M80,14 L106,14 A8,8 0 0,1 106,30 L80,30 A8,8 0 0,1 80,14 Z" />
+
+    <!-- Top balance inner card -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,39 L292,39 A14,14 0 0,1 306,53 L306,96 A14,14 0 0,1 292,110 L28,110 A14,14 0 0,1 14,96 L14,53 A14,14 0 0,1 28,39 Z"
+        android:strokeWidth="0.8"
+        android:strokeColor="#D4E6E0" />
+
+    <!-- Ring gauge track & arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,74.5 m-21,0 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0"
+        android:strokeWidth="6"
+        android:strokeColor="#DCECE7" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,53.5 A21,21 0 1,1 34,81"
+        android:strokeWidth="6"
+        android:strokeColor="#00897B"
+        android:strokeLineCap="round" />
+
+    <!-- Balance placeholder bars -->
+    <path
+        android:fillColor="#738C86"
+        android:pathData="M94,50 h42 v5 h-42 z" />
+    <path
+        android:fillColor="#18302B"
+        android:pathData="M94,61 h96 v14 h-96 z" />
+
+    <!-- Income / Expense bars -->
+    <path
+        android:fillColor="#E3EEFD"
+        android:pathData="M96,92 L182,92 A2,2 0 0,1 182,96 L96,96 A2,2 0 0,1 96,92 Z" />
+    <path
+        android:fillColor="#1A73E8"
+        android:pathData="M96,92 L162,92 A2,2 0 0,1 162,96 L96,96 A2,2 0 0,1 96,92 Z" />
+
+    <path
+        android:fillColor="#FBEAEA"
+        android:pathData="M204,92 L290,92 A2,2 0 0,1 290,96 L204,96 A2,2 0 0,1 204,92 Z" />
+    <path
+        android:fillColor="#D9534F"
+        android:pathData="M204,92 L252,92 A2,2 0 0,1 252,96 L204,96 A2,2 0 0,1 204,92 Z" />
+
+    <!-- Bottom bank withdrawal inner card -->
+    <path
+        android:fillColor="#E5F2EE"
+        android:pathData="M28,118 L292,118 A14,14 0 0,1 306,132 L306,143 A14,14 0 0,1 292,157 L28,157 A14,14 0 0,1 14,143 L14,132 A14,14 0 0,1 28,118 Z"
+        android:strokeWidth="0.8"
+        android:strokeColor="#D4E6E0" />
+    <path
+        android:fillColor="#5468B5"
+        android:pathData="M26,128 h12 v8 h-12 z" />
+    <path
+        android:fillColor="#47625B"
+        android:pathData="M43,129 h62 v6 h-62 z" />
+    <path
+        android:fillColor="#18302B"
+        android:pathData="M26,141 h74 v9 h-74 z" />
+    <path
+        android:fillColor="#E2F3E8"
+        android:pathData="M254,126 L290,126 A7,7 0 0,1 290,140 L254,140 A7,7 0 0,1 254,126 Z" />
+</vector>

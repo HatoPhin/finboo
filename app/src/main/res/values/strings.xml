@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finboo</string>
+    <string name="splash_tagline">家計と資産を、ひと目で。</string>
+    <string name="splash_tagline_public">家計と資産を、ひと目で。・一般公開版</string>
+    <string name="splash_tagline_admin">家計と資産を、ひと目で。・管理者版</string>
+    <string name="splash_loading_status">ワークスペースを準備中…</string>
+    <string name="loading_description">Finbooを読み込み中</string>
+    <string name="app_icon_description">Finbooアプリアイコン</string>
+    <string name="save_file_success">ファイルを保存しました</string>
+    <string name="save_file_error">ファイルの保存に失敗しました</string>
+    <string name="open_link_error">リンクを開けませんでした</string>
+    <string name="oauth_open_error">ログイン画面を開けませんでした</string>
+    <string name="notification_channel_name">カード請求・引き落とし通知</string>
+    <string name="notification_channel_description">クレジットカードの仮確定・請求確定・支払い完了をお知らせします</string>
+    <string name="widget_name">Finboo 収支・引き落とし</string>
+    <string name="widget_description">今月の収支と銀行口座からの引き落とし額をひと目で確認できます</string>
+    <string name="widget_content_description">Finboo 今月の収支と引き落とし予定ウィジェット</string>
+    <string name="widget_open_dashboard">ダッシュボードを開く</string>
+    <string name="widget_open_wallet">ウォレット・引き落としを開く</string>
+    <string name="widget_refresh">ウィジェットを更新</string>
+</resources>
