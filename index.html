@@ -2255,6 +2255,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
             <option value="custom">期間指定...</option>
           </select>
         </label>
+        <button type="button" id="gem-history-btn" class="gem-icon-btn" onclick="toggleGemHistory(true)" title="過去の相談履歴・パーソナライズメモリ" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        </button>
         <button type="button" id="gem-new-chat-btn" class="gem-icon-btn" onclick="clearGemChat()" title="新しい会話" style="display:none;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -2277,7 +2280,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div class="gem-set-field">
           <label for="gem-model-sel">使用モデル</label>
           <select id="gem-model-sel" onchange="onGemModelChange()">
-            <optgroup label="Gemini 4（Vertex AI / AI Studio）">
+            <optgroup label="Gemini 4">
               <option value="gemini-4-neon">Gemini 4 Neon（標準）</option>
               <option value="gemini-4-carbon">Gemini 4 Carbon（高推論）</option>
               <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（軽快）</option>
@@ -2287,19 +2290,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
               <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
               <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
             </optgroup>
-            <optgroup label="他社モデル（Vertex AI MaaS）">
-              <option value="deepseek-ai/deepseek-v4.1-flash-maas">DeepSeek V4.1 Flash</option>
-              <option value="openai/gpt-oss-120b-maas">OpenAI GPT-OSS 120B</option>
-              <option value="zai-org/glm-5.2-maas">Z.ai GLM 5.2</option>
-              <option value="meta/llama-4-maverick-17b-128e-instruct-maas">Meta Llama 4 Maverick</option>
-            </optgroup>
-            <optgroup label="Marketplace / Direct API">
-              <option value="xai/grok-4.7">xAI Grok 4.7</option>
-              <option value="mistralai/mistral-medium-3@001">Mistral Medium 3</option>
-              <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
-              <option value="gpt-5.4">OpenAI GPT-5.4</option>
-            </optgroup>
-            <option value="custom">カスタムモデルIDを指定...</option>
+            <option value="custom">カスタムGeminiモデルIDを指定...</option>
           </select>
         </div>
         <label class="gem-set-check">
@@ -2308,8 +2299,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         </label>
       </div>
       <div id="gem-custom-model-wrap" style="display:none;margin-top:8px;">
-        <input id="gem-custom-model" type="text" placeholder="Vertex AIモデルID（例: claude-sonnet-4-6）" onchange="onGemModelChange()" style="width:100%;font-size:11.5px;padding:6px 10px;">
+        <input id="gem-custom-model" type="text" placeholder="GeminiモデルID（例: gemini-4.1-pro）" onchange="onGemModelChange()" style="width:100%;font-size:11.5px;padding:6px 10px;">
       </div>
+      <details class="ai-setup-guide" style="margin-top:8px;">
+        <summary>Geminiモデルの追加・名前変更</summary>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:10px;color:var(--text3);line-height:1.5;">新モデルの登場や名前変更があった場合、ここからID・表示名を登録するとタブとモーダル両方の選択肢にすぐ反映されます（Gemini系のみ）。</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="gem-add-model-id" type="text" placeholder="モデルID（例: gemini-4.5-pro）" style="flex:1;min-width:150px;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--text);">
+            <input id="gem-add-model-name" type="text" placeholder="表示名（例: Gemini 4.5 Pro）" style="flex:1;min-width:140px;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--text);">
+            <button type="button" class="btn btn-ghost" onclick="addOrUpdateGeminiModel()" style="font-size:10.5px;padding:5px 10px;">追加/更新</button>
+          </div>
+          <div id="gem-custom-models-list" style="display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+      </details>
 
       <div id="ai-credit-panel" class="ai-credit-panel" style="margin-top:10px;">
         <div class="ai-credit-top">
@@ -2335,6 +2338,67 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <summary>自動生成プロンプトを確認（外部AIコピー用）</summary>
         <textarea id="gemini-prompt" readonly rows="7" class="ai-prompt-ta" style="margin-top:8px;"></textarea>
       </details>
+
+      <!-- パーソナライズ＆柔軟対応設定 -->
+      <div class="gem-pers-box" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+        <div class="gem-pers-head">
+          <span style="font-size:11.5px;font-weight:700;color:var(--text);">パーソナライズ・回答スタイル</span>
+          <label class="gem-set-check" style="padding:0;">
+            <input id="gem-pers-enabled" type="checkbox" checked onchange="onAiPersSettingChange()">
+            <span>過去の相談を反映</span>
+          </label>
+        </div>
+        <div class="gem-set-row" style="margin-top:8px;">
+          <div class="gem-set-field" style="min-width:150px;">
+            <label for="gem-pers-tone">相談スタイル</label>
+            <select id="gem-pers-tone" onchange="onAiPersSettingChange()">
+              <option value="balanced">バランス型（標準）</option>
+              <option value="gentle">やさしく励ます</option>
+              <option value="concise">端的に結論重視</option>
+              <option value="strict">厳しめ・節約特化</option>
+              <option value="deep">詳細に深掘り</option>
+            </select>
+          </div>
+          <div class="gem-set-field" style="min-width:130px;">
+            <label for="gem-pers-length">回答の長さ</label>
+            <select id="gem-pers-length" onchange="onAiPersSettingChange()">
+              <option value="normal">標準</option>
+              <option value="short">簡潔（要点のみ）</option>
+              <option value="detailed">詳しく（具体例あり）</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <label for="gem-pers-custom" style="font-size:10.5px;font-weight:700;color:var(--text3);display:block;margin-bottom:4px;">カスタム指示（生活スタイル・重視すること等）</label>
+          <textarea id="gem-pers-custom" rows="2" onchange="onAiPersSettingChange()" placeholder="例：学生なので無理な自炊提案より学食・コンビニの工夫を重視して／Vポイントと楽天ポイントを優先" style="width:100%;font-size:11.5px;padding:7px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);resize:vertical;font-family:inherit;"></textarea>
+        </div>
+        <div style="margin-top:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+            <span style="font-size:10.5px;font-weight:700;color:var(--text3);">記憶しているメモ（過去相談から自動学習・編集可）</span>
+            <button type="button" class="btn btn-ghost" onclick="clearAiMemoryItems()" style="font-size:9.5px;padding:2px 7px;">全削除</button>
+          </div>
+          <div id="gem-memory-list" class="gem-memory-list"></div>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <input id="gem-memory-input" type="text" placeholder="例：毎月の貯金目標は2万円、外食は週2回まで" onkeydown="if(event.key==='Enter'){event.preventDefault();addAiMemoryFromInput();}" style="flex:1;min-width:0;font-size:11px;padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--text);">
+            <button type="button" class="btn btn-ghost" onclick="addAiMemoryFromInput()" style="font-size:10.5px;padding:5px 10px;">追加</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 過去の相談履歴ドロワー -->
+    <div id="gem-history-drawer" class="gem-settings-drawer" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <div>
+          <div style="font-size:12.5px;font-weight:800;color:var(--text);">過去の相談履歴</div>
+          <div style="font-size:10px;color:var(--text3);">タップで会話を再開できます（最大30件を端末に自動保存）</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-ghost" onclick="clearAllAiThreads()" style="font-size:10px;padding:4px 8px;">全消去</button>
+          <button type="button" class="btn btn-ghost" onclick="toggleGemHistory(false)" style="font-size:10px;padding:4px 8px;">閉じる</button>
+        </div>
+      </div>
+      <div id="gem-history-list" class="gem-history-list"></div>
     </div>
 
     <!-- メインステージ（ウェルカム画面 / 会話ストリーム） -->
@@ -3641,7 +3705,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         <div style="display:flex;align-items:center;gap:6px;flex:1.3;min-width:200px;">
           <span style="font-size:10.5px;font-weight:700;color:var(--text3);white-space:nowrap;">モデル</span>
           <select id="ai-chat-model" onchange="onAiChatModelChange()" style="flex:1;font-size:12px;padding:6px 10px;">
-            <optgroup label="Gemini 4（Vertex AI / AI Studio）">
+            <optgroup label="Gemini 4">
               <option value="gemini-4-neon">Gemini 4 Neon（標準・中コスト）</option>
               <option value="gemini-4-carbon">Gemini 4 Carbon（最強推論・高コスト）</option>
               <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（軽快・低コスト）</option>
@@ -3651,19 +3715,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
               <option value="gemini-3.6-flash">Gemini 3.6 Flash（安定・極低コスト）</option>
               <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite（最小消費）</option>
             </optgroup>
-            <optgroup label="他社モデル（Vertex AI MaaS・審査不要・クレジット対象）">
-              <option value="deepseek-ai/deepseek-v4.1-flash-maas">DeepSeek V4.1 Flash（高速推論・低コスト）</option>
-              <option value="openai/gpt-oss-120b-maas">OpenAI GPT-OSS 120B（高性能・低コスト）</option>
-              <option value="zai-org/glm-5.2-maas">Z.ai GLM 5.2（多言語・低コスト）</option>
-              <option value="meta/llama-4-maverick-17b-128e-instruct-maas">Meta Llama 4 Maverick（1クリック同意・低コスト）</option>
-            </optgroup>
-            <optgroup label="Marketplaceモデル（⚠️クレジット対象外の可能性あり）">
-              <option value="xai/grok-4.7">xAI Grok 4.7（要Marketplace同意）</option>
-              <option value="mistralai/mistral-medium-3@001">Mistral Medium 3（要Marketplace同意）</option>
-              <option value="claude-sonnet-5-5">Claude Sonnet 5.5（要審査/API）</option>
-              <option value="gpt-5.4">OpenAI GPT-5.4（Direct API）</option>
-            </optgroup>
-            <option value="custom">カスタムモデルIDを指定...</option>
+            <option value="custom">カスタムGeminiモデルIDを指定...</option>
           </select>
         </div>
       </div>
@@ -3674,7 +3726,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:none
         </label>
       </div>
       <div id="ai-chat-custom-model-wrap" style="display:none;margin-top:6px;">
-        <input id="ai-chat-custom-model" type="text" placeholder="Vertex AIモデルID（例: claude-sonnet-4-6 / meta/llama-4-...）" onchange="onAiChatModelChange()" style="width:100%;font-size:11.5px;padding:6px 10px;">
+        <input id="ai-chat-custom-model" type="text" placeholder="GeminiモデルID（例: gemini-4.1-pro）" onchange="onAiChatModelChange()" style="width:100%;font-size:11.5px;padding:6px 10px;">
       </div>
       <div id="ai-chat-custom-range" style="display:none;gap:6px;margin-top:6px;">
         <input id="ai-chat-from" type="date" style="flex:1;font-size:11px;padding:6px 8px;">
@@ -5332,7 +5384,320 @@ async function importFullBackupJson(inputEl){
 
 // ==================== AI家計分析チャット ====================
 const GEMINI_FUNCTION_URL = SB_URL + '/functions/v1/hyper-api'; // Supabase Edge Function実体名(表示名はgemini-analyzeだがURLはhyper-api)
-let aiChatHistory=[]; // [{role:'user'|'model', text}] セッション内のみ保持（保存はしない）
+const AI_THREADS_KEY='finboo_ai_threads';
+const AI_PROFILE_KEY='finboo_ai_profile';
+const AI_MAX_THREADS=30;
+let aiChatHistory=[]; // [{role:'user'|'model', text}] 現在の会話（自動保存スレッドと同期）
+let aiCurrentThreadId=null;
+
+const AI_TONE_LABELS={
+  balanced:'バランス型（標準・わかりやすく前向き）',
+  gentle:'やさしく励ましながら、無理のない範囲で提案',
+  concise:'結論を最初に、箇条書きで端的に回答',
+  strict:'厳しめかつ実践的に、削減できるムダを遠慮なく指摘',
+  deep:'原因分析・根拠・具体例まで丁寧に深掘りして解説'
+};
+const AI_LENGTH_LABELS={
+  normal:'標準の長さ',
+  short:'要点だけの簡潔な回答',
+  detailed:'具体例やアクションプラン付きの詳しい回答'
+};
+
+function loadAiProfile(){
+  try{
+    const raw=localStorage.getItem(AI_PROFILE_KEY);
+    if(raw){
+      const o=JSON.parse(raw);
+      return {
+        enabled:o.enabled!==false,
+        tone:AI_TONE_LABELS[o.tone]?o.tone:'balanced',
+        length:AI_LENGTH_LABELS[o.length]?o.length:'normal',
+        customInstruction:String(o.customInstruction||''),
+        memories:Array.isArray(o.memories)?o.memories.filter(x=>x&&typeof x.text==='string'&&x.text.trim()).slice(0,25):[]
+      };
+    }
+  }catch(_){}
+  return {enabled:true,tone:'balanced',length:'normal',customInstruction:'',memories:[]};
+}
+function saveAiProfile(p){
+  try{ localStorage.setItem(AI_PROFILE_KEY, JSON.stringify(p)); }catch(_){}
+}
+function loadAiThreads(){
+  try{
+    const raw=localStorage.getItem(AI_THREADS_KEY);
+    if(raw){
+      const arr=JSON.parse(raw);
+      if(Array.isArray(arr)) return arr.filter(t=>t&&t.id&&Array.isArray(t.messages));
+    }
+  }catch(_){}
+  return [];
+}
+function saveAiThreads(arr){
+  try{
+    localStorage.setItem(AI_THREADS_KEY, JSON.stringify((arr||[]).slice(0,AI_MAX_THREADS)));
+  }catch(_){}
+}
+function extractAiMemoryFromMessage(message){
+  const msg=String(message||'').trim();
+  if(!msg||msg.length<6) return null;
+  const patterns=[
+    /(貯金|節約|目標|上限|予算)[^。！？\n]{2,36}/,
+    /(学生|社会人|一人暮らし|実家|自炊|学食|コンビニ|外食)[^。！？\n]{2,32}/,
+    /(週\d+回|月\d+円|毎日|なるべく|優先|控えたい|減らしたい|増やしたい)[^。！？\n]{0,30}/,
+    /(Vポイント|楽天ポイント|PayPay|Olive|JCB|NISA|投資)[^。！？\n]{2,30}/
+  ];
+  for(const re of patterns){
+    const m=msg.match(re);
+    if(m&&m[0]){
+      const txt=m[0].replace(/^(教えて|分析して|について)\s*/,'').trim().slice(0,48);
+      if(txt.length>=6 && !/(診断してください|グラフ|チャート|表で)/.test(txt)) return txt;
+    }
+  }
+  return null;
+}
+function maybeLearnAiMemory(message){
+  const p=loadAiProfile();
+  if(!p.enabled) return false;
+  const candidate=extractAiMemoryFromMessage(message);
+  if(!candidate) return false;
+  if(p.memories.some(m=>m.text===candidate||candidate.includes(m.text)||m.text.includes(candidate))) return false;
+  p.memories.unshift({id:'mem_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), text:candidate, source:'auto', updatedAt:new Date().toISOString()});
+  p.memories=p.memories.slice(0,25);
+  saveAiProfile(p);
+  renderAiMemoryList();
+  return true;
+}
+function inferAiTopics(text){
+  const q=String(text||'');
+  const tags=[];
+  if(/食費|外食|昼食|夕食|カフェ|コンビニ|ランチ|自炊/.test(q)) tags.push('食費');
+  if(/ポイント|還元|カード|決済|Olive|楽天|PayPay|JCB|V Point/.test(q)) tags.push('ポイント・決済');
+  if(/予算|配分|固定費|サブスク|節約|ムダ/.test(q)) tags.push('予算・節約');
+  if(/貯金|資産|口座|証券|株|NISA|残高|投資/.test(q)) tags.push('資産・貯蓄');
+  if(/分割|リボ|手数料|引き落とし/.test(q)) tags.push('カード請求');
+  if(/推移|比較|3ヶ月|6ヶ月|先月|来月/.test(q)) tags.push('推移比較');
+  return tags;
+}
+function findRelevantPastConsults(message, limit){
+  const maxN=limit||2;
+  const threads=loadAiThreads().filter(t=>t.id!==aiCurrentThreadId && t.messages.length>0);
+  if(!threads.length) return [];
+  const curTopics=new Set(inferAiTopics(message));
+  const curWords=String(message||'').toLowerCase().split(/[\s、。！？,\.\?]+/).filter(w=>w.length>=2);
+  const scored=threads.map((t,idx)=>{
+    const txt=(t.title||'')+' '+(t.messages.map(m=>m.text).join(' ')).slice(0,400);
+    let score=0;
+    const tTopics=inferAiTopics(txt);
+    tTopics.forEach(tp=>{ if(curTopics.has(tp)) score+=3; });
+    curWords.forEach(w=>{ if(txt.toLowerCase().includes(w)) score+=1; });
+    if(idx===0) score+=0.5; // 直近の相談を少し優先
+    return {t,score};
+  });
+  return scored.filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,maxN).map(x=>x.t);
+}
+function buildAiPersonalizationContext(rawMessage){
+  const p=loadAiProfile();
+  const parts=[];
+  const styleNotes=[];
+  if(p.tone&&p.tone!=='balanced') styleNotes.push(`回答スタイル: ${AI_TONE_LABELS[p.tone]}`);
+  if(p.length&&p.length!=='normal') styleNotes.push(`回答の長さ: ${AI_LENGTH_LABELS[p.length]}`);
+  if(styleNotes.length) parts.push(styleNotes.join(' / '));
+  if(p.customInstruction.trim()) parts.push(`ユーザー希望: ${p.customInstruction.trim().slice(0,220)}`);
+  let relatedCount=0;
+  if(p.enabled){
+    const mems=p.memories.slice(0,8).map(m=>m.text);
+    if(mems.length) parts.push(`記憶メモ: ${mems.join('・')}`);
+    const rel=findRelevantPastConsults(rawMessage,2);
+    relatedCount=rel.length;
+    if(rel.length){
+      const lines=rel.map(t=>{
+        const firstUser=(t.messages.find(m=>m.role==='user')||{}).text||'';
+        const lastAi=(t.messages.slice().reverse().find(m=>m.role==='model')||{}).text||'';
+        const dStr=t.updatedAt?t.updatedAt.slice(5,10).replace('-','/'):'';
+        return `- [${dStr}] 相談「${firstUser.slice(0,40)}」→ 要点: ${lastAi.replace(/[#*`]/g,'').replace(/\s+/g,' ').slice(0,75)}`;
+      });
+      parts.push(`過去の関連相談:\n${lines.join('\n')}`);
+    }
+  }
+  return {
+    text:parts.join('\n'),
+    memoryCount:p.enabled?p.memories.length:0,
+    relatedCount,
+    hasCustom:!!(p.customInstruction.trim()||(p.tone!=='balanced')||(p.length!=='normal'))
+  };
+}
+function buildAiPersonalizedMessage(rawMessage){
+  const ctx=buildAiPersonalizationContext(rawMessage);
+  if(!ctx.text) return {message:rawMessage, ctx};
+  return {
+    message:`[パーソナライズ指示（ユーザー本人にこの指示文そのものは繰り返さず自然に反映）]\n${ctx.text}\n\n[今回の相談]\n${rawMessage}`,
+    ctx
+  };
+}
+function saveCurrentAiThread(rangeLabel){
+  if(!aiChatHistory.length) return;
+  const threads=loadAiThreads();
+  if(!aiCurrentThreadId) aiCurrentThreadId='thr_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6);
+  const firstUser=(aiChatHistory.find(m=>m.role==='user')||{}).text||'新しい相談';
+  const title=firstUser.replace(/\s+/g,' ').slice(0,28)+(firstUser.length>28?'…':'');
+  const now=new Date().toISOString();
+  const entry={
+    id:aiCurrentThreadId,
+    title,
+    rangeLabel:rangeLabel||'今月',
+    topics:inferAiTopics(aiChatHistory.map(m=>m.text).join(' ')).slice(0,3),
+    updatedAt:now,
+    messages:aiChatHistory.slice(-20)
+  };
+  const rest=threads.filter(t=>t.id!==aiCurrentThreadId);
+  rest.unshift(entry);
+  saveAiThreads(rest);
+  renderAiHistoryList();
+}
+function renderAiMemoryList(){
+  const el=$('gem-memory-list'); if(!el) return;
+  const p=loadAiProfile();
+  if(!p.memories.length){
+    el.innerHTML='<span style="font-size:10.5px;color:var(--text3);">まだメモはありません。相談を重ねると自動で学習し、ここに追加もできます。</span>';
+    return;
+  }
+  el.innerHTML=p.memories.map(m=>`
+    <span class="gem-mem-chip">
+      <span>${bankEsc(m.text)}</span>
+      <button type="button" onclick="removeAiMemoryItem('${bankEsc(m.id)}')" aria-label="削除">×</button>
+    </span>
+  `).join('');
+}
+function addAiMemoryFromInput(){
+  const inp=$('gem-memory-input'); if(!inp) return;
+  const txt=inp.value.trim().slice(0,60);
+  if(!txt) return;
+  const p=loadAiProfile();
+  if(!p.memories.some(m=>m.text===txt)){
+    p.memories.unshift({id:'mem_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), text:txt, source:'manual', updatedAt:new Date().toISOString()});
+    p.memories=p.memories.slice(0,25);
+    saveAiProfile(p);
+  }
+  inp.value='';
+  renderAiMemoryList();
+  toast('記憶メモを追加しました','success');
+}
+function removeAiMemoryItem(id){
+  const p=loadAiProfile();
+  p.memories=p.memories.filter(m=>m.id!==id);
+  saveAiProfile(p);
+  renderAiMemoryList();
+}
+function clearAiMemoryItems(){
+  if(!confirm('記憶しているパーソナライズメモをすべて削除しますか？')) return;
+  const p=loadAiProfile();
+  p.memories=[];
+  saveAiProfile(p);
+  renderAiMemoryList();
+  toast('記憶メモをクリアしました','success');
+}
+function loadAiPersSettingsToUi(){
+  const p=loadAiProfile();
+  const en=$('gem-pers-enabled'), tn=$('gem-pers-tone'), ln=$('gem-pers-length'), cu=$('gem-pers-custom');
+  if(en) en.checked=p.enabled;
+  if(tn) tn.value=p.tone;
+  if(ln) ln.value=p.length;
+  if(cu) cu.value=p.customInstruction;
+  renderAiMemoryList();
+}
+function onAiPersSettingChange(){
+  const p=loadAiProfile();
+  const en=$('gem-pers-enabled'), tn=$('gem-pers-tone'), ln=$('gem-pers-length'), cu=$('gem-pers-custom');
+  if(en) p.enabled=!!en.checked;
+  if(tn&&AI_TONE_LABELS[tn.value]) p.tone=tn.value;
+  if(ln&&AI_LENGTH_LABELS[ln.value]) p.length=ln.value;
+  if(cu) p.customInstruction=cu.value||'';
+  saveAiProfile(p);
+}
+function toggleGemHistory(force){
+  const dr=$('gem-history-drawer'), btn=$('gem-history-btn'), sdr=$('gem-settings-drawer'), sbtn=$('gem-settings-btn');
+  if(!dr) return;
+  const next=(typeof force==='boolean')?force:(dr.style.display==='none');
+  if(next&&sdr&&sdr.style.display!=='none'){
+    sdr.style.display='none';
+    if(sbtn){ sbtn.classList.remove('active'); sbtn.setAttribute('aria-expanded','false'); }
+  }
+  dr.style.display=next?'block':'none';
+  if(btn){
+    btn.classList.toggle('active', next);
+    btn.setAttribute('aria-expanded', next?'true':'false');
+  }
+  if(next) renderAiHistoryList();
+}
+function renderAiHistoryList(){
+  const el=$('gem-history-list'); if(!el) return;
+  const threads=loadAiThreads();
+  if(!threads.length){
+    el.innerHTML='<div style="font-size:11px;color:var(--text3);text-align:center;padding:12px 0;">まだ保存された相談履歴はありません。</div>';
+    return;
+  }
+  el.innerHTML=threads.map(t=>{
+    const active=t.id===aiCurrentThreadId;
+    const dStr=t.updatedAt?t.updatedAt.slice(5,10).replace('-','/'):'';
+    const cnt=Math.max(1,Math.floor((t.messages||[]).length/2));
+    const tags=(t.topics||[]).map(tg=>`<span class="gem-hist-tag">${bankEsc(tg)}</span>`).join('');
+    return `
+      <div class="gem-hist-item ${active?'is-active':''}" onclick="resumeAiThread('${bankEsc(t.id)}')">
+        <div style="flex:1;min-width:0;">
+          <div class="gem-hist-title">${bankEsc(t.title||'相談')}</div>
+          <div class="gem-hist-meta">${dStr} ・ ${bankEsc(t.rangeLabel||'')} ・ ${cnt}往復 ${tags}</div>
+        </div>
+        <button type="button" class="gem-hist-del" onclick="event.stopPropagation();deleteAiThread('${bankEsc(t.id)}')" title="削除">削除</button>
+      </div>`;
+  }).join('');
+}
+function resumeAiThread(id){
+  const t=loadAiThreads().find(x=>x.id===id);
+  if(!t) return;
+  if(_gemAbort){ try{_gemAbort.abort('user');}catch(_){} _gemAbort=null; }
+  while(_gemCharts.length){ try{_gemCharts.pop().destroy();}catch(_){} }
+  aiCurrentThreadId=t.id;
+  aiChatHistory=(t.messages||[]).map(m=>({role:m.role,text:m.text}));
+  const msgs=$('gem-messages');
+  if(msgs){ msgs.innerHTML=''; }
+  gemEnterChatMode();
+  aiChatHistory.forEach(m=>{
+    if(m.role==='user'){
+      gemAppendUserTurn(m.text);
+    }else if(msgs){
+      const turn=document.createElement('div');
+      turn.className='gem-turn gem-turn-ai';
+      const av=document.createElement('div');
+      av.className='gem-ai-avatar';
+      av.innerHTML=`<svg class="gem-orb-star" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>`;
+      const col=document.createElement('div');
+      col.className='gem-ai-col';
+      const body=document.createElement('div');
+      body.className='gem-reply-body';
+      renderAiReplyRich(body, m.text, {model:'過去の相談履歴'});
+      col.appendChild(body);
+      turn.appendChild(av);
+      turn.appendChild(col);
+      msgs.appendChild(turn);
+    }
+  });
+  toggleGemHistory(false);
+  const st=$('gem-stage'); if(st) st.scrollTop=st.scrollHeight;
+  toast('過去の会話を再開しました','success');
+}
+function deleteAiThread(id){
+  const next=loadAiThreads().filter(t=>t.id!==id);
+  saveAiThreads(next);
+  if(aiCurrentThreadId===id) aiCurrentThreadId=null;
+  renderAiHistoryList();
+}
+function clearAllAiThreads(){
+  if(!confirm('保存された過去の相談履歴をすべて削除しますか？')) return;
+  saveAiThreads([]);
+  aiCurrentThreadId=null;
+  renderAiHistoryList();
+  toast('相談履歴をすべて削除しました','success');
+}
 
 function onAiChatRangeChange(){
   const v=$('ai-chat-range').value;
@@ -5366,12 +5731,112 @@ const AI_CUSTOM_MODEL_KEY='finboo_ai_custom_model';
 const AI_CREDIT_LIMIT_KEY='finboo_ai_credit_limit';
 const AI_CREDIT_GUARD_KEY='finboo_ai_credit_guard';
 const AI_VISUAL_MODE_KEY='finboo_ai_visual_mode';
-const AI_PRESET_MODELS=[
-  'gemini-4-neon','gemini-4-carbon','gemini-4-hydrogen',
-  'gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite',
-  'deepseek-ai/deepseek-v4.1-flash-maas','openai/gpt-oss-120b-maas','zai-org/glm-5.2-maas','meta/llama-4-maverick-17b-128e-instruct-maas',
-  'xai/grok-4.7','mistralai/mistral-medium-3@001','claude-sonnet-5-5','gpt-5.4'
+const AI_GEMINI_CATALOG_KEY='finboo_ai_gemini_catalog';
+const AI_DEFAULT_GEMINI_MODELS=[
+  {id:'gemini-4-neon', label:'Gemini 4 Neon（標準）', modalLabel:'Gemini 4 Neon（標準・中コスト）', short:'Gemini 4 Neon', group:'Gemini 4'},
+  {id:'gemini-4-carbon', label:'Gemini 4 Carbon（高推論）', modalLabel:'Gemini 4 Carbon（最強推論・高コスト）', short:'Gemini 4 Carbon', group:'Gemini 4'},
+  {id:'gemini-4-hydrogen', label:'Gemini 4 Hydrogen（軽快）', modalLabel:'Gemini 4 Hydrogen（軽快・低コスト）', short:'Gemini 4 Hydrogen', group:'Gemini 4'},
+  {id:'gemini-3.8-flash', label:'Gemini 3.8 Flash', modalLabel:'Gemini 3.8 Flash（省エネ・極低コスト）', short:'Gemini 3.8 Flash', group:'Gemini 3（省エネ）'},
+  {id:'gemini-3.6-flash', label:'Gemini 3.6 Flash', modalLabel:'Gemini 3.6 Flash（安定・極低コスト）', short:'Gemini 3.6 Flash', group:'Gemini 3（省エネ）'},
+  {id:'gemini-3.5-flash-lite', label:'Gemini 3.5 Flash-Lite', modalLabel:'Gemini 3.5 Flash-Lite（最小消費）', short:'Gemini 3.5 Flash-Lite', group:'Gemini 3（省エネ）'}
 ];
+function isGeminiModelId(id){
+  return /^gemini[-_.0-9a-zA-Z]*$/i.test(String(id||'').trim());
+}
+function loadCustomGeminiModels(){
+  try{
+    const raw=localStorage.getItem(AI_GEMINI_CATALOG_KEY);
+    if(raw){
+      const arr=JSON.parse(raw);
+      if(Array.isArray(arr)) return arr.filter(x=>x&&isGeminiModelId(x.id)&&typeof x.name==='string'&&x.name.trim());
+    }
+  }catch(_){}
+  return [];
+}
+function saveCustomGeminiModels(arr){
+  try{ localStorage.setItem(AI_GEMINI_CATALOG_KEY, JSON.stringify(arr||[])); }catch(_){}
+}
+function getAllGeminiModels(){
+  const custom=loadCustomGeminiModels();
+  const byId=new Map();
+  AI_DEFAULT_GEMINI_MODELS.forEach(m=>byId.set(m.id,Object.assign({},m,{isCustom:false})));
+  custom.forEach(c=>{
+    if(byId.has(c.id)){
+      const base=byId.get(c.id);
+      base.label=c.name; base.modalLabel=c.name; base.short=c.name; base.isRenamed=true;
+    }else{
+      byId.set(c.id,{id:c.id,label:c.name,modalLabel:c.name,short:c.name,group:'追加・変更したGeminiモデル',isCustom:true});
+    }
+  });
+  return [...byId.values()];
+}
+const AI_PRESET_MODELS=AI_DEFAULT_GEMINI_MODELS.map(m=>m.id);
+function getAllowedGeminiModelIds(){
+  return getAllGeminiModels().map(m=>m.id);
+}
+function rebuildGeminiModelSelects(keepVal){
+  const list=getAllGeminiModels();
+  const groups={};
+  list.forEach(m=>{ (groups[m.group]=groups[m.group]||[]).push(m); });
+  const buildOpts=(sel, isModal)=>{
+    if(!sel) return;
+    const prev=keepVal!=null?keepVal:sel.value;
+    let html='';
+    Object.entries(groups).forEach(([g,items])=>{
+      html+=`<optgroup label="${bankEsc(g)}">`+items.map(m=>`<option value="${bankEsc(m.id)}">${bankEsc(isModal?(m.modalLabel||m.label):m.label)}</option>`).join('')+'</optgroup>';
+    });
+    html+='<option value="custom">カスタムGeminiモデルIDを指定...</option>';
+    sel.innerHTML=html;
+    if(prev==='custom'||list.some(m=>m.id===prev)) sel.value=prev;
+    else sel.value=AI_DEFAULT_GEMINI_MODELS[0].id;
+  };
+  buildOpts($('gem-model-sel'), false);
+  buildOpts($('ai-chat-model'), true);
+  renderCustomGeminiModelsList();
+}
+function renderCustomGeminiModelsList(){
+  const el=$('gem-custom-models-list'); if(!el) return;
+  const custom=loadCustomGeminiModels();
+  if(!custom.length){
+    el.innerHTML='<div style="font-size:10px;color:var(--text3);">現在、追加・リネームしたモデルはありません。</div>';
+    return;
+  }
+  el.innerHTML=custom.map(c=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:8px;background:var(--card2);border:1px solid var(--border);font-size:10.5px;">
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b style="color:var(--text);">${bankEsc(c.name)}</b> <span style="color:var(--text3);font-family:monospace;">(${bankEsc(c.id)})</span></span>
+      <button type="button" onclick="removeCustomGeminiModel('${bankEsc(c.id)}')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:10px;">削除</button>
+    </div>
+  `).join('');
+}
+function addOrUpdateGeminiModel(){
+  const idEl=$('gem-add-model-id'), nameEl=$('gem-add-model-name');
+  const id=(idEl&&idEl.value||'').trim();
+  const name=(nameEl&&nameEl.value||'').trim();
+  if(!id||!name){ toast('モデルIDと表示名を入力してください','error'); return; }
+  if(!isGeminiModelId(id)){ toast('Gemini系モデル（gemini-...）のみ登録できます','error'); return; }
+  const custom=loadCustomGeminiModels();
+  const idx=custom.findIndex(x=>x.id===id);
+  if(idx>=0) custom[idx].name=name;
+  else custom.push({id,name});
+  saveCustomGeminiModels(custom);
+  try{ localStorage.setItem(AI_MODEL_KEY, id); }catch(_){}
+  if(idEl) idEl.value='';
+  if(nameEl) nameEl.value='';
+  rebuildGeminiModelSelects(id);
+  setText('gem-model-pill', gemModelShortName(id));
+  toast(`Geminiモデル「${name}」を反映しました`,'success');
+}
+function removeCustomGeminiModel(id){
+  const next=loadCustomGeminiModels().filter(x=>x.id!==id);
+  saveCustomGeminiModels(next);
+  let cur=getGemModel();
+  if(cur===id && !AI_PRESET_MODELS.includes(id)){
+    cur=AI_DEFAULT_GEMINI_MODELS[0].id;
+    try{ localStorage.setItem(AI_MODEL_KEY, cur); }catch(_){}
+  }
+  rebuildGeminiModelSelects(cur);
+  setText('gem-model-pill', gemModelShortName(getGemModel()));
+}
 const _aiChatCharts=[];
 
 function getAiCreditMonthKey(){
@@ -5463,25 +5928,30 @@ function renderAiCreditUI(){
 }
 function clearAiChatHistory(){
   aiChatHistory=[];
+  aiCurrentThreadId=null;
   while(_aiChatCharts.length){ try{_aiChatCharts.pop().destroy();}catch(_){} }
   const el=$('ai-chat-messages');
   if(el) el.innerHTML='';
   aiChatRenderMessage('model','チャット履歴をクリアしました。分析したい内容やモデルを選んで質問してください！');
 }
 function getAiChatModel(){
+  const allowed=getAllowedGeminiModelIds();
   const sel=$('ai-chat-model');
   const cust=$('ai-chat-custom-model');
   if(sel){
     if(sel.value==='custom'){
       const cv=(cust&&cust.value||'').trim();
-      return cv||'gemini-4-neon';
+      return isGeminiModelId(cv)?cv:'gemini-4-neon';
     }
-    if(AI_PRESET_MODELS.includes(sel.value)) return sel.value;
+    if(allowed.includes(sel.value)&&isGeminiModelId(sel.value)) return sel.value;
   }
   try{
     const saved=localStorage.getItem(AI_MODEL_KEY);
-    if(saved==='custom') return (localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'').trim()||'gemini-4-neon';
-    if(AI_PRESET_MODELS.includes(saved)) return saved;
+    if(saved==='custom'){
+      const cv=(localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'').trim();
+      return isGeminiModelId(cv)?cv:'gemini-4-neon';
+    }
+    if(allowed.includes(saved)&&isGeminiModelId(saved)) return saved;
   }catch(_){}
   return 'gemini-4-neon';
 }
@@ -5491,18 +5961,24 @@ function onAiChatModelChange(){
   if(cw) cw.style.display=isCust?'block':'none';
   try{
     if(sel) localStorage.setItem(AI_MODEL_KEY,sel.value);
-    if(cust&&isCust) localStorage.setItem(AI_CUSTOM_MODEL_KEY,(cust.value||'').trim());
+    if(cust&&isCust){
+      const cv=(cust.value||'').trim();
+      if(cv&&!isGeminiModelId(cv)) toast('Gemini系モデル（gemini-...）のみ指定できます','error');
+      else localStorage.setItem(AI_CUSTOM_MODEL_KEY,cv);
+    }
   }catch(_){}
 }
 function openAiChatModal(){
   if(!sbUser){toast('先にSupabaseへログインしてください','error');return;}
+  rebuildGeminiModelSelects();
+  const allowed=getAllowedGeminiModelIds();
   const sel=$('ai-chat-model'), cw=$('ai-chat-custom-model-wrap'), cust=$('ai-chat-custom-model');
   if(sel){
     try{
       const saved=localStorage.getItem(AI_MODEL_KEY);
-      if(saved==='custom'||AI_PRESET_MODELS.includes(saved)) sel.value=saved;
+      if(saved==='custom'||allowed.includes(saved)) sel.value=saved;
       else sel.value='gemini-4-neon';
-      if(cust) cust.value=localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'';
+      if(cust) cust.value=isGeminiModelId(localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'')?(localStorage.getItem(AI_CUSTOM_MODEL_KEY)||''):'';
       if(cw) cw.style.display=sel.value==='custom'?'block':'none';
     }catch(_){}
   }
@@ -5511,7 +5987,7 @@ function openAiChatModal(){
   renderAiCreditUI();
   showModal('ai-chat-overlay');
   if(aiChatHistory.length===0){
-    aiChatRenderMessage('model','こんにちは！家計データについて何でも聞いてください。上のプルダウンで期間・AIモデル（Gemini / Claude / Llama / DeepSeek等）を切り替えられ、グラフや図解つきで分析できます。');
+    aiChatRenderMessage('model','こんにちは！家計データについて何でも聞いてください。上のプルダウンで期間・Geminiモデルを切り替えられ、過去の相談履歴もふまえてグラフや図解つきで分析できます。');
   }
 }
 
@@ -6162,9 +6638,10 @@ async function aiChatSend(retryText){
   const sendBtn=$('ai-chat-send-btn'); if(sendBtn)sendBtn.disabled=true;
   const {from,to}=aiChatGetRange();
   const visualMode=isAiVisualModeOn();
+  const {message:sendMessage, ctx:persCtx}=buildAiPersonalizedMessage(message);
   try{
     const res=await callGeminiEdgeFunction(
-      {from,to,message,history:aiChatHistory.slice(-8),model,visualMode},
+      {from,to,message:sendMessage,history:aiChatHistory.slice(-8),model,visualMode,personalization:persCtx.text||undefined},
       {
         timeoutMs:60000,
         returnMeta:true,
@@ -6180,6 +6657,8 @@ async function aiChatSend(retryText){
     }
     aiChatHistory.push({role:'user',text:message});
     aiChatHistory.push({role:'model',text:reply});
+    maybeLearnAiMemory(message);
+    saveCurrentAiThread(($('ai-chat-range')&&$('ai-chat-range').selectedOptions[0])?$('ai-chat-range').selectedOptions[0].textContent:'');
   }catch(e){
     console.error('aiChatSend error:',e);
     const msg=(e&&e.message)||'通信エラーが発生しました';
@@ -6201,34 +6680,22 @@ let _gemAbort=null;
 let _gemCharts=[];
 
 function gemModelShortName(id){
-  const map={
-    'gemini-4-neon':'Gemini 4 Neon',
-    'gemini-4-carbon':'Gemini 4 Carbon',
-    'gemini-4-hydrogen':'Gemini 4 Hydrogen',
-    'gemini-3.8-flash':'Gemini 3.8 Flash',
-    'gemini-3.6-flash':'Gemini 3.6 Flash',
-    'gemini-3.5-flash-lite':'Gemini 3.5 Flash-Lite',
-    'deepseek-ai/deepseek-v4.1-flash-maas':'DeepSeek V4.1',
-    'openai/gpt-oss-120b-maas':'GPT-OSS 120B',
-    'zai-org/glm-5.2-maas':'GLM 5.2',
-    'meta/llama-4-maverick-17b-128e-instruct-maas':'Llama 4 Maverick',
-    'xai/grok-4.7':'Grok 4.7',
-    'mistralai/mistral-medium-3@001':'Mistral Medium 3',
-    'claude-sonnet-5-5':'Claude Sonnet 5.5',
-    'gpt-5.4':'GPT-5.4'
-  };
-  return map[id]||id||'Gemini 4 Neon';
+  const hit=getAllGeminiModels().find(m=>m.id===id);
+  if(hit) return hit.short||hit.label||hit.id;
+  return id||'Gemini 4 Neon';
 }
 
 function initGemTabUi(){
+  rebuildGeminiModelSelects();
+  const allowed=getAllowedGeminiModelIds();
   const sel=$('gem-model-sel'), cust=$('gem-custom-model'), cw=$('gem-custom-model-wrap');
   const vchk=$('gem-visual-chk');
   if(sel){
     try{
       const saved=localStorage.getItem(AI_MODEL_KEY);
-      if(saved==='custom'||AI_PRESET_MODELS.includes(saved)) sel.value=saved;
+      if(saved==='custom'||allowed.includes(saved)) sel.value=saved;
       else sel.value='gemini-4-neon';
-      if(cust) cust.value=localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'';
+      if(cust) cust.value=isGeminiModelId(localStorage.getItem(AI_CUSTOM_MODEL_KEY)||'')?(localStorage.getItem(AI_CUSTOM_MODEL_KEY)||''):'';
       if(cw) cw.style.display=sel.value==='custom'?'block':'none';
     }catch(_){}
   }
@@ -6237,14 +6704,20 @@ function initGemTabUi(){
   }
   const mId=getGemModel();
   setText('gem-model-pill', gemModelShortName(mId));
+  loadAiPersSettingsToUi();
+  renderAiHistoryList();
   renderAiCreditUI();
 }
 
 function getGemModel(){
+  const allowed=getAllowedGeminiModelIds();
   const sel=$('gem-model-sel'), cust=$('gem-custom-model');
   if(sel){
-    if(sel.value==='custom') return ((cust&&cust.value)||'').trim()||'gemini-4-neon';
-    if(AI_PRESET_MODELS.includes(sel.value)) return sel.value;
+    if(sel.value==='custom'){
+      const cv=((cust&&cust.value)||'').trim();
+      return isGeminiModelId(cv)?cv:'gemini-4-neon';
+    }
+    if(allowed.includes(sel.value)&&isGeminiModelId(sel.value)) return sel.value;
   }
   return getAiChatModel();
 }
@@ -6255,7 +6728,11 @@ function onGemModelChange(){
   if(cw) cw.style.display=isCust?'block':'none';
   try{
     if(sel) localStorage.setItem(AI_MODEL_KEY, sel.value);
-    if(cust&&isCust) localStorage.setItem(AI_CUSTOM_MODEL_KEY, (cust.value||'').trim());
+    if(cust&&isCust){
+      const cv=(cust.value||'').trim();
+      if(cv&&!isGeminiModelId(cv)) toast('Gemini系モデル（gemini-...）のみ指定できます','error');
+      else localStorage.setItem(AI_CUSTOM_MODEL_KEY, cv);
+    }
   }catch(_){}
   const modalSel=$('ai-chat-model');
   if(modalSel&&sel) modalSel.value=sel.value;
@@ -6270,9 +6747,13 @@ function onGemVisualChange(){
 }
 
 function toggleGemSettings(force){
-  const dr=$('gem-settings-drawer'), btn=$('gem-settings-btn');
+  const dr=$('gem-settings-drawer'), btn=$('gem-settings-btn'), hdr=$('gem-history-drawer'), hbtn=$('gem-history-btn');
   if(!dr) return;
   const next=(typeof force==='boolean')?force:(dr.style.display==='none');
+  if(next&&hdr&&hdr.style.display!=='none'){
+    hdr.style.display='none';
+    if(hbtn){ hbtn.classList.remove('active'); hbtn.setAttribute('aria-expanded','false'); }
+  }
   dr.style.display=next?'block':'none';
   if(btn){
     btn.classList.toggle('active', next);
@@ -6334,7 +6815,9 @@ function onGemInputKeydown(ev){
 
 function clearGemChat(){
   if(_gemAbort){ try{_gemAbort.abort('user');}catch(_){} _gemAbort=null; }
+  if(aiChatHistory.length>0){ saveCurrentAiThread(gemGetRange().label); }
   aiChatHistory=[];
+  aiCurrentThreadId=null;
   while(_gemCharts.length){ try{_gemCharts.pop().destroy();}catch(_){} }
   const msgs=$('gem-messages'), wel=$('gem-welcome'), nb=$('gem-new-chat-btn');
   if(msgs){ msgs.innerHTML=''; msgs.style.display='none'; }
@@ -6374,6 +6857,18 @@ function buildGemThoughtSteps(message, rangeInfo, modelName, isLocal){
     title:'家計データの読み込み',
     detail:`${rangeInfo.label}の取引 ${d.txs.length}件（支出 ¥${Math.round(d.exp).toLocaleString()}・収入 ¥${Math.round(d.inc).toLocaleString()}）を集計`
   });
+
+  const pCtx=buildAiPersonalizationContext(message);
+  if(pCtx.memoryCount>0||pCtx.relatedCount>0||pCtx.hasCustom){
+    const notes=[];
+    if(pCtx.relatedCount>0) notes.push(`関連する過去相談 ${pCtx.relatedCount}件`);
+    if(pCtx.memoryCount>0) notes.push(`記憶メモ ${pCtx.memoryCount}件`);
+    if(pCtx.hasCustom) notes.push('回答スタイル・カスタム指示');
+    steps.push({
+      title:'パーソナライズ情報の反映',
+      detail:`${notes.join('・')}を参照して回答方針を調整`
+    });
+  }
 
   if(/食費|外食|昼食|夕食|カフェ|コンビニ|ランチ/.test(q)){
     steps.push({
@@ -6567,6 +7062,13 @@ async function gemSendLocal(overrideText){
   await new Promise(r=>setTimeout(r, 1150));
 
   const loc=buildLocalAiSummary(rangeInfo.from, rangeInfo.to);
+  const p=loadAiProfile();
+  const rel=p.enabled?findRelevantPastConsults(message,1):[];
+  const persLines=[];
+  if(p.enabled&&p.memories.length) persLines.push(`記憶メモ: ${p.memories.slice(0,4).map(m=>m.text).join(' / ')}`);
+  if(rel.length) persLines.push(`前回の関連相談: 「${rel[0].title}」`);
+  if(p.customInstruction.trim()) persLines.push(`方針: ${p.customInstruction.trim().slice(0,60)}`);
+  const locWithPers=persLines.length?(loc+'\n\n### パーソナライズ参照\n'+persLines.map(x=>'- '+x).join('\n')):loc;
   const d=collectAiVisualData(rangeInfo.from, rangeInfo.to);
   const bal=d.inc-d.exp;
   if(ctrl){
@@ -6579,14 +7081,18 @@ async function gemSendLocal(overrideText){
     mountAiKpiGrid(ctrl.replySlot, kpiItems);
     const txtDiv=document.createElement('div');
     txtDiv.className='ai-rich-text';
-    txtDiv.innerHTML=formatAiReplyHtml(loc);
+    txtDiv.innerHTML=formatAiReplyHtml(locWithPers);
     ctrl.replySlot.appendChild(txtDiv);
-    aiChatAttachVisual(message, loc, rangeInfo.from, rangeInfo.to, ctrl.replySlot);
+    aiChatAttachVisual(message, locWithPers, rangeInfo.from, rangeInfo.to, ctrl.replySlot);
     const foot=document.createElement('div');
     foot.className='ai-msg-meta';
-    foot.textContent='ローカル即時集計 · クレジット消費なし';
+    foot.textContent='ローカル即時集計 · クレジット消費なし'+(persLines.length?' · パーソナライズ反映':'');
     ctrl.replySlot.appendChild(foot);
   }
+  aiChatHistory.push({role:'user', text:message});
+  aiChatHistory.push({role:'model', text:locWithPers});
+  maybeLearnAiMemory(message);
+  saveCurrentAiThread(rangeInfo.label);
   if(sendBtn) sendBtn.disabled=false;
   const st=$('gem-stage'); if(st) st.scrollTop=st.scrollHeight;
 }
@@ -6623,10 +7129,11 @@ async function gemSend(retryText){
   const sendBtn=$('gem-send-btn');
   if(sendBtn) sendBtn.disabled=true;
   const visualMode=isAiVisualModeOn();
+  const {message:sendMessage, ctx:persCtx}=buildAiPersonalizedMessage(message);
 
   try{
     const res=await callGeminiEdgeFunction(
-      {from:rangeInfo.from, to:rangeInfo.to, message, history:aiChatHistory.slice(-8), model, visualMode},
+      {from:rangeInfo.from, to:rangeInfo.to, message:sendMessage, history:aiChatHistory.slice(-8), model, visualMode, personalization:persCtx.text||undefined},
       {
         timeoutMs:60000,
         returnMeta:true,
@@ -6646,6 +7153,8 @@ async function gemSend(retryText){
     }
     aiChatHistory.push({role:'user', text:message});
     aiChatHistory.push({role:'model', text:reply});
+    maybeLearnAiMemory(message);
+    saveCurrentAiThread(rangeInfo.label);
   }catch(e){
     console.error('gemSend error:', e);
     const msg=(e&&e.message)||'通信エラーが発生しました';
@@ -18780,6 +19289,21 @@ body[data-theme="paytent"] .cust-seg-btn.active{background:var(--primary);color:
 .gem-set-field label{font-size:10.5px;font-weight:700;color:var(--text3);}
 .gem-set-field select{font-size:12px;padding:7px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);}
 .gem-set-check{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--text2);cursor:pointer;padding:6px 2px;}
+.gem-pers-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.gem-memory-list{display:flex;flex-wrap:wrap;gap:6px;min-height:20px;}
+.gem-mem-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--border);font-size:10.5px;color:var(--text2);max-width:100%;}
+.gem-mem-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.gem-mem-chip button{background:none;border:none;color:var(--text3);cursor:pointer;font-size:12px;line-height:1;padding:0;}
+.gem-mem-chip button:hover{color:var(--red);}
+.gem-history-list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;}
+.gem-hist-item{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card2);cursor:pointer;transition:border-color .15s,background .15s;}
+.gem-hist-item:hover{border-color:var(--text);}
+.gem-hist-item.is-active{border-color:var(--primary);background:var(--card);}
+.gem-hist-title{font-size:12px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.gem-hist-meta{font-size:10px;color:var(--text3);margin-top:2px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.gem-hist-tag{display:inline-block;padding:1px 6px;border-radius:999px;background:var(--card);border:1px solid var(--border);font-size:9.5px;color:var(--text2);}
+.gem-hist-del{background:none;border:1px solid transparent;color:var(--text3);font-size:10px;padding:3px 7px;border-radius:6px;cursor:pointer;flex:none;}
+.gem-hist-del:hover{color:var(--red);border-color:var(--border);}
 
 .gem-stage{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:8px 0 12px;}
 .gem-welcome{margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 6px 18px;}
