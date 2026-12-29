@@ -104,6 +104,7 @@ object FinbooWebViewConfig {
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
                 view.evaluateJavascript(FinbooBridgeScripts.ANDROID_BRIDGE_SCRIPT, null)
+                view.evaluateJavascript(FinbooSettingsScript.SETTINGS_HUB_SCRIPT, null)
                 onPageLoaded()
             }
 
@@ -216,6 +217,9 @@ object FinbooWebViewConfig {
                     top.style.display = 'none';
                   }
                   return 'modal';
+                }
+                if (typeof window.__finbooSettingsBack === 'function' && window.__finbooSettingsBack() === 'subpage') {
+                  return 'settings_subpage';
                 }
                 if (typeof window.switchTab === 'function' && window.switchTab._cur && window.switchTab._cur !== 'dashboard') {
                   window.switchTab('dashboard');
