@@ -4,7 +4,59 @@ object FinbooSettingsScript {
 
     val SETTINGS_HUB_SCRIPT: String = """
         (function() {
-          if (window.__finbooSettingsHubReady) return;
+          if (window.__finbooSettingsHubReady) {
+            var attachExisting = function() {
+              if (typeof window.__finbooAttachAndroidPanels === 'function') {
+                window.__finbooAttachAndroidPanels();
+              } else {
+                var np = document.getElementById('finboo-android-notify-panel');
+                var npPage = document.querySelector('#fb-as-subpage .fb-as-page[data-cat="notifications"]');
+                var wp = document.getElementById('finboo-web-notify-panel');
+                if (np && npPage) {
+                  if (wp) {
+                    var ww = wp.closest('.fb-as-slot-card');
+                    if (ww) ww.style.display = 'none'; else wp.style.display = 'none';
+                  }
+                  if (!npPage.contains(np)) {
+                    var nw = document.createElement('div');
+                    nw.className = 'fb-as-slot-card';
+                    nw.appendChild(np);
+                    npPage.appendChild(nw);
+                  }
+                }
+                var ep = document.getElementById('finboo-edition-panel');
+                var epPage = document.querySelector('#fb-as-subpage .fb-as-page[data-cat="about"]');
+                var wa = document.getElementById('fb-as-web-about');
+                if (ep && epPage) {
+                  if (wa) wa.style.display = 'none';
+                  if (!epPage.contains(ep)) {
+                    var ew = document.createElement('div');
+                    ew.className = 'fb-as-slot-card';
+                    ew.appendChild(ep);
+                    epPage.appendChild(ew);
+                  }
+                }
+              }
+              if (typeof window.__finbooUpdateNotifyUi === 'function' && !window.__finbooUpdateNotifyUi.__fbAsWrapped) {
+                var _origN = window.__finbooUpdateNotifyUi;
+                var _wrappedN = function() {
+                  _origN.apply(this, arguments);
+                  if (typeof window.__finbooUpdateSettingsSummaries === 'function') {
+                    window.__finbooUpdateSettingsSummaries();
+                  }
+                };
+                _wrappedN.__fbAsWrapped = true;
+                window.__finbooUpdateNotifyUi = _wrappedN;
+              }
+              if (typeof window.__finbooUpdateSettingsSummaries === 'function') {
+                window.__finbooUpdateSettingsSummaries();
+              }
+            };
+            attachExisting();
+            setTimeout(attachExisting, 150);
+            setTimeout(attachExisting, 700);
+            return;
+          }
           window.__finbooSettingsHubReady = true;
 
           // ===== Theme-Adaptive Android Settings Styles =====
